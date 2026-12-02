@@ -1,0 +1,105 @@
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sigil-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse-gold {
+  0%, 100% {
+    box-shadow: 0 0 12px rgba(201, 168, 76, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(201, 168, 76, 0.65);
+  }
+}
+
+@keyframes map-beacon {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes fire-surge {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  80% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes door-shake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-14px) rotate(-1deg); }
+  30% { transform: translateX(12px) rotate(1deg); }
+  45% { transform: translateX(-10px) rotate(-0.8deg); }
+  60% { transform: translateX(8px) rotate(0.6deg); }
+  75% { transform: translateX(-4px); }
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes dragon-glide {
+  0% {
+    transform: translate(-30vw, 14vh) scale(0.7) rotate(-6deg);
+    opacity: 0;
+  }
+  15% { opacity: 0.9; }
+  85% { opacity: 0.9; }
+  100% {
+    transform: translate(115vw, -18vh) scale(1.25) rotate(4deg);
+    opacity: 0;
+  }
+}
+
+/* Reduced motion & low animation preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-motion='low'] *,
+[data-motion='low'] *::before,
+[data-motion='low'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.1s !important;
+}

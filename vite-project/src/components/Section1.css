@@ -1,12 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;500;600;700&family=IM+Fell+English:ital@0;1&display=swap');
-
 /* ─── Section wrapper ────────────────────────────────────────────────────── */
 .section1 {
   position: relative;
   width: 100%;
   min-height: 100vh;
   background: #050403;
-  padding: 100px 60px 120px;
+  padding: 100px 60px 110px;
   overflow: hidden;
 }
 
@@ -25,7 +23,7 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: radial-gradient(ellipse 80% 80% at 50% 50%, transparent 40%, rgba(0,0,0,0.65) 100%);
+  background: radial-gradient(ellipse 80% 80% at 50% 50%, transparent 40%, rgba(0, 0, 0, 0.65) 100%);
   pointer-events: none;
 }
 
@@ -34,11 +32,11 @@
   position: relative;
   z-index: 2;
   text-align: center;
-  margin-bottom: 72px;
+  margin-bottom: 68px;
 }
 
 .section1-eyebrow {
-  font-family: 'Cinzel', serif;
+  font-family: var(--font-heading);
   font-size: 10px;
   letter-spacing: 0.5em;
   color: #c9a84c;
@@ -58,25 +56,25 @@
   display: block;
   width: 80px;
   height: 1px;
-  background: linear-gradient(to right, transparent, rgba(201,168,76,0.5));
+  background: linear-gradient(to right, transparent, rgba(201, 168, 76, 0.5));
 }
 .ornament-line:last-child {
-  background: linear-gradient(to left, transparent, rgba(201,168,76,0.5));
+  background: linear-gradient(to left, transparent, rgba(201, 168, 76, 0.5));
 }
 
 .ornament-rune {
   font-size: 14px;
   color: #c9a84c;
-  filter: drop-shadow(0 0 8px rgba(201,168,76,0.7));
+  filter: drop-shadow(0 0 8px rgba(201, 168, 76, 0.7));
 }
 
 .section1-title {
-  font-family: 'Cinzel Decorative', serif;
-  font-size: clamp(38px, 6vw, 80px);
+  font-family: var(--font-display);
+  font-size: clamp(38px, 6vw, 76px);
   font-weight: 700;
   line-height: 1.05;
   color: #f5e6c8;
-  text-shadow: 0 0 60px rgba(201,168,76,0.12), 0 4px 30px rgba(0,0,0,0.9);
+  text-shadow: 0 0 60px rgba(201, 168, 76, 0.12), 0 4px 30px rgba(0, 0, 0, 0.9);
   margin-bottom: 16px;
   letter-spacing: 0.02em;
 }
@@ -84,24 +82,24 @@
 .section1-title em {
   font-style: italic;
   color: #c9a84c;
-  font-family: 'IM Fell English', serif;
+  font-family: var(--font-body);
 }
 
 .section1-subtitle {
-  font-family: 'IM Fell English', serif;
+  font-family: var(--font-body);
   font-size: clamp(14px, 1.6vw, 18px);
   font-style: italic;
-  color: #8a8070;
-  letter-spacing: 0.06em;
+  color: #a69a88;
+  letter-spacing: 0.04em;
   margin-top: 4px;
 }
 
 /* ─── Fade-up animation ───────────────────────────────────────────────────── */
 .fade-up {
   opacity: 0;
-  transform: translateY(30px);
-  transition: opacity 0.9s cubic-bezier(0.22,1,0.36,1),
-              transform 0.9s cubic-bezier(0.22,1,0.36,1);
+  transform: translateY(28px);
+  transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .fade-up.visible {
@@ -116,7 +114,7 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 28px;
-  max-width: 1200px;
+  max-width: 1240px;
   margin: 0 auto;
 }
 
@@ -127,18 +125,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  min-height: 400px;
+  min-height: 410px;
   padding: 32px 28px 36px;
   border: 1px solid var(--border, #3a3020);
-  cursor: default;
+  cursor: pointer;
   overflow: hidden;
-
-  /* Entrance state */
   opacity: 0;
-  transform: translateY(48px) scale(0.97);
+  transform: translateY(42px) scale(0.97);
   transition:
-    opacity 0.8s cubic-bezier(0.22,1,0.36,1),
-    transform 0.8s cubic-bezier(0.22,1,0.36,1),
+    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.4s ease,
     box-shadow 0.4s ease;
 }
@@ -152,9 +148,23 @@
   border-color: var(--accent, #c9a84c);
   box-shadow:
     0 0 0 1px var(--accent, #c9a84c) inset,
-    0 0 40px rgba(0,0,0,0.8),
-    0 0 60px color-mix(in srgb, var(--accent, #c9a84c) 12%, transparent);
+    0 0 40px rgba(0, 0, 0, 0.8),
+    0 0 60px color-mix(in srgb, var(--accent, #c9a84c) 14%, transparent);
   z-index: 3;
+}
+
+.house-sworn-tag {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 6;
+  font-family: var(--font-heading);
+  font-size: 8px;
+  letter-spacing: 0.25em;
+  padding: 4px 8px;
+  background: rgba(201, 168, 76, 0.2);
+  border: 1px solid var(--accent, #c9a84c);
+  color: var(--parchment-light);
 }
 
 /* ─── Corner ornaments ────────────────────────────────────────────────────── */
@@ -176,7 +186,7 @@
   background: var(--accent, #c9a84c);
 }
 .corner::before { width: 100%; height: 1px; top: 0; left: 0; }
-.corner::after  { width: 1px; height: 100%; top: 0; left: 0; }
+.corner::after { width: 1px; height: 100%; top: 0; left: 0; }
 
 .corner-tl { top: 10px; left: 10px; }
 .corner-tr { top: 10px; right: 10px; transform: scaleX(-1); }
@@ -187,7 +197,7 @@
 .card-glow {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 70% 50% at 50% 30%, color-mix(in srgb, var(--accent) 8%, transparent), transparent);
+  background: radial-gradient(ellipse 70% 50% at 50% 30%, color-mix(in srgb, var(--accent) 10%, transparent), transparent);
   opacity: 0;
   transition: opacity 0.5s ease;
   pointer-events: none;
@@ -198,57 +208,51 @@
 /* ─── Sigil ───────────────────────────────────────────────────────────────── */
 .house-sigil-wrap {
   position: absolute;
-  top: 28px;
+  top: 24px;
   left: 50%;
   transform: translateX(-50%);
-  width: 116px;
-  height: 116px;
+  width: 136px;
+  height: 136px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   z-index: 3;
   transform-style: preserve-3d;
 }
 
-.house-sigil-img {
-  width: 100px;
-  height: 100px;
-  object-fit: cover;
+.house-sigil-medallion {
+  width: 126px;
+  height: 126px;
   border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   box-shadow:
-    0 4px 20px rgba(0,0,0,0.7),
-    0 0 0 4px rgba(0,0,0,0.4),
-    0 0 30px color-mix(in srgb, var(--accent) 20%, transparent);
-  transition: box-shadow 0.4s ease, border-color 0.4s ease;
+    0 8px 28px rgba(0, 0, 0, 0.85),
+    0 0 0 2px color-mix(in srgb, var(--accent) 42%, transparent),
+    0 0 36px color-mix(in srgb, var(--accent) 24%, transparent);
+  transition: box-shadow 0.4s ease;
 }
 
-.house-card:hover .house-sigil-img {
-  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+.house-card:hover .house-sigil-medallion {
   box-shadow:
-    0 4px 24px rgba(0,0,0,0.9),
-    0 0 0 4px rgba(0,0,0,0.5),
-    0 0 50px color-mix(in srgb, var(--accent) 45%, transparent);
-}
-
-.house-sigil-fallback {
-  font-family: 'Cinzel Decorative', serif;
-  font-size: 48px;
-  color: var(--accent, #c9a84c);
-  text-shadow: 0 0 30px var(--accent, #c9a84c);
+    0 10px 34px rgba(0, 0, 0, 0.95),
+    0 0 0 2px color-mix(in srgb, var(--accent) 80%, transparent),
+    0 0 54px color-mix(in srgb, var(--accent) 48%, transparent);
 }
 
 .sigil-ring {
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
   transition: border-color 0.4s;
+  pointer-events: none;
 }
 .house-card:hover .sigil-ring {
-  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 /* ─── Static content ─────────────────────────────────────────────────────── */
@@ -258,7 +262,7 @@
   text-align: center;
   width: 100%;
   transition: opacity 0.35s ease, transform 0.35s ease;
-  margin-top: 130px;  /* push below sigil */
+  margin-top: 152px;
 }
 
 .house-content.content-hidden {
@@ -268,13 +272,13 @@
 }
 
 .house-region {
-  font-family: 'Cinzel', serif;
-  font-size: 8px;
-  letter-spacing: 0.5em;
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.44em;
   color: var(--accent, #c9a84c);
   text-transform: uppercase;
   margin-bottom: 12px;
-  opacity: 0.75;
+  opacity: 0.85;
 }
 
 .house-divider {
@@ -304,33 +308,33 @@
 }
 
 .house-name {
-  font-family: 'Cinzel Decorative', serif;
-  font-size: clamp(16px, 2vw, 22px);
+  font-family: var(--font-display);
+  font-size: clamp(17px, 2vw, 22px);
   font-weight: 700;
   color: #f5e6c8;
   line-height: 1.2;
   letter-spacing: 0.05em;
   margin-bottom: 10px;
-  text-shadow: 0 2px 20px rgba(0,0,0,0.8);
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.8);
 }
 
 .house-seat {
-  font-family: 'Cinzel', serif;
+  font-family: var(--font-heading);
   font-size: 9px;
   letter-spacing: 0.3em;
-  color: #6a6050;
+  color: #8c8270;
   text-transform: uppercase;
   margin-bottom: 6px;
 }
 
 .house-sigil-label {
-  font-family: 'IM Fell English', serif;
-  font-size: 12px;
+  font-family: var(--font-body);
+  font-size: 13px;
   font-style: italic;
-  color: #5a5040;
+  color: #7d7362;
 }
 
-/* ─── Hover content (words + description) ───────────────────────────────── */
+/* ─── Hover content ──────────────────────────────────────────────────────── */
 .house-hover-content {
   position: absolute;
   inset: 0;
@@ -339,15 +343,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 36px 28px;
+  padding: 28px 24px;
   text-align: center;
   opacity: 0;
   transform: translateY(16px);
-  transition: opacity 0.45s cubic-bezier(0.22,1,0.36,1),
-              transform 0.45s cubic-bezier(0.22,1,0.36,1);
+  transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
-  background: rgba(0,0,0,0.45);
-  backdrop-filter: blur(2px);
+  background: rgba(6, 5, 4, 0.82);
+  backdrop-filter: blur(4px);
 }
 
 .house-hover-content.hover-visible {
@@ -357,42 +361,73 @@
 }
 
 .hover-words {
-  font-family: 'Cinzel Decorative', serif;
-  font-size: clamp(15px, 2vw, 22px);
+  font-family: var(--font-display);
+  font-size: clamp(14px, 1.8vw, 20px);
   font-weight: 700;
   color: var(--accent, #c9a84c);
   text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 60%, transparent);
-  margin-bottom: 16px;
-  letter-spacing: 0.05em;
-  animation: words-glow 2s ease-in-out infinite alternate;
-}
-
-@keyframes words-glow {
-  from { text-shadow: 0 0 16px color-mix(in srgb, var(--accent) 40%, transparent); }
-  to   { text-shadow: 0 0 36px color-mix(in srgb, var(--accent) 80%, transparent), 0 0 60px color-mix(in srgb, var(--accent) 30%, transparent); }
+  margin-bottom: 12px;
+  letter-spacing: 0.04em;
 }
 
 .hover-divider {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .hover-name {
-  font-family: 'Cinzel', serif;
+  font-family: var(--font-heading);
   font-size: 9px;
   font-weight: 600;
-  letter-spacing: 0.45em;
-  color: #6a6050;
+  letter-spacing: 0.42em;
+  color: #8c8270;
   text-transform: uppercase;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .hover-desc {
-  font-family: 'IM Fell English', serif;
-  font-size: clamp(12px, 1.2vw, 14px);
+  font-family: var(--font-body);
+  font-size: 13.5px;
   font-style: italic;
-  color: #a89880;
-  line-height: 1.8;
-  max-width: 260px;
+  color: #cfc4b0;
+  line-height: 1.65;
+  max-width: 280px;
+  margin-bottom: 18px;
+}
+
+.house-card-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.house-action-primary {
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  padding: 9px 16px;
+  background: var(--accent, #c9a84c);
+  color: #080705;
+  border: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.house-action-ghost {
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  padding: 9px 14px;
+  background: transparent;
+  color: var(--parchment-light);
+  border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  cursor: pointer;
+}
+
+.house-action-ghost:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 /* ─── Bottom accent bar ───────────────────────────────────────────────────── */
@@ -405,7 +440,7 @@
   background: var(--accent, #c9a84c);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 0.5s cubic-bezier(0.22,1,0.36,1);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .house-card:hover .card-accent-bar { transform: scaleX(1); }
 
@@ -417,22 +452,22 @@
   align-items: center;
   justify-content: center;
   gap: 24px;
-  margin-top: 80px;
+  margin-top: 72px;
 }
 
 .footer-line {
   display: block;
   width: 120px;
   height: 1px;
-  background: linear-gradient(to right, transparent, rgba(201,168,76,0.3));
+  background: linear-gradient(to right, transparent, rgba(201, 168, 76, 0.3));
 }
 .footer-line:last-child {
-  background: linear-gradient(to left, transparent, rgba(201,168,76,0.3));
+  background: linear-gradient(to left, transparent, rgba(201, 168, 76, 0.3));
 }
 
 .footer-sigil {
   font-size: 20px;
-  color: rgba(201,168,76,0.4);
+  color: rgba(201, 168, 76, 0.45);
 }
 
 /* ─── Responsive ─────────────────────────────────────────────────────────── */
@@ -442,7 +477,7 @@
     gap: 22px;
   }
   .section1 {
-    padding: 80px 40px 100px;
+    padding: 80px 36px 96px;
   }
 }
 
@@ -452,9 +487,9 @@
     gap: 20px;
   }
   .section1 {
-    padding: 60px 20px 80px;
+    padding: 60px 18px 80px;
   }
   .house-card {
-    min-height: 340px;
+    min-height: 360px;
   }
 }

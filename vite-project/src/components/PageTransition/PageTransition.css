@@ -1,0 +1,65 @@
+.realm-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 1800;
+  background: radial-gradient(circle at 50% 50%, #14110c 0%, #040404 75%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.34s ease, visibility 0.34s ease;
+}
+
+.realm-transition--ice {
+  background: radial-gradient(circle at 50% 45%, #0d2236 0%, #03070d 78%);
+}
+
+.realm-transition--fire {
+  background: radial-gradient(circle at 50% 50%, #2a0d08 0%, #050202 78%);
+}
+
+.realm-transition--parchment {
+  background: radial-gradient(circle at 50% 50%, #211a10 0%, #070604 78%);
+}
+
+.realm-transition.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.realm-transition-inner {
+  text-align: center;
+  padding: 24px;
+  transform: translateY(10px);
+  transition: transform 0.35s ease;
+}
+
+.realm-transition.is-active .realm-transition-inner {
+  transform: translateY(0);
+}
+
+.realm-transition-sigil {
+  display: inline-flex;
+  margin-bottom: 16px;
+  animation: sigil-spin 6s linear infinite;
+  filter: drop-shadow(0 0 18px rgba(201, 168, 76, 0.45));
+}
+
+.realm-transition-title {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3.6vw, 40px);
+  color: var(--parchment-light);
+  letter-spacing: 0.14em;
+  margin-bottom: 8px;
+}
+
+.realm-transition-sub {
+  font-family: var(--font-heading);
+  font-size: 10px;
+  letter-spacing: 0.4em;
+  color: var(--gold);
+  text-transform: uppercase;
+}

@@ -1,0 +1,155 @@
+:root {
+  /* ─── Core Westeros Palette ─── */
+  --black: #050505;
+  --charcoal: #0c0c0b;
+  --stone: #1b1916;
+  --stone-light: #26231e;
+  --obsidian: #080706;
+  --parchment: #e8d7b0;
+  --parchment-light: #f5e6c8;
+  --parchment-dim: #b6a482;
+  --ash: #c8bfb0;
+  --ash-dim: #7e7669;
+  --ink: #0a0705;
+
+  /* ─── Metals & Accents ─── */
+  --gold: #c9a84c;
+  --gold-bright: #e8c97a;
+  --gold-light: #e8c97a;
+  --gold-dim: #7a6130;
+  --blood: #7e1515;
+  --blood-bright: #a51d1d;
+  --steel: #89929a;
+  --ice: #b9d7e8;
+  --forest: #263c27;
+  --ember: #d95b26;
+  --white-mist: rgba(245, 230, 200, 0.88);
+
+  /* ─── Active House Dynamic Accent (updated by House Alignment) ─── */
+  --house-accent: #c9a84c;
+  --house-accent-bright: #e8c97a;
+  --house-border: rgba(201, 168, 76, 0.35);
+  --house-glow: rgba(201, 168, 76, 0.18);
+
+  /* ─── Day / Night Atmospheric Tint ─── */
+  --day-tint: rgba(201, 168, 76, 0.03);
+  --day-vignette: rgba(0, 0, 0, 0.72);
+
+  /* ─── Typography ─── */
+  --font-display: 'Cinzel Decorative', Georgia, serif;
+  --font-heading: 'Cinzel', Georgia, serif;
+  --font-body: 'IM Fell English', Georgia, serif;
+
+  /* ─── Layout & Elevation ─── */
+  --nav-height: 76px;
+  --max-width: 1320px;
+  --radius-sharp: 2px;
+  --transition-fast: 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-slow: 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-deep: 0 20px 60px rgba(0, 0, 0, 0.85);
+}
+
+/* ─── House Theme Overrides ─── */
+[data-house='stark'] {
+  --house-accent: #8fafc4;
+  --house-accent-bright: #b9d7e8;
+  --house-border: rgba(143, 175, 196, 0.4);
+  --house-glow: rgba(143, 175, 196, 0.16);
+}
+[data-house='lannister'] {
+  --house-accent: #d4a84b;
+  --house-accent-bright: #f2cf7e;
+  --house-border: rgba(212, 168, 75, 0.45);
+  --house-glow: rgba(212, 168, 75, 0.18);
+}
+[data-house='targaryen'] {
+  --house-accent: #b8292f;
+  --house-accent-bright: #e34a4f;
+  --house-border: rgba(184, 41, 47, 0.48);
+  --house-glow: rgba(184, 41, 47, 0.22);
+}
+[data-house='baratheon'] {
+  --house-accent: #c9a84c;
+  --house-accent-bright: #edd27c;
+  --house-border: rgba(201, 168, 76, 0.42);
+  --house-glow: rgba(201, 168, 76, 0.18);
+}
+[data-house='greyjoy'] {
+  --house-accent: #9d9460;
+  --house-accent-bright: #c5ba7e;
+  --house-border: rgba(137, 146, 154, 0.4);
+  --house-glow: rgba(137, 146, 154, 0.18);
+}
+[data-house='tyrell'] {
+  --house-accent: #5e9b52;
+  --house-accent-bright: #84c476;
+  --house-border: rgba(94, 155, 82, 0.42);
+  --house-glow: rgba(94, 155, 82, 0.18);
+}
+[data-house='martell'] {
+  --house-accent: #d46a2c;
+  --house-accent-bright: #f08d4f;
+  --house-border: rgba(212, 106, 44, 0.45);
+  --house-glow: rgba(212, 106, 44, 0.2);
+}
+[data-house='arryn'] {
+  --house-accent: #6c9cc4;
+  --house-accent-bright: #9ec8ea;
+  --house-border: rgba(108, 156, 196, 0.42);
+  --house-glow: rgba(108, 156, 196, 0.18);
+}
+[data-house='tully'] {
+  --house-accent: #4c7ba8;
+  --house-accent-bright: #75a6d4;
+  --house-border: rgba(76, 123, 168, 0.42);
+  --house-glow: rgba(76, 123, 168, 0.18);
+}
+
+/* ─── Day / Night Cycle (5 Phases) ─── */
+[data-time='dawn'] {
+  --day-tint: rgba(214, 152, 114, 0.065);
+  --day-vignette: rgba(10, 8, 12, 0.62);
+}
+[data-time='day'] {
+  --day-tint: rgba(232, 201, 122, 0.045);
+  --day-vignette: rgba(8, 6, 4, 0.55);
+}
+[data-time='sunset'] {
+  --day-tint: rgba(196, 86, 36, 0.085);
+  --day-vignette: rgba(14, 6, 4, 0.68);
+}
+[data-time='dusk'] {
+  --day-tint: rgba(112, 68, 118, 0.085);
+  --day-vignette: rgba(8, 5, 14, 0.76);
+}
+[data-time='night'] {
+  --day-tint: rgba(24, 48, 78, 0.095);
+  --day-vignette: rgba(0, 2, 6, 0.84);
+}
+
+/* ─── Continuity Accent Hints ─── */
+[data-continuity='book'] {
+  --continuity-badge: #c9a84c;
+}
+[data-continuity='tv'] {
+  --continuity-badge: #89b4d4;
+}
+[data-continuity='both'] {
+  --continuity-badge: #e8c97a;
+}
+
+/* ─── Secret Global Modes ─── */
+[data-mode='dragon'] {
+  --gold: #e86b2a;
+  --gold-bright: #ff9d47;
+  --house-accent: #d93829;
+  --house-glow: rgba(217, 56, 41, 0.35);
+}
+[data-mode='white-walker'] {
+  --gold: #8ac6e8;
+  --gold-bright: #cdeeff;
+  --parchment: #dceef7;
+  --house-accent: #6cb8e6;
+  --house-border: rgba(138, 198, 232, 0.5);
+  --house-glow: rgba(108, 184, 230, 0.32);
+}

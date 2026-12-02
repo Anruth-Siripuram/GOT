@@ -1,0 +1,62 @@
+/* ─── 4K & Ultrawide ─── */
+@media (min-width: 1920px) {
+  :root {
+    --max-width: 1480px;
+  }
+}
+
+/* ─── Laptop / Tablet Landscape ─── */
+@media (max-width: 1120px) {
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ─── Tablet Portrait ─── */
+@media (max-width: 820px) {
+  :root {
+    --nav-height: 64px;
+  }
+  .realm-page {
+    padding: calc(var(--nav-height) + 32px) 20px 80px;
+  }
+  .grid-2,
+  .grid-3,
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+  .manuscript-panel {
+    padding: 20px;
+  }
+  .realm-modal {
+    padding: 24px 18px;
+  }
+}
+
+/* ─── Mobile Dedicated Adjustments ─── */
+@media (max-width: 540px) {
+  .chronicle-header {
+    margin-bottom: 36px;
+  }
+  .chronicle-eyebrow {
+    font-size: 9px;
+    letter-spacing: 0.3em;
+  }
+  .btn-forged,
+  .btn-oath,
+  .btn-blood {
+    width: 100%;
+    padding: 13px 18px;
+    font-size: 10px;
+  }
+  .filter-bar {
+    gap: 8px;
+  }
+  .filter-pill {
+    padding: 8px 12px;
+    font-size: 9px;
+  }
+}

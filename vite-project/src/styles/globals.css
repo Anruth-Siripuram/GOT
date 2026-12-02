@@ -1,0 +1,446 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: auto;
+  background: var(--black);
+  color: var(--parchment);
+  font-size: 16px;
+}
+
+body {
+  background: var(--black);
+  color: var(--parchment);
+  font-family: var(--font-body);
+  line-height: 1.7;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+/* Subtle day/night wash across the whole realm */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(ellipse at 50% 0%, var(--day-tint), transparent 70%);
+  transition: background 1.4s ease;
+}
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--black);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--gold-dim);
+  border-radius: 1px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gold);
+}
+
+/* ─── Accessibility Focus ─── */
+:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 3px;
+}
+
+a {
+  color: var(--gold);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+a:hover {
+  color: var(--gold-bright);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+/* ─── Shared Layout Utilities ─── */
+.realm-main {
+  position: relative;
+  z-index: 2;
+  min-height: calc(100vh - var(--nav-height));
+}
+
+.realm-page {
+  position: relative;
+  min-height: 100vh;
+  padding: calc(var(--nav-height) + 48px) 32px 100px;
+  background:
+    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(201, 168, 76, 0.06), transparent 65%),
+    linear-gradient(180deg, #070605 0%, #0b0907 50%, #050505 100%);
+}
+
+.realm-container {
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  position: relative;
+  z-index: 2;
+}
+
+/* ─── Chronicle Section Header ─── */
+.chronicle-header {
+  text-align: center;
+  margin-bottom: 56px;
+}
+
+.chronicle-eyebrow {
+  font-family: var(--font-heading);
+  font-size: 11px;
+  letter-spacing: 0.45em;
+  text-transform: uppercase;
+  color: var(--house-accent);
+  margin-bottom: 14px;
+  display: block;
+}
+
+.chronicle-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.chronicle-ornament-line {
+  width: 72px;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--gold-dim));
+}
+.chronicle-ornament-line.right {
+  background: linear-gradient(to left, transparent, var(--gold-dim));
+}
+
+.chronicle-ornament-diamond {
+  width: 7px;
+  height: 7px;
+  background: var(--gold);
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px rgba(201, 168, 76, 0.55);
+}
+
+.chronicle-title {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 5vw, 62px);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--parchment-light);
+  text-shadow: 0 4px 32px rgba(0, 0, 0, 0.9), 0 0 50px var(--house-glow);
+  letter-spacing: 0.03em;
+  margin-bottom: 16px;
+}
+
+.chronicle-title em {
+  font-style: italic;
+  color: var(--gold);
+  font-family: var(--font-body);
+  font-weight: 400;
+}
+
+.chronicle-subtitle {
+  font-family: var(--font-body);
+  font-size: clamp(15px, 1.5vw, 19px);
+  font-style: italic;
+  color: var(--ash);
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+/* ─── Forged Buttons ─── */
+.btn-forged {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  padding: 13px 28px;
+  border: 1px solid var(--gold);
+  background: linear-gradient(180deg, var(--gold) 0%, #a98633 100%);
+  color: var(--ink);
+  cursor: pointer;
+  clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  transition: transform var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+}
+.btn-forged:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 100%);
+  box-shadow: 0 0 28px rgba(201, 168, 76, 0.4);
+  transform: translateY(-1px);
+  color: var(--ink);
+}
+.btn-forged:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-oath {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  padding: 12px 24px;
+  border: 1px solid var(--gold-dim);
+  background: rgba(15, 13, 10, 0.72);
+  color: var(--gold);
+  cursor: pointer;
+  clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+}
+.btn-oath:hover:not(:disabled) {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  background: rgba(201, 168, 76, 0.12);
+  box-shadow: 0 0 20px rgba(201, 168, 76, 0.18);
+}
+
+.btn-blood {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  padding: 12px 24px;
+  border: 1px solid var(--blood-bright);
+  background: linear-gradient(180deg, var(--blood-bright) 0%, var(--blood) 100%);
+  color: var(--parchment-light);
+  cursor: pointer;
+  clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  transition: filter var(--transition-fast), box-shadow var(--transition-fast);
+}
+.btn-blood:hover:not(:disabled) {
+  filter: brightness(1.15);
+  box-shadow: 0 0 26px rgba(165, 29, 29, 0.45);
+}
+
+/* ─── Manuscript Panels & Cards ─── */
+.manuscript-panel {
+  position: relative;
+  background: linear-gradient(160deg, rgba(22, 19, 15, 0.94) 0%, rgba(11, 10, 9, 0.96) 100%);
+  border: 1px solid rgba(201, 168, 76, 0.22);
+  padding: 28px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+
+.manuscript-panel::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(201, 168, 76, 0.08);
+  pointer-events: none;
+}
+
+.manuscript-panel.interactive:hover {
+  border-color: var(--house-accent);
+  box-shadow: 0 14px 48px rgba(0, 0, 0, 0.8), 0 0 32px var(--house-glow);
+  transform: translateY(-2px);
+}
+
+/* ─── Continuity Badges ─── */
+.canon-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border: 1px solid rgba(201, 168, 76, 0.35);
+  background: rgba(201, 168, 76, 0.08);
+  color: var(--gold-bright);
+}
+.canon-badge--book {
+  border-color: rgba(143, 175, 196, 0.45);
+  background: rgba(143, 175, 196, 0.1);
+  color: var(--ice);
+}
+.canon-badge--tv {
+  border-color: rgba(201, 168, 76, 0.45);
+  background: rgba(201, 168, 76, 0.12);
+  color: var(--gold-bright);
+}
+.canon-badge--hotd {
+  border-color: rgba(184, 41, 47, 0.55);
+  background: rgba(165, 29, 29, 0.16);
+  color: #f08a8a;
+}
+.canon-badge--uncertain {
+  border-color: rgba(137, 146, 154, 0.45);
+  background: rgba(137, 146, 154, 0.12);
+  color: var(--steel);
+}
+
+/* ─── Filters & Inputs ─── */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 32px;
+}
+
+.filter-pill {
+  font-family: var(--font-heading);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding: 9px 16px;
+  background: rgba(16, 14, 12, 0.85);
+  border: 1px solid rgba(201, 168, 76, 0.2);
+  color: var(--ash);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.filter-pill:hover {
+  border-color: var(--gold);
+  color: var(--parchment-light);
+}
+.filter-pill.active {
+  background: rgba(201, 168, 76, 0.18);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  box-shadow: 0 0 16px rgba(201, 168, 76, 0.18);
+}
+
+.realm-input {
+  background: rgba(12, 11, 9, 0.9);
+  border: 1px solid rgba(201, 168, 76, 0.28);
+  padding: 11px 16px;
+  color: var(--parchment-light);
+  font-family: var(--font-body);
+  font-size: 15px;
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.realm-input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 16px rgba(201, 168, 76, 0.15);
+}
+.realm-input::placeholder {
+  color: var(--ash-dim);
+  font-style: italic;
+}
+
+/* ─── Stat Bars ─── */
+.stat-bar-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(201, 168, 76, 0.15);
+  overflow: hidden;
+  position: relative;
+}
+
+.stat-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold-dim), var(--gold-bright));
+  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ─── Grids ─── */
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* ─── Modal Backdrop ─── */
+.realm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(3, 3, 2, 0.86);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fade-in 0.25s ease forwards;
+}
+
+.realm-modal {
+  position: relative;
+  width: 100%;
+  max-width: 820px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: linear-gradient(165deg, #161310 0%, #0a0907 100%);
+  border: 1px solid rgba(201, 168, 76, 0.42);
+  padding: 36px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.95), 0 0 60px rgba(201, 168, 76, 0.12);
+  animation: modal-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.realm-modal-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 18, 14, 0.9);
+  border: 1px solid rgba(201, 168, 76, 0.3);
+  color: var(--gold);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.realm-modal-close:hover {
+  border-color: var(--gold-bright);
+  background: rgba(201, 168, 76, 0.15);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
