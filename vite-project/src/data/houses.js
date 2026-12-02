@@ -1,5 +1,6 @@
 // Canonical Houses of Westeros — Great Houses & Major Vassal Houses
-// Preserves original sigil assets (/images/one.jpg - /images/six.jpg) for the founding 6 cards.
+// Uses base-aware book-accurate hammered-gold WebP medallions in public/images/sigils/.
+import { assetUrl } from '../utils/assetUrl'
 
 export const HOUSES = [
   {
@@ -12,7 +13,7 @@ export const HOUSES = [
     words: 'Winter Is Coming',
     sigil: 'A grey direwolf racing across an ice-white field',
     sigilKey: 'stark',
-    sigil_url: '/images/sigils/stark.webp',
+    sigil_url: assetUrl('images/sigils/stark.webp'),
     particle: 'snow',
     accent: '#8fafc4',
     borderColor: '#4a6380',
@@ -63,7 +64,7 @@ export const HOUSES = [
     unofficialWords: 'A Lannister Always Pays His Debts',
     sigil: 'A golden lion rampant on a crimson field',
     sigilKey: 'lannister',
-    sigil_url: '/images/sigils/lannister.webp',
+    sigil_url: assetUrl('images/sigils/lannister.webp'),
     particle: 'gold',
     accent: '#d4a84b',
     borderColor: '#7a6130',
@@ -114,7 +115,7 @@ export const HOUSES = [
     words: 'Fire and Blood',
     sigil: 'A three-headed red dragon breathing flame on black',
     sigilKey: 'targaryen',
-    sigil_url: '/images/sigils/targaryen.webp',
+    sigil_url: assetUrl('images/sigils/targaryen.webp'),
     particle: 'embers',
     accent: '#c0392b',
     borderColor: '#7a1a1a',
@@ -159,7 +160,7 @@ export const HOUSES = [
     words: 'Ours Is The Fury',
     sigil: 'A crowned black stag rampant on a gold field',
     sigilKey: 'baratheon',
-    sigil_url: '/images/sigils/baratheon.webp',
+    sigil_url: assetUrl('images/sigils/baratheon.webp'),
     particle: 'storm',
     accent: '#c9a84c',
     borderColor: '#5a5020',
@@ -203,7 +204,7 @@ export const HOUSES = [
     words: 'We Do Not Sow',
     sigil: 'A golden kraken on a black field',
     sigilKey: 'greyjoy',
-    sigil_url: '/images/sigils/greyjoy.webp',
+    sigil_url: assetUrl('images/sigils/greyjoy.webp'),
     particle: 'storm',
     accent: '#b8a040',
     borderColor: '#3a4a5a',
@@ -247,7 +248,7 @@ export const HOUSES = [
     words: 'Growing Strong',
     sigil: 'A golden rose on a green field',
     sigilKey: 'tyrell',
-    sigil_url: '/images/sigils/tyrell.webp',
+    sigil_url: assetUrl('images/sigils/tyrell.webp'),
     particle: 'petals',
     accent: '#5a9e48',
     borderColor: '#2a4a20',

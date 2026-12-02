@@ -2,13 +2,14 @@
   "name": "The Realm of Westeros",
   "short_name": "Westeros",
   "description": "A Stateless Cinematic Digital Chronicle of the Seven Kingdoms — Interactive Map, Lore, War Room, Dragons & 14 Playable Trials.",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#050505",
   "theme_color": "#c9a84c",
   "icons": [
     {
-      "src": "/favicon.svg",
+      "src": "./favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }

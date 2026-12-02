@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { assetUrl } from '../../utils/assetUrl'
 
 // Book-Accurate Heraldic Medallions & Emblems for A Song of Ice and Fire
 // 14 Houses use museum-grade 512x512 WebP antique hammered-gold medallions (/images/sigils/*.webp).
@@ -237,7 +238,7 @@ function BezelMedallionSvg({ house, size, className }) {
 
       {/* Exact matching antique hammered-gold circular medallion bezel */}
       <img
-        src="/images/sigils/medallion-bezel.webp"
+        src={assetUrl('images/sigils/medallion-bezel.webp')}
         alt=""
         aria-hidden="true"
         style={{
@@ -254,7 +255,8 @@ function BezelMedallionSvg({ house, size, className }) {
 }
 
 export function Sigil({ type = 'crown', size = 48, color = 'currentColor', className = '' }) {
-  const [imgErr, setImgErr] = useState(false)
+  const [failedType, setFailedType] = useState(null)
+  const imgErr = failedType === type
 
   // 1. Museum-grade 512x512 WebP book-canonical medallions for 14 Houses
   if (RASTER_HOUSE_SIGILS.has(type) && !imgErr) {
@@ -275,10 +277,10 @@ export function Sigil({ type = 'crown', size = 48, color = 'currentColor', class
         }}
       >
         <img
-          src={`/images/sigils/${type}.webp`}
+          src={assetUrl(`images/sigils/${type}.webp`)}
           alt={`House ${type} heraldic coat of arms`}
           loading="lazy"
-          onError={() => setImgErr(true)}
+          onError={() => setFailedType(type)}
           style={{
             width: '116%',
             height: '116%',

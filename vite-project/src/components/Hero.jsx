@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useRealm } from '../systems/RealmContext'
+import { assetUrl } from '../utils/assetUrl'
 import Sigil from './Sigil/Sigil'
 import './Hero.css'
 
 gsap.registerPlugin(ScrollTrigger)
 
 const TOTAL_FRAMES = 120
-const getFrameUrl = (i) => `/video/frames/frame_${String(i).padStart(3, '0')}.webp`
+const getFrameUrl = (i) => assetUrl(`video/frames/frame_${String(i).padStart(3, '0')}.webp`)
 
 const CHAPTERS = [
   {
