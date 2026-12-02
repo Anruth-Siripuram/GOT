@@ -204,7 +204,7 @@ export default function SwordDuelGame() {
                   key={st}
                   type="button"
                   className={st === incoming && difficulty === 'squire' ? 'btn-forged' : 'btn-oath'}
-                  style={{ minWidth: 135, padding: '14px 20px' }}
+                  style={{ flex: '1 1 95px', minWidth: 92, minHeight: 48, padding: '14px 12px' }}
                   onClick={() => parry(st)}
                 >
                   <Shield size={14} /> PARRY {st}

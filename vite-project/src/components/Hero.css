@@ -12,6 +12,7 @@
   top: 0;
   width: 100%;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 45%, #16110b 0%, #050504 75%);
   isolation: isolate;
@@ -241,6 +242,7 @@
 }
 
 .got-dot {
+  position: relative;
   width: 6px;
   height: 6px;
   padding: 0;
@@ -249,6 +251,12 @@
   background: var(--gold-dim);
   transition: background 0.35s, transform 0.35s, box-shadow 0.35s;
   cursor: pointer;
+}
+
+.got-dot::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
 }
 
 .got-dot:hover {
@@ -369,12 +377,64 @@
 .got-corner-br { bottom: 20px; right: 24px; transform: scale(-1); }
 
 /* ── Responsive ── */
+@media (max-width: 1024px) {
+  .got-container { height: 480vh; }
+  .got-content { padding: 0 42px 64px; max-width: 660px; }
+  .got-right-panel { right: 24px; }
+}
+
 @media (max-width: 768px) {
-  .got-container { height: 400vh; }
-  .got-content { padding: 0 24px 86px; }
-  .got-right-panel { right: 14px; }
+  .got-container { height: 360vh; }
+  .got-content {
+    padding: 0 44px calc(76px + env(safe-area-inset-bottom, 0px)) 20px;
+    max-width: 100%;
+  }
+  .got-right-panel { right: 12px; gap: 10px; }
+  .got-chapter-label { font-size: 9px; letter-spacing: 0.22em; }
+  .got-vert-line { height: 24px; }
+  .got-dots { gap: 7px; }
   .got-scroll-hint { display: none; }
-  .got-rune-bar { left: 20px; right: 20px; }
+  .got-rune-bar { left: 16px; right: 16px; }
   .got-corner { display: none; }
-  .got-title { font-size: 30px; }
+  .got-title { font-size: clamp(26px, 7.2vw, 40px); margin-bottom: 12px; }
+  .got-subtitle { font-size: 9px; letter-spacing: 0.28em; margin-bottom: 10px; }
+  .got-body { font-size: clamp(14px, 3.6vw, 16px); line-height: 1.62; }
+  .got-cta-row { margin-top: 20px; gap: 10px; }
+}
+
+@media (max-width: 480px) {
+  .got-container { height: 320vh; }
+  .got-content {
+    padding: 0 36px calc(80px + env(safe-area-inset-bottom, 0px)) 16px;
+  }
+  .got-sigil-wrap { transform: scale(0.85); transform-origin: left center; margin-bottom: 8px; }
+  .got-cta-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .got-cta-btn,
+  .got-cta-ghost {
+    width: 100%;
+    text-align: center;
+    min-height: 44px;
+    padding: 12px 18px;
+    letter-spacing: 0.22em;
+  }
+}
+
+@media (max-width: 360px) {
+  .got-title { font-size: 24px; }
+  .got-body { font-size: 13.5px; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .got-container { height: 280vh; }
+  .got-content { padding: 0 56px 24px 24px; }
+  .got-sigil-wrap { display: none; }
+  .got-divider { margin-bottom: 8px; }
+  .got-title { font-size: clamp(22px, 4.5vw, 32px); margin-bottom: 8px; }
+  .got-body { font-size: 13.5px; line-height: 1.45; max-width: 520px; }
+  .got-cta-row { margin-top: 12px; flex-direction: row; }
+  .got-cta-btn,
+  .got-cta-ghost { width: auto; padding: 9px 18px; }
 }

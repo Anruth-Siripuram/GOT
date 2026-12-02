@@ -74,6 +74,16 @@ export default function Navigation() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Prevent background page scroll while the royal navigation drawer is open
+  useEffect(() => {
+    if (!drawerOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [drawerOpen])
+
   const go = (path) => {
     soundEngine.playClick()
     setDrawerOpen(false)
@@ -174,7 +184,7 @@ export default function Navigation() {
 
           <button
             type="button"
-            className="realm-icon-btn"
+            className="realm-icon-btn realm-nav-utility"
             onClick={() => {
               soundEngine.playClick()
               setCommandOpen(true)
@@ -188,7 +198,7 @@ export default function Navigation() {
 
           <button
             type="button"
-            className={`realm-icon-btn ${isHV ? 'is-lit' : ''}`}
+            className={`realm-icon-btn realm-nav-utility ${isHV ? 'is-lit' : ''}`}
             onClick={() => {
               soundEngine.playClick()
               updateSettings({ highValyrian: !isHV })
@@ -202,7 +212,7 @@ export default function Navigation() {
 
           <button
             type="button"
-            className={`realm-icon-btn ${chronicle.settings.ambience ? 'is-lit' : ''}`}
+            className={`realm-icon-btn realm-nav-utility ${chronicle.settings.ambience ? 'is-lit' : ''}`}
             onClick={toggleAmbience}
             title={chronicle.settings.ambience ? 'Mute Ambience' : 'Enable Castle Ambience'}
             aria-label="Toggle Castle Ambience"
@@ -212,7 +222,7 @@ export default function Navigation() {
 
           <button
             type="button"
-            className="realm-xp-pill"
+            className="realm-xp-pill realm-nav-utility"
             onClick={() => go('/journey')}
             title="Your Current Journey Through Westeros (Session Only)"
           >
@@ -222,7 +232,7 @@ export default function Navigation() {
 
           <button
             type="button"
-            className="realm-icon-btn"
+            className="realm-icon-btn realm-nav-utility"
             onClick={() => {
               soundEngine.playClick()
               setSettingsOpen(true)
@@ -243,8 +253,8 @@ export default function Navigation() {
             aria-expanded={drawerOpen}
             aria-label="Open Full Realm Navigation"
           >
-            <Menu size={17} />
-            <span>REALM</span>
+            <Menu size={18} />
+            <span>MENU</span>
           </button>
         </div>
       </header>
@@ -341,6 +351,65 @@ export default function Navigation() {
             </button>
           </form>
 
+          {/* Drawer Royal Utilities (Search Palette, Sound, High Valyrian, Journey, Settings) */}
+          <div className="realm-drawer-utilities" aria-label="Realm Utilities">
+            <button
+              type="button"
+              className="realm-drawer-util-btn"
+              onClick={() => {
+                soundEngine.playClick()
+                setDrawerOpen(false)
+                setCommandOpen(true)
+              }}
+            >
+              <Search size={15} />
+              <span>Search</span>
+            </button>
+
+            <button
+              type="button"
+              className={`realm-drawer-util-btn ${chronicle.settings.ambience ? 'is-lit' : ''}`}
+              onClick={toggleAmbience}
+            >
+              {chronicle.settings.ambience ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              <span>{chronicle.settings.ambience ? 'Sound On' : 'Sound Off'}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`realm-drawer-util-btn ${isHV ? 'is-lit' : ''}`}
+              onClick={() => {
+                soundEngine.playClick()
+                updateSettings({ highValyrian: !isHV })
+              }}
+            >
+              <Sparkles size={15} />
+              <span>{isHV ? 'Valyrian' : 'English'}</span>
+            </button>
+
+            <button
+              type="button"
+              className="realm-drawer-util-btn"
+              onClick={() => go('/journey')}
+            >
+              <Compass size={15} />
+              <span>{chronicle.knowledgePoints ?? chronicle.xp} PTS</span>
+            </button>
+
+            <button
+              type="button"
+              className="realm-drawer-util-btn"
+              onClick={() => {
+                soundEngine.playClick()
+                setDrawerOpen(false)
+                setSettingsOpen(true)
+              }}
+            >
+              <Settings size={15} />
+              <span>Settings</span>
+            </button>
+          </div>
+
           <div className="realm-drawer-grid">
             {PRIMARY_LINKS.map((item, idx) => (
               <button
@@ -362,6 +431,19 @@ export default function Navigation() {
           </div>
 
           <div className="realm-drawer-secondary">
+            <span className="realm-drawer-sec-label">CANON CONTINUITY MODE</span>
+            <div className="realm-drawer-sec-links" style={{ marginBottom: 16 }}>
+              {CONTINUITY_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`filter-pill ${continuity === m.id ? 'active' : ''}`}
+                  onClick={() => setContinuityMode(m.id)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
             <span className="realm-drawer-sec-label">CITADEL &amp; ROYAL CHAMBERS</span>
             <div className="realm-drawer-sec-links">
               {SECONDARY_LINKS.map((item) => (

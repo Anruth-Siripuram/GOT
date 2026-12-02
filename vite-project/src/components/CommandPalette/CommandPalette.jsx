@@ -100,8 +100,13 @@ export default function CommandPalette() {
   const inputRef = useRef(null)
 
   useEffect(() => {
-    if (commandOpen) {
-      setTimeout(() => inputRef.current?.focus(), 30)
+    if (!commandOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const t = setTimeout(() => inputRef.current?.focus(), 30)
+    return () => {
+      clearTimeout(t)
+      document.body.style.overflow = prev
     }
   }, [commandOpen])
 

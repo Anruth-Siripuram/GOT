@@ -3,13 +3,13 @@
   top: 0;
   left: 0;
   right: 0;
-  height: var(--nav-height);
+  height: calc(var(--nav-height) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 32px 0;
   z-index: 500;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 0 32px;
+  gap: 12px;
   background: linear-gradient(180deg, rgba(5, 5, 4, 0.88) 0%, rgba(5, 5, 4, 0.25) 100%);
   border-bottom: 1px solid rgba(201, 168, 76, 0.12);
   transition: background 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
@@ -194,12 +194,15 @@
 .realm-drawer {
   width: min(760px, 100vw);
   height: 100vh;
+  height: 100dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background:
     radial-gradient(ellipse at 20% 0%, rgba(201, 168, 76, 0.1), transparent 55%),
     linear-gradient(180deg, #13100c 0%, #070605 100%);
   border-left: 1px solid rgba(201, 168, 76, 0.35);
-  padding: 32px 36px 48px;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) 36px calc(48px + env(safe-area-inset-bottom, 0px));
   transform: translateX(48px);
   transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   display: flex;
@@ -255,6 +258,37 @@
 .realm-drawer-input {
   flex: 1;
   padding-left: 38px;
+}
+
+.realm-drawer-utilities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.realm-drawer-util-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 10px;
+  background: rgba(18, 15, 11, 0.85);
+  border: 1px solid rgba(201, 168, 76, 0.24);
+  color: var(--parchment);
+  font-family: var(--font-heading);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.realm-drawer-util-btn:hover,
+.realm-drawer-util-btn.is-lit {
+  border-color: var(--gold);
+  background: rgba(201, 168, 76, 0.16);
+  color: var(--gold-bright);
 }
 
 .realm-drawer-grid {
@@ -384,22 +418,56 @@
 
 @media (max-width: 640px) {
   .realm-nav {
-    padding: 0 14px;
+    padding: env(safe-area-inset-top, 0px) 16px 0;
+    gap: 12px;
+  }
+  .realm-nav-left {
+    min-width: 0;
+    flex: 1;
+  }
+  .realm-brand {
+    gap: 10px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .realm-brand-text {
+    min-width: 0;
   }
   .realm-brand-sub,
-  .realm-xp-pill,
-  .realm-icon-label {
-    display: none;
+  .realm-nav-utility {
+    display: none !important;
   }
   .realm-brand-main {
-    font-size: 11px;
-    letter-spacing: 0.1em;
+    font-size: 12.5px;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .realm-nav-actions {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .realm-menu-trigger {
+    height: 40px;
+    min-width: 44px;
+    padding: 0 14px;
+    letter-spacing: 0.22em;
+    font-size: 10px;
   }
   .realm-drawer {
-    padding: 22px 18px 84px;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 16px calc(92px + env(safe-area-inset-bottom, 0px));
+    gap: 18px;
+  }
+  .realm-drawer-utilities {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .realm-drawer-grid {
     grid-template-columns: 1fr;
+  }
+  .realm-drawer-item {
+    min-height: 54px;
+    padding: 13px 14px;
   }
   .realm-drawer-search {
     flex-direction: column;
@@ -414,7 +482,8 @@
     right: 0;
     bottom: 0;
     z-index: 480;
-    height: 60px;
+    height: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     background: rgba(7, 6, 5, 0.96);
@@ -430,17 +499,41 @@
     align-items: center;
     justify-content: center;
     gap: 3px;
+    min-height: 48px;
     font-family: var(--font-heading);
     font-size: 8.5px;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     cursor: pointer;
+    transition: color 0.2s ease, transform 0.15s ease;
+  }
+  .realm-mob-btn:active {
+    transform: scale(0.94);
   }
   .realm-mob-btn.is-active {
     color: var(--gold-bright);
   }
   .raven-float-btn {
-    bottom: 74px !important;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
     left: 12px !important;
+    padding: 10px 12px !important;
+  }
+  .raven-float-label {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .realm-nav {
+    padding: env(safe-area-inset-top, 0px) 12px 0;
+  }
+  .realm-brand-main {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+  }
+  .realm-menu-trigger {
+    padding: 0 11px;
+    letter-spacing: 0.14em;
+    font-size: 9.5px;
   }
 }

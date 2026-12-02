@@ -225,7 +225,7 @@ export default function ThroneGame({ mode = 'claim' }) {
           <h3 style={{ fontFamily: 'var(--font-body)', fontSize: 22, fontStyle: 'italic', color: 'var(--parchment-light)', margin: '10px 0 20px' }}>
             {scenario.prompt}
           </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 12 }}>
             {scenario.choices.map((c) => (
               <button
                 key={c.key}

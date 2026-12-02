@@ -398,7 +398,7 @@ export default function HoldTheWallGame() {
             if (e.touches[0]) updatePointer(e.touches[0])
           }}
           onTouchEnd={() => { pointerDownRef.current = false }}
-          style={{ width: '100%', height: 'auto', display: 'block', border: '1px solid rgba(159,216,255,0.35)', cursor: playing ? 'crosshair' : 'default', userSelect: 'none' }}
+          style={{ width: '100%', height: 'auto', display: 'block', border: '1px solid rgba(159,216,255,0.35)', cursor: playing ? 'crosshair' : 'default', userSelect: 'none', touchAction: 'none' }}
         />
         {!playing && (
           <div style={{ position: 'absolute', inset: 0, background: 'rgba(4,9,16,0.84)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, textAlign: 'center' }}>

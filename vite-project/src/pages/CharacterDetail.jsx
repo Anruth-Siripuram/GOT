@@ -96,7 +96,7 @@ export default function CharacterDetail() {
         </div>
 
         {/* Dossier Header Card */}
-        <div className="manuscript-panel" style={{ padding: '36px 32px', marginBottom: 24 }}>
+        <div className="manuscript-panel" style={{ marginBottom: 24 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'center', marginBottom: 22 }}>
             <Sigil type={character.houseId} size={82} color="var(--gold)" />
             <div>

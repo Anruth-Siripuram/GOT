@@ -5,6 +5,7 @@ import { GREAT_HOUSES } from '../data/houses'
 import { useRealm } from '../systems/RealmContext'
 import Sigil from '../components/Sigil/Sigil'
 import { soundEngine } from '../systems/sound'
+import './Map.css'
 
 const WAR_ARCS = [
   { from: [268, 282], to: [242, 588], type: 'ally', label: 'Stark–Tully Pact' },
@@ -33,6 +34,7 @@ export default function MapPage() {
   const [continentFilter, setContinentFilter] = useState('All')
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [activePreset, setActivePreset] = useState('Known World')
   const [isDragging, setIsDragging] = useState(false)
   const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 })
 
@@ -47,6 +49,7 @@ export default function MapPage() {
 
   const applyPreset = (p) => {
     soundEngine.playClick()
+    setActivePreset(p.label)
     setZoom(p.zoom)
     setPan({ x: p.panX, y: p.panY })
   }
@@ -74,7 +77,7 @@ export default function MapPage() {
   return (
     <div className="realm-page">
       <div className="realm-container">
-        <header className="chronicle-header">
+        <header className="chronicle-header map-page-header">
           <span className="chronicle-eyebrow">THE LANDS OF ICE AND FIRE · MAESTER&apos;S ATLAS</span>
           <div className="chronicle-ornament">
             <span className="chronicle-ornament-line" />
@@ -85,32 +88,36 @@ export default function MapPage() {
             Map of the <em>Known World</em>
           </h1>
           <p className="chronicle-subtitle">
-            Book-accurate cartography of Westeros &amp; Essos featuring the Kingsroad, the Trident, Gods Eye, the Fingers, the Iron Islands, the Stepstones, Old Valyria, and {LOCATIONS.length} strongholds ({chronicle.visitedLocations.length}/{LOCATIONS.length} visited).
+            Interactive cartography of Westeros &amp; Essos with {LOCATIONS.length} strongholds ({chronicle.visitedLocations.length}/{LOCATIONS.length} visited).
           </p>
         </header>
 
-        {/* Cartography Controls & Region Focus */}
-        <div className="manuscript-panel" style={{ padding: '16px 20px', marginBottom: 22 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {/* Cartography Controls & Swipeable Regional Presets */}
+        <div className="manuscript-panel map-controls-panel">
+          <div className="map-controls-top">
+            <div className="map-preset-rail" role="tablist" aria-label="Map Region Presets">
               {FOCUS_PRESETS.map((p) => (
-                <button key={p.label} type="button" className="filter-pill" style={{ padding: '7px 12px' }} onClick={() => applyPreset(p)}>
+                <button
+                  key={p.label}
+                  type="button"
+                  className={`filter-pill map-preset-pill ${activePreset === p.label ? 'active' : ''}`}
+                  onClick={() => applyPreset(p)}
+                >
                   {p.label}
                 </button>
               ))}
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-              <button type="button" className={`filter-pill ${showRoads ? 'active' : ''}`} onClick={() => setShowRoads((r) => !r)}>
-                <Route size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} /> Roads
+            <div className="map-layer-row">
+              <button type="button" className={`filter-pill map-layer-pill ${showRoads ? 'active' : ''}`} onClick={() => setShowRoads((r) => !r)}>
+                <Route size={13} /> Roads
               </button>
-              <button type="button" className={`filter-pill ${showRivers ? 'active' : ''}`} onClick={() => setShowRivers((r) => !r)}>
-                <Waves size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} /> Rivers
+              <button type="button" className={`filter-pill map-layer-pill ${showRivers ? 'active' : ''}`} onClick={() => setShowRivers((r) => !r)}>
+                <Waves size={13} /> Rivers
               </button>
               <button
                 type="button"
-                className={warRoomMode ? 'btn-forged' : 'btn-oath'}
-                style={{ padding: '8px 16px', fontSize: 10 }}
+                className={`${warRoomMode ? 'btn-forged' : 'btn-oath'} map-war-toggle`}
                 onClick={() => {
                   soundEngine.playSword()
                   setWarRoomMode((w) => !w)
@@ -121,26 +128,35 @@ export default function MapPage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-            <div style={{ display: 'flex', gap: 6 }}>
+          <div className="map-controls-bottom">
+            <div className="map-continent-group">
               {['All', 'Westeros', 'Essos'].map((c) => (
-                <button key={c} type="button" className={`filter-pill ${continentFilter === c ? 'active' : ''}`} style={{ padding: '6px 12px', fontSize: 9 }} onClick={() => setContinentFilter(c)}>
+                <button key={c} type="button" className={`filter-pill ${continentFilter === c ? 'active' : ''}`} style={{ padding: '7px 12px', fontSize: 9.5 }} onClick={() => setContinentFilter(c)}>
                   {c}
                 </button>
               ))}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontFamily: 'var(--font-heading)', fontSize: 9, letterSpacing: '0.2em', color: 'var(--ash-dim)', marginRight: 4 }}>
+            <div className="map-zoom-group">
+              <span className="map-zoom-hint">
                 DRAG TO PAN · ZOOM {Math.round(zoom * 100)}%
               </span>
-              <button type="button" className="filter-pill" style={{ padding: '6px 10px' }} onClick={() => setZoom((z) => Math.min(2.6, +(z + 0.3).toFixed(2)))} aria-label="Zoom in">
+              <button type="button" className="filter-pill map-zoom-btn" onClick={() => setZoom((z) => Math.min(2.6, +(z + 0.3).toFixed(2)))} aria-label="Zoom in">
                 <ZoomIn size={14} />
               </button>
-              <button type="button" className="filter-pill" style={{ padding: '6px 10px' }} onClick={() => setZoom((z) => Math.max(1, +(z - 0.3).toFixed(2)))} aria-label="Zoom out">
+              <button type="button" className="filter-pill map-zoom-btn" onClick={() => setZoom((z) => Math.max(1, +(z - 0.3).toFixed(2)))} aria-label="Zoom out">
                 <ZoomOut size={14} />
               </button>
-              <button type="button" className="filter-pill" style={{ padding: '6px 10px' }} onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }) }} aria-label="Reset map view">
+              <button
+                type="button"
+                className="filter-pill map-zoom-btn"
+                onClick={() => {
+                  setActivePreset('Known World')
+                  setZoom(1)
+                  setPan({ x: 0, y: 0 })
+                }}
+                aria-label="Reset map view"
+              >
                 <RotateCcw size={14} />
               </button>
             </div>
@@ -148,31 +164,48 @@ export default function MapPage() {
         </div>
 
         {/* Main Interactive Map + Dossier Split */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 440px), 1fr))', gap: 24, alignItems: 'start' }}>
+        <div className="map-main-grid">
           {/* Book-Accurate Interactive Cartographic Atlas */}
           <div
-            className="manuscript-panel"
+            className="manuscript-panel map-viewport-frame"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerLeave={onPointerUp}
-            style={{
-              padding: 12,
-              overflow: 'hidden',
-              cursor: isDragging ? 'grabbing' : 'grab',
-              userSelect: 'none',
-              background: '#090d12',
-              borderColor: 'rgba(201,168,76,0.44)',
-            }}
+            style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
           >
+            <span className="map-touch-hint">Drag to Pan · {Math.round(zoom * 100)}%</span>
+
+            <div className="map-floating-zoom" onPointerDown={(e) => e.stopPropagation()}>
+              <button type="button" className="filter-pill" onClick={() => setZoom((z) => Math.min(2.6, +(z + 0.3).toFixed(2)))} aria-label="Zoom in map">
+                <ZoomIn size={15} />
+              </button>
+              <button type="button" className="filter-pill" onClick={() => setZoom((z) => Math.max(1, +(z - 0.3).toFixed(2)))} aria-label="Zoom out map">
+                <ZoomOut size={15} />
+              </button>
+              <button
+                type="button"
+                className="filter-pill"
+                onClick={() => {
+                  setActivePreset('Known World')
+                  setZoom(1)
+                  setPan({ x: 0, y: 0 })
+                }}
+                aria-label="Reset map"
+              >
+                <RotateCcw size={15} />
+              </button>
+            </div>
+
             <div
+              className="map-svg-stage"
               style={{
                 transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                 transformOrigin: 'center center',
                 transition: isDragging ? 'none' : 'transform 0.35s cubic-bezier(0.22,1,0.36,1)',
               }}
             >
-              <svg viewBox="0 0 1160 1100" style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label="Book-accurate Map of Westeros and Essos">
+              <svg viewBox="0 0 1160 1100" className="map-svg-canvas" role="img" aria-label="Book-accurate Map of Westeros and Essos">
                 <defs>
                   <radialGradient id="oceanVellum" cx="46%" cy="50%" r="68%">
                     <stop offset="0%" stopColor="#16212c" />

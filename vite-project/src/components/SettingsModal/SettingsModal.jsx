@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { X, Volume2, Sparkles, RotateCcw, BookOpen } from 'lucide-react'
 import { useRealm } from '../../systems/RealmContext'
 import { GREAT_HOUSES } from '../../data/houses'
@@ -43,6 +43,15 @@ export default function SettingsModal() {
     resetChronicle,
   } = useRealm()
   const [confirmReset, setConfirmReset] = useState(false)
+
+  useEffect(() => {
+    if (!settingsOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [settingsOpen])
 
   if (!settingsOpen) return null
 

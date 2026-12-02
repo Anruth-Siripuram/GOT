@@ -484,10 +484,17 @@ export default function DragonRiderGame() {
           }}
           onMouseUp={() => { breathingRef.current = false }}
           onMouseLeave={() => { breathingRef.current = false }}
+          onTouchStart={(e) => {
+            if (!running) return
+            if (e.touches[0]) handlePointerMove(e.touches[0])
+            soundEngine.playFire()
+            breathingRef.current = true
+          }}
           onTouchMove={(e) => {
             if (e.touches[0]) handlePointerMove(e.touches[0])
           }}
-          style={{ width: '100%', height: 'auto', display: 'block', border: `1px solid ${selectedDragon.accent}88`, background: '#120707', cursor: running ? 'crosshair' : 'default', userSelect: 'none' }}
+          onTouchEnd={() => { breathingRef.current = false }}
+          style={{ width: '100%', height: 'auto', display: 'block', border: `1px solid ${selectedDragon.accent}88`, background: '#120707', cursor: running ? 'crosshair' : 'default', userSelect: 'none', touchAction: 'none' }}
         />
 
         {!running && (

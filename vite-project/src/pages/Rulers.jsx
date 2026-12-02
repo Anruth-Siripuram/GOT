@@ -99,7 +99,7 @@ export default function Rulers() {
               </div>
             </div>
 
-            <div style={{ minWidth: 210 }}>
+            <div style={{ flex: '1 1 200px', minWidth: 0, maxWidth: 280 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-heading)', fontSize: 10, letterSpacing: '0.2em', color: 'var(--gold)', marginBottom: 6 }}>
                 <span>CROWN AUTHORITY</span>
                 <span>{ruler.strength}/100</span>
@@ -114,7 +114,7 @@ export default function Rulers() {
             {ruler.summary}
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16, marginBottom: 24 }}>
             <div style={{ padding: 16, background: 'rgba(8,7,5,0.65)', border: '1px solid rgba(201,168,76,0.18)' }}>
               <div style={{ fontFamily: 'var(--font-heading)', fontSize: 9, letterSpacing: '0.24em', color: 'var(--gold)', marginBottom: 6 }}>
                 <Crown size={12} style={{ marginRight: 6 }} /> SEAT &amp; SUCCESSION

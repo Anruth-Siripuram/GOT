@@ -287,8 +287,9 @@ export default function BlackwaterGame() {
           width={680}
           height={360}
           onMouseMove={moveBarge}
+          onTouchStart={(e) => { if (e.touches[0]) moveBarge(e.touches[0]) }}
           onTouchMove={(e) => { if (e.touches[0]) moveBarge(e.touches[0]) }}
-          style={{ width: '100%', height: 'auto', display: 'block', border: '1px solid rgba(62,240,117,0.35)', cursor: playing ? 'ew-resize' : 'default' }}
+          style={{ width: '100%', height: 'auto', display: 'block', border: '1px solid rgba(62,240,117,0.35)', cursor: playing ? 'ew-resize' : 'default', userSelect: 'none', touchAction: 'none' }}
         />
 
         {!playing && (

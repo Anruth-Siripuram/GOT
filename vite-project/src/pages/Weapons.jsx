@@ -36,7 +36,7 @@ export default function Weapons() {
         {/* Interactive Blade Forge Inspector */}
         {selected && (
           <section className="manuscript-panel" style={{ marginBottom: 32, borderColor: 'rgba(201,168,76,0.45)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 24, alignItems: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 24, alignItems: 'center' }}>
               <div style={{ padding: '26px 18px', background: 'radial-gradient(circle at 50% 50%, rgba(201,168,76,0.12), rgba(6,5,4,0.95) 75%)', border: '1px solid rgba(201,168,76,0.22)', textAlign: 'center', overflow: 'hidden' }}>
                 <div style={{ height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <div style={{ transform: `rotate(${angle}deg)`, transition: 'transform 0.15s ease', display: 'flex', alignItems: 'center' }}>

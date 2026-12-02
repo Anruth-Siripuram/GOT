@@ -269,7 +269,7 @@ export default function KingsLanding() {
 
         {/* 1. CITY EXPLORER */}
         {activeTab === 'city' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 24 }}>
             <div className="grid-2" style={{ gap: 14 }}>
               {CITY_DISTRICTS.map((d) => (
                 <button

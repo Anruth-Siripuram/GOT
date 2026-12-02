@@ -1,62 +1,215 @@
-/* ─── 4K & Ultrawide ─── */
-@media (min-width: 1920px) {
+/* ═══════════════════════════════════════════════════════════════════
+   RESPONSIVE DESIGN SYSTEM — THE REALM OF WESTEROS
+   Breakpoints:
+     Large Desktop : 1440px+
+     Desktop       : 1024px – 1439px
+     Tablet        : 768px  – 1023px
+     Mobile        : 480px  – 767px
+     Small Mobile  : < 480px
+     Very Small    : <= 380px (~360px devices)
+     Landscape     : max-height 520px
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ─── Large Desktop (1440px+ / 4K) ─── */
+@media (min-width: 1440px) {
   :root {
-    --max-width: 1480px;
+    --max-width: 1380px;
   }
 }
 
-/* ─── Laptop / Tablet Landscape ─── */
+@media (min-width: 1920px) {
+  :root {
+    --max-width: 1500px;
+  }
+}
+
+/* ─── Desktop → Tablet Landscape (<= 1120px) ─── */
 @media (max-width: 1120px) {
   .grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .grid-3 {
+  .grid-3,
+  .realm-grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-/* ─── Tablet Portrait ─── */
-@media (max-width: 820px) {
-  :root {
-    --nav-height: 64px;
-  }
-  .realm-page {
-    padding: calc(var(--nav-height) + 32px) 20px 80px;
-  }
-  .grid-2,
-  .grid-3,
-  .grid-4 {
-    grid-template-columns: 1fr;
-  }
-  .manuscript-panel {
-    padding: 20px;
-  }
-  .realm-modal {
-    padding: 24px 18px;
+/* ─── Tablet Portrait (768px – 1023px & <= 820px) ─── */
+@media (max-width: 900px) {
+  .chronicle-reader-sticky {
+    position: static;
+    top: auto;
   }
 }
 
-/* ─── Mobile Dedicated Adjustments ─── */
-@media (max-width: 540px) {
+@media (max-width: 768px) {
+  :root {
+    --nav-height: 62px;
+  }
+
+  .realm-page {
+    padding: calc(var(--nav-height) + env(safe-area-inset-top, 0px) + 28px) 18px 80px;
+  }
+
+  .grid-2,
+  .grid-3,
+  .realm-grid-3,
+  .grid-4 {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .manuscript-panel,
+  .parchment-panel {
+    padding: 20px 18px;
+  }
+
   .chronicle-header {
     margin-bottom: 36px;
   }
+
+  .chronicle-title {
+    font-size: clamp(26px, 7vw, 42px);
+    line-height: 1.14;
+  }
+
+  .chronicle-subtitle {
+    font-size: clamp(14.5px, 3.6vw, 17px);
+  }
+
+  .realm-modal-backdrop {
+    padding: 12px;
+    align-items: flex-end;
+  }
+
+  .realm-modal {
+    padding: 24px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+    max-height: 90dvh;
+    border-radius: 2px;
+  }
+
+  .realm-footer {
+    padding: 52px 20px calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* ─── Mobile (480px – 640px) ─── */
+@media (max-width: 640px) {
+  .realm-page {
+    padding: calc(var(--nav-height) + env(safe-area-inset-top, 0px) + 22px) 14px 76px;
+  }
+
   .chronicle-eyebrow {
     font-size: 9px;
-    letter-spacing: 0.3em;
+    letter-spacing: 0.28em;
   }
+
+  .chronicle-ornament-line {
+    width: 44px;
+  }
+
+  .filter-bar {
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+
+  .filter-pill {
+    padding: 9px 13px;
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .realm-input {
+    min-height: 44px;
+    font-size: 16px; /* prevents iOS auto-zoom on focus */
+  }
+}
+
+/* ─── Small Mobile (< 480px) ─── */
+@media (max-width: 480px) {
+  .realm-page {
+    padding: calc(var(--nav-height) + env(safe-area-inset-top, 0px) + 18px) 12px 72px;
+  }
+
+  .manuscript-panel,
+  .parchment-panel {
+    padding: 16px 14px;
+  }
+
   .btn-forged,
   .btn-oath,
   .btn-blood {
     width: 100%;
-    padding: 13px 18px;
+    min-height: 44px;
+    padding: 12px 16px;
     font-size: 10px;
+    letter-spacing: 0.2em;
   }
-  .filter-bar {
-    gap: 8px;
+
+  .realm-modal {
+    padding: 20px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ─── Very Small Devices (~360px) ─── */
+@media (max-width: 380px) {
+  .chronicle-title {
+    font-size: clamp(23px, 7.2vw, 30px);
+  }
+  .chronicle-eyebrow {
+    letter-spacing: 0.2em;
   }
   .filter-pill {
-    padding: 8px 12px;
+    padding: 8px 10px;
     font-size: 9px;
+    letter-spacing: 0.12em;
+  }
+}
+
+/* ─── Touch Pointer Enhancements (44px tap targets) ─── */
+@media (pointer: coarse) {
+  .filter-pill {
+    min-height: 42px;
+  }
+  .btn-forged,
+  .btn-oath,
+  .btn-blood {
+    min-height: 44px;
+  }
+  .realm-icon-btn,
+  .realm-menu-trigger,
+  .realm-modal-close {
+    min-height: 42px;
+    min-width: 42px;
+  }
+}
+
+/* ─── Mobile Landscape Orientation ─── */
+@media (max-height: 520px) and (orientation: landscape) {
+  :root {
+    --nav-height: 52px;
+  }
+  .realm-modal {
+    max-height: 92dvh;
+    padding: 18px 20px;
+  }
+  .realm-mobile-bottom {
+    height: 48px !important;
+  }
+}
+
+/* ─── Reduced Motion Global Safeguard ─── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

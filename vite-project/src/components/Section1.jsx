@@ -46,11 +46,12 @@ export const HouseCard = ({ house, index }) => {
   return (
     <article
       ref={cardRef}
-      className={`house-card house-card--${house.id}`}
+      className={`house-card house-card--${house.id} ${hovered ? 'is-revealed' : ''}`}
       style={{ '--accent': house.accent, '--border': house.borderColor, background: house.bg }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={handleMouseLeave}
       onMouseMove={handleMouseMove}
+      onClick={() => setHovered((h) => !h)}
     >
       <span className="corner corner-tl" />
       <span className="corner corner-tr" />
@@ -82,6 +83,28 @@ export const HouseCard = ({ house, index }) => {
         </h2>
         <p className="house-seat">{house.seat}</p>
         <p className="house-sigil-label">{house.sigil}</p>
+        <div className="house-touch-actions">
+          <button
+            type="button"
+            className="house-action-primary"
+            onClick={(e) => {
+              e.stopPropagation()
+              navigateRealm(`/houses/${house.id}`, { title: `HOUSE ${house.name}`, sub: `${house.region.toUpperCase()} — ${house.seat.toUpperCase()}`, sigil: house.sigilKey })
+            }}
+          >
+            Enter Hall
+          </button>
+          <button
+            type="button"
+            className="house-action-ghost"
+            onClick={(e) => {
+              e.stopPropagation()
+              swearHouseOath(house.id)
+            }}
+          >
+            {isSworn ? 'Sworn' : 'Swear Oath'}
+          </button>
+        </div>
       </div>
 
       <div className={`house-hover-content ${hovered ? 'hover-visible' : ''}`}>

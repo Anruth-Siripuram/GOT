@@ -75,7 +75,7 @@ export default function Chronicles() {
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 24, alignItems: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 24, alignItems: 'start' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
                 <Sigil type={activeEra.houseId || 'crown'} size={56} color="var(--gold)" />
@@ -186,7 +186,7 @@ export default function Chronicles() {
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24, alignItems: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 24, alignItems: 'start' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, borderLeft: '2px solid rgba(201,168,76,0.32)', paddingLeft: 20 }}>
               {visible.map((ev) => {
                 const active = selectedEvent?.id === ev.id
@@ -225,7 +225,7 @@ export default function Chronicles() {
             </div>
 
             {selectedEvent && (
-              <div className="manuscript-panel" style={{ position: 'sticky', top: 96, borderColor: 'rgba(201,168,76,0.42)' }}>
+              <div className="manuscript-panel chronicle-reader-sticky" style={{ borderColor: 'rgba(201,168,76,0.42)' }}>
                 <span className="canon-badge" style={{ marginBottom: 10 }}>
                   {selectedEvent.canon}
                 </span>

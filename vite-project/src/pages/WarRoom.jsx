@@ -199,7 +199,7 @@ export default function WarRoom() {
         </div>
 
         {tab === 'five-kings' ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 22 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 22 }}>
             {/* Interactive Tactical SVG War Map */}
             <div className="parchment-panel" style={{ padding: 18 }}>
               <div style={{ fontFamily: 'var(--font-heading)', fontSize: 10, letterSpacing: '0.26em', color: 'var(--gold)', marginBottom: 10 }}>
@@ -333,7 +333,7 @@ export default function WarRoom() {
                 </button>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, marginBottom: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 10, marginBottom: 16 }}>
                 {COUNCIL_DECREES.map((d) => (
                   <button
                     key={d.id}

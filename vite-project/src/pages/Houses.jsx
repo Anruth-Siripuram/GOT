@@ -64,7 +64,7 @@ export default function Houses() {
                   triggerEasterEgg(e.target.value)
                 }
               }}
-              style={{ minWidth: 250 }}
+              style={{ flex: '1 1 220px', minWidth: 0, width: '100%' }}
             />
           </div>
 

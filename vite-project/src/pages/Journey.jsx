@@ -47,7 +47,7 @@ export default function Journey() {
               </div>
             </div>
 
-            <div style={{ minWidth: 230 }}>
+            <div style={{ flex: '1 1 210px', minWidth: 0, maxWidth: 320 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-heading)', fontSize: 10, letterSpacing: '0.2em', color: 'var(--gold)', marginBottom: 6 }}>
                 <span>KNOWLEDGE POINTS</span>
                 <span>{chronicle.knowledgePoints ?? chronicle.xp} PTS</span>
@@ -63,7 +63,7 @@ export default function Journey() {
         </section>
 
         {/* Session Metrics & Attributes */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 20, marginBottom: 26 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 20, marginBottom: 26 }}>
           <div className="parchment-panel">
             <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 12, letterSpacing: '0.24em', color: 'var(--gold)', marginBottom: 14 }}>
               JOURNEY DISCOVERIES (THIS VISIT)

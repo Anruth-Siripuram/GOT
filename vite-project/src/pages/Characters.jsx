@@ -208,8 +208,8 @@ export default function Characters() {
             </div>
 
             {/* Interactive SVG Relationship Graph */}
-            <div style={{ width: '100%', overflowX: 'auto' }}>
-              <svg viewBox="0 0 820 460" style={{ width: '100%', minWidth: 560, height: 'auto', background: 'rgba(6,5,4,0.85)', border: '1px solid rgba(201,168,76,0.2)' }}>
+            <div className="realm-scroll-x">
+              <svg viewBox="0 0 820 460" style={{ width: '100%', minWidth: 560, height: 'auto', display: 'block', background: 'rgba(6,5,4,0.85)', border: '1px solid rgba(201,168,76,0.2)' }}>
                 {/* Radial subtle rings */}
                 <circle cx="410" cy="230" r="165" fill="none" stroke="rgba(201,168,76,0.12)" strokeDasharray="4 6" />
                 <circle cx="410" cy="230" r="95" fill="none" stroke="rgba(201,168,76,0.08)" />

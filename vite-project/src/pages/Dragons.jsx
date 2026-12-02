@@ -106,7 +106,7 @@ export default function Dragons() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginBottom: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16, marginBottom: 18 }}>
             <div style={{ padding: 14, background: 'rgba(12,10,8,0.8)', border: `1px solid ${leftDragon.accent}66` }}>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, color: 'var(--parchment-light)' }}>{leftDragon.name}</div>
               <div style={{ fontStyle: 'italic', color: leftDragon.accent, fontSize: 13 }}>{leftDragon.epithet}</div>
@@ -154,7 +154,7 @@ export default function Dragons() {
               boxShadow: `0 18px 54px rgba(0,0,0,0.85), 0 0 42px ${selected.accent}24`,
             }}
           >
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 28, alignItems: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 28, alignItems: 'center' }}>
               <div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
                   <span className="canon-badge canon-badge--hotd">{selected.era}</span>

@@ -9,7 +9,13 @@ export default function WeatherCanvas() {
   const canvasRef = useRef(null)
   const { activeWeather, chronicle, globalMode } = useRealm()
 
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
   const enabled =
+    !prefersReduced &&
     chronicle.settings.particles &&
     !chronicle.settings.reducedMotion &&
     chronicle.settings.animations !== 'low'
@@ -31,7 +37,9 @@ export default function WeatherCanvas() {
     window.addEventListener('resize', onResize)
 
     const mode = globalMode === 'white-walker' ? 'snow' : globalMode === 'dragon' ? 'embers' : activeWeather
-    const count = mode === 'storm' ? 68 : mode === 'snow' ? 54 : mode === 'embers' ? 42 : 28
+    const isMobile = width < 768
+    const baseCount = mode === 'storm' ? 68 : mode === 'snow' ? 54 : mode === 'embers' ? 42 : 28
+    const count = isMobile ? Math.max(12, Math.round(baseCount * 0.45)) : baseCount
 
     const particles = Array.from({ length: count }, () => ({
       x: Math.random() * width,

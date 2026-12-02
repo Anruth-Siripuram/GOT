@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { soundEngine } from '../../systems/sound'
 import './CreatorNote.css'
 
-const MAILTO_HREF = 'mailto:anusirip05@gmail.com?subject=A%20Raven%20from%20the%20Realm'
+const MAILTO_HREF = 'mailto:anusirip5@gmail.com?subject=A%20Raven%20from%20the%20Realm'
 
 export default function CreatorNote() {
   const sectionRef = useRef(null)

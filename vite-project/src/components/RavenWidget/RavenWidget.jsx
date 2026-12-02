@@ -193,7 +193,7 @@ export default function RavenWidget() {
         }}
       >
         <Feather size={14} />
-        <span>Raven Dispatch</span>
+        <span className="raven-float-label">Raven Dispatch</span>
       </button>
 
       {activeDispatch && (

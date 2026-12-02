@@ -105,7 +105,7 @@ export default function Home() {
             className="manuscript-panel"
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
               gap: 32,
               alignItems: 'center',
               borderColor: 'rgba(201,168,76,0.38)',

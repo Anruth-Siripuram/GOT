@@ -7,6 +7,7 @@ export default function Footer() {
 
   return (
     <footer
+      className="realm-footer"
       style={{
         position: 'relative',
         zIndex: 4,
