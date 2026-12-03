@@ -101,6 +101,11 @@ textarea {
   min-height: calc(100vh - var(--nav-height));
 }
 
+.realm-main--arena {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 .realm-page {
   position: relative;
   min-height: 100vh;

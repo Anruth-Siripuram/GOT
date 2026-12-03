@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Flame, Shield, Snowflake, Swords } from 'lucide-react'
+import { ArrowLeft, Flame, Shield, Snowflake, Swords } from 'lucide-react'
 import { useRealm } from '../../systems/RealmContext'
 import { soundEngine } from '../../systems/sound'
+import { useResponsiveCanvas } from './useResponsiveCanvas'
+
+const LOGICAL_W = 700
+const LOGICAL_H = 340
 
 const WALL_DIFFS = {
   squire: { label: 'Squire (Easy)', speedMult: 0.65, spawnBase: 92, startVolley: 2, cdMult: 0.7, hitPad: 15 },
@@ -10,7 +14,8 @@ const WALL_DIFFS = {
   king: { label: 'King (Extreme)', speedMult: 1.48, spawnBase: 44, startVolley: 1, cdMult: 1.4, hitPad: 6 },
 }
 
-export default function HoldTheWallGame() {
+export default function HoldTheWallGame({ paused = false, onHudChange }) {
+  const stageRef = useRef(null)
   const canvasRef = useRef(null)
   const [difficulty, setDifficulty] = useState('squire')
   const [playing, setPlaying] = useState(false)
@@ -27,9 +32,24 @@ export default function HoldTheWallGame() {
   })
 
   const stateRef = useRef(null)
+  const pausedRef = useRef(paused)
   const pointerDownRef = useRef(false)
   const pointerPosRef = useRef({ x: 360, y: 170 })
-  const { chronicle, recordGameResult, unlockAchievement } = useRealm()
+  const { chronicle, recordGameResult, unlockAchievement, navigateRealm } = useRealm()
+
+  useResponsiveCanvas(stageRef, canvasRef, LOGICAL_W, LOGICAL_H)
+
+  useEffect(() => {
+    pausedRef.current = paused
+  }, [paused])
+
+  useEffect(() => {
+    onHudChange?.({
+      score: hud.kills,
+      statusBadge: playing ? `WAVE ${hud.wave} · WALL ${hud.wallHp}% · SHARDS ${hud.shards}` : 'CASTLE BLACK',
+      canPause: playing,
+    })
+  }, [hud.kills, hud.wave, hud.wallHp, hud.shards, playing, onHudChange])
 
   const initGame = () => {
     const cfg = WALL_DIFFS[difficulty]
@@ -100,6 +120,11 @@ export default function HoldTheWallGame() {
 
     const loop = () => {
       if (!active || !stateRef.current) return
+      if (pausedRef.current) {
+        rafId = requestAnimationFrame(loop)
+        return
+      }
+      ctx.setTransform(canvas.width / LOGICAL_W, 0, 0, canvas.height / LOGICAL_H, 0, 0)
       const st = stateRef.current
       const cfg = st.cfg
       st.frame++
@@ -344,45 +369,39 @@ export default function HoldTheWallGame() {
   }
 
   return (
-    <div className="manuscript-panel" style={{ borderColor: 'rgba(159,216,255,0.45)', background: 'radial-gradient(circle at 50% 0%, rgba(44,108,162,0.22), rgba(5,10,16,0.96) 75%)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
-        <div>
-          <span className="canon-badge canon-badge--book">CASTLE BLACK ARCHER DEFENSE</span>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, color: '#e6f5ff', marginTop: 6 }}>
-            Hold the Wall
-          </h2>
+    <div className="arena-game-root">
+      {/* Compact Difficulty & Wall Integrity Toolbar */}
+      <div className="arena-toolbar">
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {Object.entries(WALL_DIFFS).map(([k, d]) => (
+            <button key={k} type="button" disabled={playing} className={`filter-pill ${difficulty === k ? 'active' : ''}`} style={{ padding: '6px 11px', fontSize: 9 }} onClick={() => setDifficulty(k)}>
+              {d.label}
+            </button>
+          ))}
         </div>
-        <div style={{ fontFamily: 'var(--font-heading)', fontSize: 11, color: '#9fd8ff' }}>
-          WAVE {hud.wave} · SLAIN: {hud.kills} · SHARDS: {hud.shards} · BEST: {chronicle.gameScores.holdTheWallBest || 0}
+
+        <div style={{ flex: '1 1 180px', maxWidth: 320 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, fontFamily: 'var(--font-heading)', color: '#b7d4e8', marginBottom: 4 }}>
+            <span>WALL INTEGRITY · WAVE {hud.wave}</span>
+            <span>{hud.wallHp}%</span>
+          </div>
+          <div className="stat-bar-track">
+            <div className="stat-bar-fill" style={{ width: `${hud.wallHp}%`, background: hud.wallHp < 35 ? '#d95b5b' : '#8ec8eb' }} />
+          </div>
         </div>
+
+        <span style={{ fontFamily: 'var(--font-heading)', fontSize: 10, color: '#9fd8ff' }}>
+          SHARDS: {hud.shards} · VOLLEY LVL {hud.volleyLvl}
+        </span>
       </div>
 
-      {/* Difficulty Selector */}
-      <div className="filter-bar" style={{ marginBottom: 12 }}>
-        {Object.entries(WALL_DIFFS).map(([k, d]) => (
-          <button key={k} type="button" disabled={playing} className={`filter-pill ${difficulty === k ? 'active' : ''}`} onClick={() => setDifficulty(k)}>
-            {d.label}
-          </button>
-        ))}
-      </div>
-
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontFamily: 'var(--font-heading)', color: '#b7d4e8', marginBottom: 5 }}>
-          <span>THE WALL INTEGRITY</span>
-          <span>{hud.wallHp}%</span>
-        </div>
-        <div className="stat-bar-track">
-          <div className="stat-bar-fill" style={{ width: `${hud.wallHp}%`, background: hud.wallHp < 35 ? '#d95b5b' : '#8ec8eb' }} />
-        </div>
-      </div>
-
-      <div style={{ position: 'relative', maxWidth: 700, margin: '0 auto 14px' }}>
+      {/* Massive Full-Viewport Wall Battlefield */}
+      <div ref={stageRef} className="arena-canvas-stage" style={{ borderColor: 'rgba(159,216,255,0.45)' }}>
         <canvas
           ref={canvasRef}
-          width={700}
-          height={340}
+          className="arena-canvas-el"
           onMouseDown={(e) => {
-            if (!playing) return
+            if (!playing || paused) return
             updatePointer(e)
             pointerDownRef.current = true
           }}
@@ -390,50 +409,68 @@ export default function HoldTheWallGame() {
           onMouseUp={() => { pointerDownRef.current = false }}
           onMouseLeave={() => { pointerDownRef.current = false }}
           onTouchStart={(e) => {
-            if (!playing || !e.touches[0]) return
+            if (!playing || paused || !e.touches[0]) return
             updatePointer(e.touches[0])
             pointerDownRef.current = true
           }}
           onTouchMove={(e) => {
-            if (e.touches[0]) updatePointer(e.touches[0])
+            if (!paused && e.touches[0]) updatePointer(e.touches[0])
           }}
           onTouchEnd={() => { pointerDownRef.current = false }}
-          style={{ width: '100%', height: 'auto', display: 'block', border: '1px solid rgba(159,216,255,0.35)', cursor: playing ? 'crosshair' : 'default', userSelect: 'none', touchAction: 'none' }}
+          style={{ cursor: playing ? 'crosshair' : 'default' }}
         />
+
         {!playing && (
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(4,9,16,0.84)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, textAlign: 'center' }}>
-            <Snowflake size={34} color="#9fd8ff" />
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 28, color: over ? '#f08a8a' : '#e6f5ff' }}>
-              {over ? `The Wall Fell on Wave ${hud.wave}` : 'Defend Castle Black!'}
-            </h3>
-            <p style={{ color: '#b7d4e8', maxWidth: 480, fontSize: 14.5 }}>
-              {over
-                ? `You shattered ${hud.kills} undead across ${hud.wave} waves!`
-                : 'Simply hold mouse or touch anywhere on the snowfield to fire continuous Dragonglass arrow volleys — no frantic clicking required!'}
+          <div className="arena-overlay-card">
+            <div className="arena-overlay-rule" />
+            <Snowflake size={38} color="#9fd8ff" />
+            <p style={{ fontFamily: 'var(--font-heading)', fontSize: 10, letterSpacing: '0.32em', color: '#9fd8ff', margin: 0 }}>
+              {over ? 'THE NIGHT IS DARK · YOUR WATCH HAS ENDED' : 'SEVEN HUNDRED FEET OF ANCIENT ICE'}
             </p>
-            <button type="button" className="btn-forged" onClick={initGame}>
-              <Shield size={15} /> {over ? 'Stand Watch Again' : 'Man the Parapets'}
-            </button>
+            <h2 className="arena-overlay-title" style={{ color: over ? '#f08a8a' : '#e6f5ff' }}>
+              {over ? `WAVE ${hud.wave} · ${hud.kills} SLAIN` : 'Defend Castle Black'}
+            </h2>
+            {over && (
+              <div className="arena-overlay-stats">
+                <span>SLAIN: {hud.kills}</span>
+                <span>BEST: {chronicle.gameScores.holdTheWallBest || 0}</span>
+              </div>
+            )}
+            <p style={{ color: '#b7d4e8', maxWidth: 480, fontSize: 14.5, margin: 0 }}>
+              {over
+                ? `You shattered ${hud.kills} undead across ${hud.wave} relentless waves beyond the Wall.`
+                : 'Hold touch or mouse anywhere on the snowfield to loose continuous Dragonglass volleys. Spend obsidian shards on stronger volleys and unleash Castle Black defenses below.'}
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
+              <button type="button" className="btn-forged" onClick={initGame}>
+                <Shield size={15} /> {over ? 'PLAY AGAIN' : 'MAN THE PARAPETS'}
+              </button>
+              {over && (
+                <button type="button" className="btn-oath" onClick={() => navigateRealm('/games')}>
+                  <ArrowLeft size={14} /> RETURN TO GAMES
+                </button>
+              )}
+            </div>
+            <div className="arena-overlay-rule" />
           </div>
         )}
       </div>
 
-      {playing && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
-          <button type="button" className="btn-blood" disabled={hud.wildfireCd > 0} onClick={triggerWildfire}>
-            <Flame size={14} /> {hud.wildfireCd > 0 ? `Wildfire (${hud.wildfireCd}s)` : 'Wildfire Barrels'}
-          </button>
-          <button type="button" className="btn-oath" disabled={hud.scytheCd > 0} onClick={triggerScythe}>
-            <Swords size={14} /> {hud.scytheCd > 0 ? `Ice Scythe (${hud.scytheCd}s)` : 'Drop Giant Scythe'}
-          </button>
-          <button type="button" className="btn-oath" disabled={hud.hornCd > 0} onClick={triggerHorn}>
-            <Shield size={14} /> {hud.hornCd > 0 ? `Rally Horn (${hud.hornCd}s)` : 'Rally & Repair (+25)'}
-          </button>
-          <button type="button" className="btn-forged" disabled={hud.volleyLvl >= 5 || hud.shards < hud.volleyLvl * 30} onClick={upgradeVolley}>
-            {hud.volleyLvl >= 5 ? 'Max Volley (5 Arrows)' : `Upgrade Volley (${hud.volleyLvl * 30} Shards)`}
-          </button>
-        </div>
-      )}
+      {/* Large Touch-Friendly Castle Black Ability Dock */}
+      <div className="arena-touch-dock" style={{ justifyContent: 'center' }}>
+        <button type="button" className="arena-touch-btn arena-touch-btn--fire" disabled={!playing || paused || hud.wildfireCd > 0} onClick={triggerWildfire}>
+          <Flame size={15} /> {hud.wildfireCd > 0 ? `Wildfire (${hud.wildfireCd}s)` : 'Wildfire Barrels'}
+        </button>
+        <button type="button" className="arena-touch-btn" disabled={!playing || paused || hud.scytheCd > 0} onClick={triggerScythe}>
+          <Swords size={15} /> {hud.scytheCd > 0 ? `Scythe (${hud.scytheCd}s)` : 'Drop Ice Scythe'}
+        </button>
+        <button type="button" className="arena-touch-btn" disabled={!playing || paused || hud.hornCd > 0} onClick={triggerHorn}>
+          <Shield size={15} /> {hud.hornCd > 0 ? `Horn (${hud.hornCd}s)` : 'Rally Horn (+25)'}
+        </button>
+        <button type="button" className="arena-touch-btn" style={{ borderColor: 'var(--gold)', color: 'var(--gold-bright)' }} disabled={!playing || paused || hud.volleyLvl >= 5 || hud.shards < hud.volleyLvl * 30} onClick={upgradeVolley}>
+          {hud.volleyLvl >= 5 ? 'MAX VOLLEY (5)' : `Upgrade Volley (${hud.volleyLvl * 30} Shards)`}
+        </button>
+      </div>
     </div>
   )
 }

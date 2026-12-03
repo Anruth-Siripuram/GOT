@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { clearSessionJourney, loadSessionJourney, saveSessionJourney } from './sessionJourney'
+import { loadGameAchievements, loadGameScores, loadSoundPrefs, markGameCompleted, saveGameAchievement, saveGameScore } from './gameStorage'
 import { getAchievementById } from './achievements'
 import { getRankInfo } from './progression'
 import { soundEngine } from './sound'
@@ -11,6 +12,23 @@ const RealmContext = createContext(null)
 
 const KONAMI_SEQ = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']
 const FIVE_DAY_PHASES = ['dawn', 'day', 'sunset', 'dusk', 'night']
+
+const SCORE_KEY_TO_SLUG = {
+  dragonRiderBest: 'dragon-rider',
+  holdTheWallBest: 'hold-the-wall',
+  blackwaterBest: 'blackwater',
+  duelWins: 'sword-duel',
+  claimThroneWins: 'throne',
+  throneSurvivalBest: 'throne-survival',
+  dragonEggBest: 'dragon-egg',
+  joustWins: 'joust',
+  masterCoinBest: 'master-coin',
+  battleWins: 'battle',
+  sigilMatchBest: 'sigil-match',
+  whoSaidItBest: 'who-said-it',
+  nameHouseBest: 'name-house',
+  triviaBest: 'battle-trivia',
+}
 
 // Expanded 15+ Canonical Easter Egg Definitions
 const WHISPER_EFFECTS = [
@@ -37,7 +55,22 @@ const WHISPER_EFFECTS = [
 ]
 
 export function RealmProvider({ children }) {
-  const [chronicle, setChronicle] = useState(() => loadSessionJourney())
+  const [chronicle, setChronicle] = useState(() => {
+    const base = loadSessionJourney()
+    const savedScores = loadGameScores()
+    const savedAch = loadGameAchievements()
+    const savedSound = loadSoundPrefs()
+    return {
+      ...base,
+      gameScores: { ...base.gameScores, ...savedScores },
+      achievements: Array.from(new Set([...base.achievements, ...savedAch])),
+      settings: {
+        ...base.settings,
+        sound: savedSound.sound ?? base.settings.sound,
+        ambience: savedSound.ambience ?? base.settings.ambience,
+      },
+    }
+  })
   const [toasts, setToasts] = useState([])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
@@ -130,6 +163,7 @@ export function RealmProvider({ children }) {
       if (!ach) return
       setChronicle((prev) => {
         if (prev.achievements.includes(achievementId)) return prev
+        saveGameAchievement(achievementId)
         soundEngine.playAchievement()
         setTimeout(() => {
           pushToast({
@@ -281,8 +315,9 @@ export function RealmProvider({ children }) {
         return
       }
 
-      // Single-key Maester navigation shortcuts when no modifier pressed
-      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Single-key Maester navigation shortcuts — disabled inside dedicated /games/:gameId arenas so WASD/keys work freely!
+      const inGameArena = /^\/games\/[^/]+/.test(location.pathname)
+      if (!inGameArena && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const k = e.key.toLowerCase()
         if (k === 'm') navigateRealm('/map')
         else if (k === 'h') navigateRealm('/houses')
@@ -301,7 +336,7 @@ export function RealmProvider({ children }) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [navigateRealm, triggerEasterEgg])
+  }, [location.pathname, navigateRealm, triggerEasterEgg])
 
   const swearHouseOath = useCallback(
     (houseId) => {
@@ -351,7 +386,10 @@ export function RealmProvider({ children }) {
   )
 
   const recordGameResult = useCallback(
-    (gameKey, score, won = false, xpReward = 60) => {
+    (gameKey, score, won = false, xpReward = 60, completedSlug = null) => {
+      saveGameScore(gameKey, score)
+      const slug = completedSlug || SCORE_KEY_TO_SLUG[gameKey]
+      if (won && slug) markGameCompleted(slug)
       setChronicle((prev) => {
         const prevBest = prev.gameScores[gameKey] || 0
         const nextXp = prev.xp + xpReward
@@ -364,7 +402,7 @@ export function RealmProvider({ children }) {
           gameScores: { ...prev.gameScores, [gameKey]: Math.max(prevBest, score) },
         }
       })
-      pushToast({ kind: 'xp', title: `+${xpReward} KNOWLEDGE`, body: won ? 'Trial victory recorded for this session.' : 'Trial recorded for this session.', duration: 2600 })
+      pushToast({ kind: 'xp', title: `+${xpReward} KNOWLEDGE`, body: won ? 'Trial victory sealed in the Royal Arcade.' : 'Trial score recorded.', duration: 2600 })
     },
     [pushToast]
   )

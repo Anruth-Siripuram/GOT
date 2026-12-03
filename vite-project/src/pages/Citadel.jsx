@@ -70,10 +70,10 @@ const ALL_ENTRIES = [
     id: `r-${r.id}`,
     type: 'Ruler',
     title: r.name,
-    subtitle: `${r.reign} · ${r.dynasty}`,
+    subtitle: `${r.reign} · ${r.epithet || r.dynasty}`,
     summary: r.summary,
     canon: r.canon,
-    route: '/rulers',
+    route: `/rulers/${r.id}`,
   })),
   ...RELIGIONS.map((rel) => ({
     id: `rel-${rel.id}`,

@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Flame, Link2, Play } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Flame, Link2, Play } from 'lucide-react'
 import { useRealm } from '../../systems/RealmContext'
 import { soundEngine } from '../../systems/sound'
+import { useResponsiveCanvas } from './useResponsiveCanvas'
+
+const LOGICAL_W = 680
+const LOGICAL_H = 360
 
 const BW_DIFFS = {
   squire: { label: 'Squire (Easy)', speedMult: 0.65, spawnEvery: 68, gateHp: 5, fireEvery: 14 },
@@ -10,7 +14,8 @@ const BW_DIFFS = {
   king: { label: 'King (Extreme)', speedMult: 1.5, spawnEvery: 26, gateHp: 2, fireEvery: 20 },
 }
 
-export default function BlackwaterGame() {
+export default function BlackwaterGame({ paused = false, onHudChange }) {
+  const stageRef = useRef(null)
   const canvasRef = useRef(null)
   const [difficulty, setDifficulty] = useState('squire')
   const [playing, setPlaying] = useState(false)
@@ -18,8 +23,24 @@ export default function BlackwaterGame() {
   const [hud, setHud] = useState({ score: 0, sunk: 0, gateHp: 5, maxHp: 5, chainCd: 0 })
 
   const stateRef = useRef(null)
+  const pausedRef = useRef(paused)
   const targetXRef = useRef(340)
-  const { chronicle, recordGameResult, unlockAchievement } = useRealm()
+  const touchSteerRef = useRef({ left: false, right: false })
+  const { chronicle, recordGameResult, unlockAchievement, navigateRealm } = useRealm()
+
+  useResponsiveCanvas(stageRef, canvasRef, LOGICAL_W, LOGICAL_H)
+
+  useEffect(() => {
+    pausedRef.current = paused
+  }, [paused])
+
+  useEffect(() => {
+    onHudChange?.({
+      score: hud.score,
+      statusBadge: playing ? `SUNK ${hud.sunk} · MUD GATE ${hud.gateHp}/${hud.maxHp}` : 'BLACKWATER BAY',
+      canPause: playing,
+    })
+  }, [hud.score, hud.sunk, hud.gateHp, hud.maxHp, playing, onHudChange])
 
   const startGame = () => {
     const cfg = BW_DIFFS[difficulty]
@@ -58,6 +79,15 @@ export default function BlackwaterGame() {
     const onKeyDown = (e) => {
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true
+      if (e.key === ' ') {
+        e.preventDefault()
+        const st = stateRef.current
+        if (st && st.chainCd <= 0 && !pausedRef.current) {
+          soundEngine.playSword()
+          st.chainTimer = 240
+          st.chainCd = 480
+        }
+      }
     }
     const onKeyUp = (e) => {
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false
@@ -68,6 +98,11 @@ export default function BlackwaterGame() {
 
     const loop = () => {
       if (!active || !stateRef.current) return
+      if (pausedRef.current) {
+        rafId = requestAnimationFrame(loop)
+        return
+      }
+      ctx.setTransform(canvas.width / LOGICAL_W, 0, 0, canvas.height / LOGICAL_H, 0, 0)
       const st = stateRef.current
       const cfg = st.cfg
       st.frame++
@@ -75,8 +110,8 @@ export default function BlackwaterGame() {
       if (st.chainTimer > 0) st.chainTimer--
       if (st.chainCd > 0) st.chainCd--
 
-      if (keys.left) targetXRef.current = Math.max(44, targetXRef.current - 8)
-      if (keys.right) targetXRef.current = Math.min(636, targetXRef.current + 8)
+      if (keys.left || touchSteerRef.current.left) targetXRef.current = Math.max(44, targetXRef.current - 8)
+      if (keys.right || touchSteerRef.current.right) targetXRef.current = Math.min(636, targetXRef.current + 8)
       st.bargeX += (targetXRef.current - st.bargeX) * 0.22
 
       // Auto-launch blazing emerald Wildfire jars upward!
@@ -260,61 +295,103 @@ export default function BlackwaterGame() {
   }
 
   return (
-    <div className="manuscript-panel" style={{ borderColor: 'rgba(62, 240, 117, 0.35)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
-        <div>
-          <span className="canon-badge" style={{ borderColor: '#3ef075', color: '#8affad' }}>NEW NAVAL ARCADE SHOOTER</span>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, color: 'var(--parchment-light)', marginTop: 6 }}>
-            Blackwater Wildfire
-          </h2>
+    <div className="arena-game-root">
+      <div className="arena-toolbar">
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {Object.entries(BW_DIFFS).map(([k, d]) => (
+            <button key={k} type="button" disabled={playing} className={`filter-pill ${difficulty === k ? 'active' : ''}`} style={{ padding: '6px 11px', fontSize: 9 }} onClick={() => setDifficulty(k)}>
+              {d.label}
+            </button>
+          ))}
         </div>
-        <div style={{ fontFamily: 'var(--font-heading)', fontSize: 11, color: '#8affad' }}>
-          SCORE: {hud.score} · SHIPS SUNK: {hud.sunk} · GATE: {hud.gateHp}/{hud.maxHp} · BEST: {chronicle.gameScores.blackwaterBest || 0}
+        <div style={{ fontFamily: 'var(--font-heading)', fontSize: 10.5, color: '#8affad' }}>
+          SHIPS SUNK: {hud.sunk} · MUD GATE: {hud.gateHp}/{hud.maxHp}
         </div>
       </div>
 
-      <div className="filter-bar" style={{ marginBottom: 12 }}>
-        {Object.entries(BW_DIFFS).map(([k, d]) => (
-          <button key={k} type="button" disabled={playing} className={`filter-pill ${difficulty === k ? 'active' : ''}`} onClick={() => setDifficulty(k)}>
-            {d.label}
-          </button>
-        ))}
-      </div>
-
-      <div style={{ position: 'relative', maxWidth: 680, margin: '0 auto 12px' }}>
+      <div ref={stageRef} className="arena-canvas-stage" style={{ borderColor: 'rgba(62,240,117,0.4)' }}>
         <canvas
           ref={canvasRef}
-          width={680}
-          height={360}
-          onMouseMove={moveBarge}
-          onTouchStart={(e) => { if (e.touches[0]) moveBarge(e.touches[0]) }}
-          onTouchMove={(e) => { if (e.touches[0]) moveBarge(e.touches[0]) }}
-          style={{ width: '100%', height: 'auto', display: 'block', border: '1px solid rgba(62,240,117,0.35)', cursor: playing ? 'ew-resize' : 'default', userSelect: 'none', touchAction: 'none' }}
+          className="arena-canvas-el"
+          onMouseMove={(e) => { if (!paused) moveBarge(e) }}
+          onTouchStart={(e) => { if (!paused && e.touches[0]) moveBarge(e.touches[0]) }}
+          onTouchMove={(e) => { if (!paused && e.touches[0]) moveBarge(e.touches[0]) }}
+          style={{ cursor: playing ? 'ew-resize' : 'default' }}
         />
 
         {!playing && (
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(5,10,8,0.84)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, textAlign: 'center' }}>
-            <Flame size={34} color="#3ef075" />
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 26, color: 'var(--parchment-light)' }}>
-              {over ? `Blackwater Defended — ${hud.sunk} Ships Sunk` : 'Defend Blackwater Bay!'}
-            </h3>
-            <p style={{ color: 'var(--ash)', maxWidth: 440, fontSize: 14.5 }}>
-              Slide your mouse (or ← / → keys) to steer Tyrion’s Wildfire Barge! Wildfire jars auto-launch to sink Stannis’s fleet before they reach the Mud Gate.
+          <div className="arena-overlay-card">
+            <div className="arena-overlay-rule" />
+            <Flame size={38} color="#3ef075" />
+            <p style={{ fontFamily: 'var(--font-heading)', fontSize: 10, letterSpacing: '0.32em', color: '#8affad', margin: 0 }}>
+              {over ? 'GREEN FIRE ON THE WATER' : "KING'S LANDING · MUD GATE HARBOR"}
             </p>
-            <button type="button" className="btn-forged" onClick={startGame}>
-              <Play size={15} /> {over ? 'Sail Again' : 'Ignite the Wildfire'}
-            </button>
+            <h2 className="arena-overlay-title">
+              {over ? `${hud.score.toLocaleString()} POINTS` : 'Defend Blackwater Bay'}
+            </h2>
+            {over && (
+              <div className="arena-overlay-stats">
+                <span>SHIPS SUNK: {hud.sunk}</span>
+                <span>BEST: {(chronicle.gameScores.blackwaterBest || 0).toLocaleString()}</span>
+              </div>
+            )}
+            <p style={{ color: 'var(--ash)', maxWidth: 460, fontSize: 14.5, margin: 0 }}>
+              {over
+                ? `Tyrion’s wildfire barge sent ${hud.sunk} of Stannis’s warships to the bottom of Blackwater Bay.`
+                : 'Steer with Touch Drag, Mouse, A/D, Arrows, or the Port/Starboard buttons below. Emerald wildfire auto-launches; raise the Great Harbor Chain to freeze the fleet!'}
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
+              <button type="button" className="btn-forged" onClick={startGame}>
+                <Play size={15} /> {over ? 'PLAY AGAIN' : 'IGNITE THE WILDFIRE'}
+              </button>
+              {over && (
+                <button type="button" className="btn-oath" onClick={() => navigateRealm('/games')}>
+                  <ArrowLeft size={14} /> RETURN TO GAMES
+                </button>
+              )}
+            </div>
+            <div className="arena-overlay-rule" />
           </div>
         )}
       </div>
 
-      {playing && (
-        <div style={{ textAlign: 'center' }}>
-          <button type="button" className="btn-oath" disabled={hud.chainCd > 0} onClick={raiseChain}>
-            <Link2 size={14} /> {hud.chainCd > 0 ? `Harbor Chain Recharging (${hud.chainCd}s)` : 'Raise Great Harbor Chain (Freeze Fleet 4s)'}
+      {/* Dedicated Mobile & Desktop Steering + Harbor Chain Dock */}
+      <div className="arena-touch-dock">
+        <div className="arena-dpad-group">
+          <button
+            type="button"
+            className="arena-touch-btn"
+            aria-label="Steer Barge Port Left"
+            onPointerDown={() => { touchSteerRef.current.left = true }}
+            onPointerUp={() => { touchSteerRef.current.left = false }}
+            onPointerLeave={() => { touchSteerRef.current.left = false }}
+            onPointerCancel={() => { touchSteerRef.current.left = false }}
+          >
+            <ArrowLeft size={17} /> PORT
+          </button>
+          <button
+            type="button"
+            className="arena-touch-btn"
+            aria-label="Steer Barge Starboard Right"
+            onPointerDown={() => { touchSteerRef.current.right = true }}
+            onPointerUp={() => { touchSteerRef.current.right = false }}
+            onPointerLeave={() => { touchSteerRef.current.right = false }}
+            onPointerCancel={() => { touchSteerRef.current.right = false }}
+          >
+            STARBOARD <ArrowRight size={17} />
           </button>
         </div>
-      )}
+
+        <button
+          type="button"
+          className="arena-touch-btn"
+          style={{ borderColor: '#3ef075', color: '#8affad', minWidth: 180 }}
+          disabled={!playing || paused || hud.chainCd > 0}
+          onClick={raiseChain}
+        >
+          <Link2 size={15} /> {hud.chainCd > 0 ? `Chain (${hud.chainCd}s)` : 'RAISE HARBOR CHAIN'}
+        </button>
+      </div>
     </div>
   )
 }

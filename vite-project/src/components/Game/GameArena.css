@@ -1,0 +1,511 @@
+/* ═══════════════════════════════════════════════════════════════════
+   DEDICATED FULL-VIEWPORT WESTEROSI GAME ARENA SHELL
+   ═══════════════════════════════════════════════════════════════════ */
+
+.game-arena-shell {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: #060504;
+  color: var(--parchment);
+  z-index: 5;
+}
+
+.game-arena-shell.is-fullscreen {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+}
+
+/* ─── Compact Game HUD Bar ─── */
+.game-hud-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 58px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) 8px max(18px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgba(10, 9, 7, 0.96) 0%, rgba(7, 6, 5, 0.92) 100%);
+  border-bottom: 1px solid color-mix(in srgb, var(--arena-accent, #c9a84c) 38%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.game-hud-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.game-hud-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 13px;
+  background: rgba(18, 15, 11, 0.9);
+  border: 1px solid rgba(201, 168, 76, 0.36);
+  color: var(--gold-bright);
+  font-family: var(--font-heading);
+  font-size: 9.5px;
+  letter-spacing: 0.22em;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.game-hud-exit:hover {
+  background: rgba(201, 168, 76, 0.16);
+  border-color: var(--gold-bright);
+}
+
+.game-hud-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.game-hud-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.game-hud-title {
+  font-family: var(--font-display);
+  font-size: clamp(13px, 1.5vw, 18px);
+  color: var(--parchment-light);
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-hud-mode {
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.24em;
+  color: var(--arena-accent, var(--gold));
+  text-transform: uppercase;
+}
+
+.game-hud-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.game-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  background: rgba(14, 12, 9, 0.88);
+  border: 1px solid rgba(201, 168, 76, 0.24);
+  font-family: var(--font-heading);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--parchment-light);
+}
+
+.game-hud-pill-k {
+  font-size: 8.5px;
+  color: var(--ash-dim);
+}
+
+.game-hud-pill-v {
+  color: var(--gold-bright);
+}
+
+.game-hud-pill--status {
+  border-color: color-mix(in srgb, var(--arena-accent, #c9a84c) 55%, transparent);
+  color: var(--arena-accent, var(--gold-bright));
+}
+
+.game-hud-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.game-hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 11px;
+  background: rgba(18, 15, 11, 0.9);
+  border: 1px solid rgba(201, 168, 76, 0.28);
+  color: var(--ash);
+  font-family: var(--font-heading);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.game-hud-btn:hover,
+.game-hud-btn.is-active,
+.game-hud-btn.is-lit {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  background: rgba(201, 168, 76, 0.14);
+}
+
+.game-hud-sound-wrap {
+  position: relative;
+}
+
+.game-hud-sound-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 230px;
+  padding: 14px;
+  background: #100e0b;
+  border: 1px solid rgba(201, 168, 76, 0.45);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.9);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.game-sound-row {
+  display: flex;
+  gap: 8px;
+}
+
+.game-sound-row .filter-pill {
+  flex: 1;
+  padding: 7px 8px;
+  font-size: 9px;
+}
+
+.game-volume-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+}
+
+.game-volume-label input {
+  width: 100%;
+  accent-color: #c9a84c;
+  cursor: pointer;
+}
+
+/* ─── Non-Blocking Rotate Suggestion Banner ─── */
+.game-rotate-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(201, 168, 76, 0.14);
+  border-bottom: 1px solid rgba(201, 168, 76, 0.34);
+  font-size: 12px;
+  color: var(--parchment-light);
+}
+
+.game-rotate-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-rotate-icon {
+  color: var(--gold-bright);
+  transform: rotate(90deg);
+  flex-shrink: 0;
+}
+
+.game-rotate-dismiss {
+  background: rgba(14, 12, 9, 0.9);
+  border: 1px solid var(--gold);
+  color: var(--gold-bright);
+  padding: 4px 10px;
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+}
+
+/* ─── Main Playable Stage ─── */
+.game-arena-stage {
+  flex: 1;
+  width: 100%;
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: 14px max(16px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* Shared Large Canvas Battlefield Frame */
+.arena-game-root {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.arena-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(12, 10, 8, 0.88);
+  border: 1px solid rgba(201, 168, 76, 0.24);
+}
+
+.arena-canvas-stage {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: clamp(320px, 60dvh, 720px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 45%, rgba(20, 16, 12, 0.95), #050504 82%);
+  border: 1px solid color-mix(in srgb, var(--arena-accent, #c9a84c) 48%, transparent);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), inset 0 0 40px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+
+.arena-canvas-el {
+  display: block;
+  user-select: none;
+  touch-action: none;
+}
+
+/* Cinematic Result / Intro Overlay inside Canvas */
+.arena-overlay-card {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  background: radial-gradient(circle at 50% 42%, rgba(16, 12, 9, 0.88), rgba(4, 4, 4, 0.95));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 18px;
+  gap: 12px;
+}
+
+.arena-overlay-rule {
+  width: min(260px, 70%);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+.arena-overlay-title {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 4vw, 44px);
+  color: var(--parchment-light);
+  letter-spacing: 0.08em;
+  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.9);
+}
+
+.arena-overlay-stats {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-family: var(--font-heading);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--gold-bright);
+}
+
+/* Mobile / Touch Control Dock below Canvas (never covers playable field!) */
+.arena-touch-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(10, 9, 7, 0.92);
+  border: 1px solid rgba(201, 168, 76, 0.26);
+}
+
+.arena-dpad-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.arena-touch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 52px;
+  min-height: 48px;
+  padding: 0 16px;
+  background: linear-gradient(180deg, rgba(28, 23, 17, 0.95), rgba(13, 11, 8, 0.98));
+  border: 1px solid rgba(201, 168, 76, 0.42);
+  color: var(--parchment-light);
+  font-family: var(--font-heading);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.arena-touch-btn:active,
+.arena-touch-btn.is-pressed {
+  transform: scale(0.95);
+  background: rgba(201, 168, 76, 0.24);
+  border-color: var(--gold-bright);
+}
+
+.arena-touch-btn--fire {
+  background: linear-gradient(180deg, #b8292f, #7e1515);
+  border-color: #e34a4f;
+  color: var(--parchment-light);
+  min-width: 132px;
+}
+
+/* ─── Pause Modal Overlay ─── */
+.game-pause-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(3, 3, 2, 0.86);
+  backdrop-filter: blur(7px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.game-pause-panel {
+  width: min(440px, 100%);
+  padding: 36px 28px;
+  text-align: center;
+  background: linear-gradient(170deg, #16130f 0%, #090806 100%);
+  border: 1px solid rgba(201, 168, 76, 0.48);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.95);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.game-pause-eyebrow {
+  font-family: var(--font-heading);
+  font-size: 9.5px;
+  letter-spacing: 0.34em;
+  color: var(--gold);
+  margin: 0;
+}
+
+.game-pause-title {
+  font-family: var(--font-display);
+  font-size: 34px;
+  color: var(--parchment-light);
+  letter-spacing: 0.16em;
+  margin: 0;
+}
+
+.game-pause-sub {
+  font-style: italic;
+  color: var(--ash-dim);
+  margin: 0 0 12px;
+}
+
+.game-pause-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.game-pause-actions button {
+  width: 100%;
+}
+
+/* ─── Responsive HUD & Arena Adaptation ─── */
+@media (max-width: 768px) {
+  .game-hud-bar {
+    padding: max(6px, env(safe-area-inset-top, 0px)) 10px 6px;
+    min-height: 52px;
+    gap: 8px;
+  }
+  .game-hud-mode,
+  .game-hud-pill--best,
+  .game-hud-btn-label {
+    display: none;
+  }
+  .game-hud-exit {
+    padding: 0 10px;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+  }
+  .game-arena-stage {
+    padding: 10px 10px max(14px, env(safe-area-inset-bottom, 0px));
+  }
+  .arena-canvas-stage {
+    min-height: clamp(260px, 50dvh, 460px);
+  }
+}
+
+@media (max-width: 480px) {
+  .game-hud-exit-label {
+    display: none;
+  }
+  .game-hud-title {
+    font-size: 13px;
+  }
+  .game-hud-pill {
+    padding: 4px 8px;
+    font-size: 9.5px;
+  }
+  .arena-touch-dock {
+    justify-content: center;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .game-hud-bar {
+    min-height: 44px;
+    padding: 4px 12px;
+  }
+  .game-hud-exit,
+  .game-hud-btn {
+    min-height: 36px;
+    height: 36px;
+  }
+  .game-arena-stage {
+    padding: 6px 12px 8px;
+  }
+  .arena-canvas-stage {
+    min-height: clamp(210px, 64dvh, 360px);
+  }
+}

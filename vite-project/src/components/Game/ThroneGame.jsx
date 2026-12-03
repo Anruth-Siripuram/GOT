@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { Crown, Eye, RotateCcw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowLeft, Crown, Eye, RotateCcw } from 'lucide-react'
 import { useRealm } from '../../systems/RealmContext'
 import { soundEngine } from '../../systems/sound'
+import Sigil from '../Sigil/Sigil'
 
 const SCENARIOS = [
   {
@@ -92,7 +93,7 @@ function getReignEpithet(stats) {
   return 'The Steady Crown'
 }
 
-export default function ThroneGame({ mode = 'claim' }) {
+export default function ThroneGame({ mode = 'claim', paused = false, onHudChange }) {
   const maxTurns = mode === 'survival' ? 20 : 10
   const [turn, setTurn] = useState(1)
   const [stats, setStats] = useState({ army: 60, gold: 60, influence: 60, loyalty: 60, intelligence: 55, dragons: 45 })
@@ -101,7 +102,15 @@ export default function ThroneGame({ mode = 'claim' }) {
   const [spyRevealed, setSpyRevealed] = useState(false)
   const [status, setStatus] = useState('playing')
   const [failReason, setFailReason] = useState('')
-  const { recordGameResult, unlockAchievement } = useRealm()
+  const { recordGameResult, unlockAchievement, navigateRealm } = useRealm()
+
+  useEffect(() => {
+    onHudChange?.({
+      score: turn,
+      statusBadge: status === 'playing' ? `TURN ${turn}/${maxTurns} · ${getReignEpithet(stats).toUpperCase()}` : status.toUpperCase(),
+      canPause: status === 'playing',
+    })
+  }, [turn, maxTurns, status, stats, onHudChange])
 
   const clamp = (n) => Math.max(0, Math.min(100, n))
   const scenario = SCENARIOS[(turn - 1) % SCENARIOS.length]
@@ -114,6 +123,7 @@ export default function ThroneGame({ mode = 'claim' }) {
   }
 
   const choose = (choice) => {
+    if (paused) return
     soundEngine.playClick()
     const drift = mode === 'survival' ? -3 : -1
     const next = {
@@ -147,7 +157,13 @@ export default function ThroneGame({ mode = 'claim' }) {
       soundEngine.playAchievement()
       setStatus('won')
       unlockAchievement('iron-sovereign')
-      recordGameResult(mode === 'survival' ? 'throneSurvivalBest' : 'claimThroneWins', mode === 'survival' ? maxTurns : 1, true, mode === 'survival' ? 220 : 150)
+      recordGameResult(
+        mode === 'survival' ? 'throneSurvivalBest' : 'claimThroneWins',
+        mode === 'survival' ? maxTurns : 1,
+        true,
+        mode === 'survival' ? 220 : 150,
+        mode === 'survival' ? 'throne-survival' : 'throne'
+      )
       return
     }
 
@@ -166,24 +182,27 @@ export default function ThroneGame({ mode = 'claim' }) {
 
   return (
     <div className="manuscript-panel" style={{ borderColor: 'rgba(201,168,76,0.44)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-        <div>
-          <span className="canon-badge">{mode === 'survival' ? '20-TURN SURVIVAL MODE' : '10-TURN CLAIMANT CAMPAIGN'}</span>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, color: 'var(--parchment-light)', marginTop: 6 }}>
-            {mode === 'survival' ? 'Throne Survival' : 'Claim the Throne'}
-          </h2>
-          <p style={{ fontSize: 13.5, color: 'var(--gold)' }}>
-            Turn {turn} of {maxTurns} · Survive every political storm to earn your Royal Epithet.
-          </p>
+      <div className="arena-toolbar" style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <Sigil type="crown" size={44} color="var(--gold)" />
+          <div>
+            <span className="canon-badge">{mode === 'survival' ? '20-TURN SURVIVAL MODE' : '10-TURN CLAIMANT CAMPAIGN'}</span>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(20px, 2.6vw, 28px)', color: 'var(--parchment-light)', margin: '4px 0 0' }}>
+              {mode === 'survival' ? 'Throne Survival' : 'Claim the Iron Throne'}
+            </h2>
+          </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {status === 'playing' && (
-            <button type="button" className="btn-oath" disabled={spiesLeft <= 0 || spyRevealed} onClick={useLittleBirds}>
-              <Eye size={14} /> {spyRevealed ? 'Intel Active' : `Send Little Birds (${spiesLeft})`}
+            <button type="button" className="btn-oath" disabled={paused || spiesLeft <= 0 || spyRevealed} onClick={useLittleBirds}>
+              <Eye size={14} /> {spyRevealed ? 'Intel Active' : `Little Birds (${spiesLeft})`}
             </button>
           )}
           <button type="button" className="btn-oath" onClick={restart}>
             <RotateCcw size={14} /> Restart
+          </button>
+          <button type="button" className="btn-oath" onClick={() => navigateRealm('/games')}>
+            <ArrowLeft size={14} /> Games
           </button>
         </div>
       </div>

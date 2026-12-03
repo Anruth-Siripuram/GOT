@@ -13,7 +13,7 @@ import { soundEngine } from '../../systems/sound'
 const QUICK_CHAMBERS = [
   { id: 'realm', label: 'The Realm Hub & A Day in Westeros', meta: 'Hub · Live Situation', path: '/realm', category: 'Chambers' },
   { id: 'map', label: 'Interactive Westeros Map', meta: '24 Strongholds · War Room', path: '/map', category: 'Chambers' },
-  { id: 'rulers', label: 'Who Rules Westeros?', meta: 'Interactive Monarch Timeline', path: '/rulers', category: 'Chambers' },
+  { id: 'rulers', label: 'The Royal Archive — Rulers of Westeros', meta: '24 Monarchs · 1 AC to 305 AC', path: '/rulers', category: 'Chambers' },
   { id: 'war-room', label: 'War of the Five Kings & Great Council', meta: 'Campaign Map · Political Simulator', path: '/war-room', category: 'Chambers' },
   { id: 'citadel', label: 'The Citadel — Maester Research Library', meta: 'Cross-Entity Lore Search', path: '/citadel', category: 'Chambers' },
   { id: 'chronicles', label: 'History of Westeros (10-Era Timeline)', meta: 'Scrubbable Eras & Lore', path: '/chronicles', category: 'Chambers' },
@@ -73,8 +73,24 @@ function buildIndex() {
     ...RULERS.map((r) => ({
       id: `ruler-${r.id}`,
       label: r.name,
-      meta: `${r.reign} · ${r.dynasty}`,
-      path: '/rulers',
+      meta: `${r.reign} · ${r.epithet || r.dynasty}`,
+      keywords: [
+        r.shortName,
+        r.epithet,
+        r.house,
+        r.dynasty,
+        r.statusType,
+        r.canon,
+        r.dragon,
+        ...(r.dragons || []).map((d) => d.name),
+        ...(r.majorWars || []),
+        ...(r.majorBattles || []),
+        ...(r.handsOfTheKing || []).map((h) => h.name),
+        ...(r.reignTimeline || []).map((t) => t.title),
+      ]
+        .filter(Boolean)
+        .join(' '),
+      path: `/rulers/${r.id}`,
       category: 'Rulers',
     })),
   ]
@@ -117,7 +133,8 @@ export default function CommandPalette() {
       (item) =>
         item.label.toLowerCase().includes(q) ||
         item.meta.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
+        item.category.toLowerCase().includes(q) ||
+        (item.keywords && item.keywords.toLowerCase().includes(q))
     ).slice(0, 12)
   }, [query])
 

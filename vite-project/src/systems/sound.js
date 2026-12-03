@@ -1,20 +1,48 @@
 // Original Procedural Web Audio API Sound Engine (No copyrighted audio clips)
 // Also supports optional user-supplied audio files dropped into /public/audio/
 
+import { loadSoundPrefs, saveSoundPrefs } from './gameStorage'
+
 class WesterosAudioEngine {
   constructor() {
     this.ctx = null
     this.ambienceNodes = null
     this.ambienceActive = false
+    const saved = typeof window !== 'undefined' ? loadSoundPrefs() : { sound: true, ambience: false, volume: 0.75 }
     this.settings = {
-      sound: true,
-      ambience: false,
+      sound: saved.sound ?? true,
+      ambience: saved.ambience ?? false,
       uiSounds: true,
+      volume: typeof saved.volume === 'number' ? saved.volume : 0.75,
     }
+  }
+
+  setVolume(vol) {
+    const clamped = Math.max(0, Math.min(1, Number(vol)))
+    this.settings.volume = clamped
+    saveSoundPrefs({ volume: clamped })
+    if (this.ambienceNodes?.master) {
+      this.ambienceNodes.master.gain.value = 0.024 * clamped
+    }
+  }
+
+  getVolume() {
+    return typeof this.settings.volume === 'number' ? this.settings.volume : 0.75
+  }
+
+  vol(base) {
+    return Math.max(0.0005, base * this.getVolume())
   }
 
   configure(settings) {
     this.settings = { ...this.settings, ...settings }
+    if (typeof settings.sound === 'boolean' || typeof settings.ambience === 'boolean' || typeof settings.volume === 'number') {
+      saveSoundPrefs({
+        sound: this.settings.sound,
+        ambience: this.settings.ambience,
+        volume: this.getVolume(),
+      })
+    }
     if (!this.settings.sound || !this.settings.ambience) {
       this.stopAmbience()
     } else if (this.settings.sound && this.settings.ambience && !this.ambienceActive) {
@@ -50,7 +78,7 @@ class WesterosAudioEngine {
     osc.type = 'triangle'
     osc.frequency.setValueAtTime(340, now)
     osc.frequency.exponentialRampToValueAtTime(120, now + 0.06)
-    gain.gain.setValueAtTime(0.05, now)
+    gain.gain.setValueAtTime(this.vol(0.05), now)
     gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.065)
     osc.connect(gain).connect(ctx.destination)
     osc.start(now)
@@ -71,7 +99,7 @@ class WesterosAudioEngine {
       osc.type = 'sine'
       osc.frequency.setValueAtTime(freq, now)
       osc.frequency.exponentialRampToValueAtTime(freq * 0.94, now + 0.45)
-      gain.gain.setValueAtTime(0.032 / (i + 1), now)
+      gain.gain.setValueAtTime(this.vol(0.032 / (i + 1)), now)
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.45)
       osc.connect(gain).connect(ctx.destination)
       osc.start(now)
@@ -168,7 +196,7 @@ class WesterosAudioEngine {
     filter.frequency.exponentialRampToValueAtTime(160, now + 0.85)
     const gain = ctx.createGain()
     gain.gain.setValueAtTime(0.005, now)
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.14)
+    gain.gain.linearRampToValueAtTime(this.vol(0.11), now + 0.14)
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.88)
     noise.connect(filter).connect(gain).connect(ctx.destination)
     noise.start(now)

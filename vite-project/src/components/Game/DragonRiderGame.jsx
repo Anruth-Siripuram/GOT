@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Flame, Play, Heart } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, Flame, Heart, Play } from 'lucide-react'
 import { DRAGONS } from '../../data/dragons'
 import { useRealm } from '../../systems/RealmContext'
 import { soundEngine } from '../../systems/sound'
+import { useResponsiveCanvas } from './useResponsiveCanvas'
+
+const LOGICAL_W = 680
+const LOGICAL_H = 340
 
 const DIFFICULTIES = {
   squire: { label: 'Squire (Easy)', hpBonus: 2, speedMult: 0.72, spawnRate: 62, fireDrain: 0.65, rechargeMult: 1.5, scoreMult: 1.0 },
@@ -25,7 +29,8 @@ const PLAYABLE_DRAGONS = DRAGONS.filter((d) => DRAGON_PERKS[d.id]).map((d) => ({
   ...DRAGON_PERKS[d.id],
 }))
 
-export default function DragonRiderGame() {
+export default function DragonRiderGame({ paused = false, onHudChange }) {
+  const stageRef = useRef(null)
   const canvasRef = useRef(null)
   const [difficulty, setDifficulty] = useState('squire')
   const [autoFire, setAutoFire] = useState(true)
@@ -37,11 +42,27 @@ export default function DragonRiderGame() {
   const targetYRef = useRef(160)
   const breathingRef = useRef(false)
   const autoFireRef = useRef(true)
-  const { chronicle, recordGameResult, unlockAchievement } = useRealm()
+  const pausedRef = useRef(paused)
+  const touchDirRef = useRef({ up: false, down: false })
+  const { chronicle, recordGameResult, unlockAchievement, navigateRealm } = useRealm()
+
+  useResponsiveCanvas(stageRef, canvasRef, LOGICAL_W, LOGICAL_H)
 
   useEffect(() => {
     autoFireRef.current = autoFire
   }, [autoFire])
+
+  useEffect(() => {
+    pausedRef.current = paused
+  }, [paused])
+
+  useEffect(() => {
+    onHudChange?.({
+      score: hud.score,
+      statusBadge: running ? `SCALES ${hud.hp}/${hud.maxHp} · x${hud.combo}` : selectedDragon.name.toUpperCase(),
+      canPause: running,
+    })
+  }, [hud.score, hud.hp, hud.maxHp, hud.combo, running, selectedDragon.name, onHudChange])
 
   useEffect(() => {
     if (!running) return
@@ -114,11 +135,16 @@ export default function DragonRiderGame() {
     let rafId = 0
     const loop = () => {
       if (!active) return
+      if (pausedRef.current) {
+        rafId = requestAnimationFrame(loop)
+        return
+      }
+      ctx.setTransform(canvas.width / LOGICAL_W, 0, 0, canvas.height / LOGICAL_H, 0, 0)
       frame++
       const baseSpeed = (2.8 + Math.min(3.2, score / 420)) * diff.speedMult
 
-      if (keys.up) targetYRef.current = Math.max(30, targetYRef.current - 7 * selectedDragon.speed)
-      if (keys.down) targetYRef.current = Math.min(285, targetYRef.current + 7 * selectedDragon.speed)
+      if (keys.up || touchDirRef.current.up) targetYRef.current = Math.max(30, targetYRef.current - 7 * selectedDragon.speed)
+      if (keys.down || touchDirRef.current.down) targetYRef.current = Math.min(285, targetYRef.current + 7 * selectedDragon.speed)
       dragonY += (targetYRef.current - dragonY) * (0.2 * selectedDragon.speed)
 
       if (invuln > 0) invuln--
@@ -413,116 +439,163 @@ export default function DragonRiderGame() {
     targetYRef.current = Math.max(26, Math.min(285, relY))
   }
 
-  return (
-    <div className="manuscript-panel" style={{ borderColor: 'rgba(184,41,47,0.48)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
-        <div>
-          <span className="canon-badge canon-badge--hotd">FIRE-BREATHING ARCADE</span>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, color: 'var(--parchment-light)', marginTop: 6 }}>
-            Dragon Rider: Dracarys
-          </h2>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: 12, color: 'var(--gold-bright)' }}>
-            SCORE: {hud.score} · COMBO: x{hud.combo} · BEST: {chronicle.gameScores.dragonRiderBest || 0}
-          </div>
-          <p style={{ fontSize: 12, color: 'var(--ash-dim)' }}>Move Mouse / ↑↓ · Auto-Fire burns bolts ahead or hold SPACE/Click</p>
-        </div>
-      </div>
+  const startFlight = () => {
+    soundEngine.playFire()
+    const totalHp = selectedDragon.hp + DIFFICULTIES[difficulty].hpBonus
+    setHud({ score: 0, hp: totalHp, maxHp: totalHp, fire: 100, combo: 1, burned: 0 })
+    setGameOver(false)
+    setRunning(true)
+  }
 
-      {/* Difficulty + Auto-Fire Toggle */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+  return (
+    <div className="arena-game-root">
+      {/* Compact Dragon, Difficulty & Flame Bar */}
+      <div className="arena-toolbar">
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           {Object.entries(DIFFICULTIES).map(([k, d]) => (
-            <button key={k} type="button" disabled={running} className={`filter-pill ${difficulty === k ? 'active' : ''}`} onClick={() => setDifficulty(k)}>
+            <button key={k} type="button" disabled={running} className={`filter-pill ${difficulty === k ? 'active' : ''}`} style={{ padding: '6px 11px', fontSize: 9 }} onClick={() => setDifficulty(k)}>
               {d.label}
             </button>
           ))}
-        </div>
-        <button type="button" className={`filter-pill ${autoFire ? 'active' : ''}`} onClick={() => setAutoFire((v) => !v)}>
-          Auto-Dracarys: {autoFire ? 'ON' : 'OFF'}
-        </button>
-      </div>
-
-      <div className="filter-bar" style={{ marginBottom: 12 }}>
-        {PLAYABLE_DRAGONS.map((d) => (
-          <button key={d.id} type="button" disabled={running} className={`filter-pill ${selectedDragon.id === d.id ? 'active' : ''}`} style={{ padding: '6px 12px' }} onClick={() => setSelectedDragon(d)}>
-            {d.name}
+          <button type="button" className={`filter-pill ${autoFire ? 'active' : ''}`} style={{ padding: '6px 11px', fontSize: 9 }} onClick={() => setAutoFire((v) => !v)}>
+            Auto-Dracarys: {autoFire ? 'ON' : 'OFF'}
           </button>
-        ))}
-      </div>
+        </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginBottom: 12, padding: '10px 14px', background: 'rgba(10,8,7,0.85)', border: '1px solid rgba(201,168,76,0.2)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <span style={{ fontFamily: 'var(--font-heading)', fontSize: 10, color: 'var(--ash)', marginRight: 4 }}>SCALES:</span>
-          {Array.from({ length: hud.maxHp }).map((_, i) => (
-            <Heart key={i} size={15} fill={i < hud.hp ? '#e04242' : 'transparent'} color={i < hud.hp ? '#e04242' : '#4a3d3d'} />
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          {PLAYABLE_DRAGONS.map((d) => (
+            <button key={d.id} type="button" disabled={running} className={`filter-pill ${selectedDragon.id === d.id ? 'active' : ''}`} style={{ padding: '6px 10px', fontSize: 9 }} onClick={() => setSelectedDragon(d)}>
+              {d.name}
+            </button>
           ))}
         </div>
-        <div style={{ flex: '1 1 160px', maxWidth: 240 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontFamily: 'var(--font-heading)', color: '#ff9c47', marginBottom: 4 }}>
-            <span>DRAGONFIRE</span>
-            <span>{hud.fire}%</span>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            {Array.from({ length: hud.maxHp }).map((_, i) => (
+              <Heart key={i} size={14} fill={i < hud.hp ? '#e04242' : 'transparent'} color={i < hud.hp ? '#e04242' : '#4a3d3d'} />
+            ))}
           </div>
-          <div className="stat-bar-track">
-            <div className="stat-bar-fill" style={{ width: `${hud.fire}%`, background: 'linear-gradient(90deg, #c0392b, #ffae42)' }} />
+          <div style={{ width: 110 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8.5, fontFamily: 'var(--font-heading)', color: '#ff9c47', marginBottom: 3 }}>
+              <span>FLAME</span>
+              <span>{hud.fire}%</span>
+            </div>
+            <div className="stat-bar-track">
+              <div className="stat-bar-fill" style={{ width: `${hud.fire}%`, background: 'linear-gradient(90deg, #c0392b, #ffae42)' }} />
+            </div>
           </div>
         </div>
-        <span style={{ fontSize: 12.5, fontStyle: 'italic', color: selectedDragon.accent }}>{selectedDragon.perk}</span>
       </div>
 
-      <div style={{ position: 'relative', maxWidth: 680, margin: '0 auto' }}>
+      {/* Large Responsive High-DPI Dragon Arena Canvas */}
+      <div ref={stageRef} className="arena-canvas-stage">
         <canvas
           ref={canvasRef}
-          width={680}
-          height={340}
+          className="arena-canvas-el"
           onMouseMove={handlePointerMove}
           onMouseDown={() => {
-            if (!running) return
+            if (!running || paused) return
             soundEngine.playFire()
             breathingRef.current = true
           }}
           onMouseUp={() => { breathingRef.current = false }}
           onMouseLeave={() => { breathingRef.current = false }}
           onTouchStart={(e) => {
-            if (!running) return
+            if (!running || paused) return
             if (e.touches[0]) handlePointerMove(e.touches[0])
             soundEngine.playFire()
             breathingRef.current = true
           }}
           onTouchMove={(e) => {
-            if (e.touches[0]) handlePointerMove(e.touches[0])
+            if (!paused && e.touches[0]) handlePointerMove(e.touches[0])
           }}
           onTouchEnd={() => { breathingRef.current = false }}
-          style={{ width: '100%', height: 'auto', display: 'block', border: `1px solid ${selectedDragon.accent}88`, background: '#120707', cursor: running ? 'crosshair' : 'default', userSelect: 'none', touchAction: 'none' }}
+          style={{ cursor: running ? 'crosshair' : 'default' }}
         />
 
         {!running && (
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(6,4,4,0.82)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 20, textAlign: 'center' }}>
-            <Flame size={32} color={selectedDragon.accent} />
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 26, color: 'var(--parchment-light)' }}>
-              {gameOver ? `Flight Complete — ${hud.score} Points` : `Fly ${selectedDragon.name}`}
-            </h3>
-            <p style={{ color: 'var(--ash)', fontSize: 14, maxWidth: 440 }}>
-              {gameOver
-                ? `${selectedDragon.name} incinerated ${hud.burned} enemy bolts & galleys!`
-                : 'Just glide up & down with your mouse or arrow keys — Auto-Dracarys roasts threats right in front of you (or toggle it off for manual fire).'}
+          <div className="arena-overlay-card">
+            <div className="arena-overlay-rule" />
+            <Flame size={36} color={selectedDragon.accent} />
+            <p style={{ fontFamily: 'var(--font-heading)', fontSize: 10, letterSpacing: '0.32em', color: selectedDragon.accent, margin: 0 }}>
+              {gameOver ? (hud.score >= 300 ? 'FIRE AND BLOOD · VICTORY' : 'THE SKIES CLAIM ANOTHER RIDER') : `${selectedDragon.name.toUpperCase()} · ${selectedDragon.perk.toUpperCase()}`}
             </p>
-            <button
-              type="button"
-              className="btn-blood"
-              onClick={() => {
-                soundEngine.playFire()
-                const totalHp = selectedDragon.hp + DIFFICULTIES[difficulty].hpBonus
-                setHud({ score: 0, hp: totalHp, maxHp: totalHp, fire: 100, combo: 1, burned: 0 })
-                setGameOver(false)
-                setRunning(true)
-              }}
-            >
-              <Play size={15} /> {gameOver ? 'Fly Again' : 'Take Flight'}
-            </button>
+            <h2 className="arena-overlay-title">
+              {gameOver ? `${hud.score.toLocaleString()} POINTS` : `Command ${selectedDragon.name}`}
+            </h2>
+            {gameOver && (
+              <div className="arena-overlay-stats">
+                <span>BURNED: {hud.burned}</span>
+                <span>BEST: {(chronicle.gameScores.dragonRiderBest || 0).toLocaleString()}</span>
+              </div>
+            )}
+            <p style={{ color: 'var(--ash)', fontSize: 14, maxWidth: 480, margin: 0 }}>
+              {gameOver
+                ? `${selectedDragon.name} incinerated ${hud.burned} enemy bolts & galleys across Blackwater Bay.`
+                : 'Glide with Mouse, W/S, Arrows, Touch Drag, or the Flight Pad below. Auto-Dracarys roasts threats ahead, or hold Space / Fire for manual flame.'}
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
+              <button type="button" className="btn-blood" onClick={startFlight}>
+                <Play size={15} /> {gameOver ? 'PLAY AGAIN' : 'ENTER THE SKIES'}
+              </button>
+              {gameOver && (
+                <button type="button" className="btn-oath" onClick={() => navigateRealm('/games')}>
+                  <ArrowLeft size={14} /> RETURN TO GAMES
+                </button>
+              )}
+            </div>
+            <div className="arena-overlay-rule" />
           </div>
         )}
+      </div>
+
+      {/* Dedicated Non-Obscuring Touch & Flight Control Dock */}
+      <div className="arena-touch-dock">
+        <div className="arena-dpad-group">
+          <button
+            type="button"
+            className="arena-touch-btn"
+            aria-label="Fly Dragon Up"
+            onPointerDown={() => { touchDirRef.current.up = true }}
+            onPointerUp={() => { touchDirRef.current.up = false }}
+            onPointerLeave={() => { touchDirRef.current.up = false }}
+            onPointerCancel={() => { touchDirRef.current.up = false }}
+          >
+            <ArrowUp size={18} /> ASCEND
+          </button>
+          <button
+            type="button"
+            className="arena-touch-btn"
+            aria-label="Fly Dragon Down"
+            onPointerDown={() => { touchDirRef.current.down = true }}
+            onPointerUp={() => { touchDirRef.current.down = false }}
+            onPointerLeave={() => { touchDirRef.current.down = false }}
+            onPointerCancel={() => { touchDirRef.current.down = false }}
+          >
+            <ArrowDown size={18} /> DIVE
+          </button>
+        </div>
+
+        <span style={{ fontSize: 11.5, fontStyle: 'italic', color: 'var(--ash-dim)' }}>
+          {selectedDragon.perk} · Drag sky or use W/S · Space
+        </span>
+
+        <button
+          type="button"
+          className="arena-touch-btn arena-touch-btn--fire"
+          aria-label="Breathe Dragonfire"
+          onPointerDown={() => {
+            if (!running || paused) return
+            soundEngine.playFire()
+            breathingRef.current = true
+          }}
+          onPointerUp={() => { breathingRef.current = false }}
+          onPointerLeave={() => { breathingRef.current = false }}
+          onPointerCancel={() => { breathingRef.current = false }}
+        >
+          <Flame size={17} /> DRACARYS
+        </button>
       </div>
     </div>
   )

@@ -144,13 +144,24 @@
   transform: translateY(0) scale(1);
 }
 
-.house-card:hover {
+.house-card.is-revealed {
   border-color: var(--accent, #c9a84c);
   box-shadow:
     0 0 0 1px var(--accent, #c9a84c) inset,
     0 0 40px rgba(0, 0, 0, 0.8),
     0 0 60px color-mix(in srgb, var(--accent, #c9a84c) 14%, transparent);
   z-index: 3;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .house-card:hover {
+    border-color: var(--accent, #c9a84c);
+    box-shadow:
+      0 0 0 1px var(--accent, #c9a84c) inset,
+      0 0 40px rgba(0, 0, 0, 0.8),
+      0 0 60px color-mix(in srgb, var(--accent, #c9a84c) 14%, transparent);
+    z-index: 3;
+  }
 }
 
 .house-sworn-tag {
@@ -177,7 +188,10 @@
   opacity: 0.4;
   transition: opacity 0.3s;
 }
-.house-card:hover .corner { opacity: 0.9; }
+.house-card.is-revealed .corner { opacity: 0.9; }
+@media (hover: hover) and (pointer: fine) {
+  .house-card:hover .corner { opacity: 0.9; }
+}
 
 .corner::before,
 .corner::after {
@@ -203,7 +217,10 @@
   pointer-events: none;
   z-index: 1;
 }
-.house-card:hover .card-glow { opacity: 1; }
+.house-card.is-revealed .card-glow { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .house-card:hover .card-glow { opacity: 1; }
+}
 
 /* ─── Sigil ───────────────────────────────────────────────────────────────── */
 .house-sigil-wrap {
@@ -235,11 +252,19 @@
   transition: box-shadow 0.4s ease;
 }
 
-.house-card:hover .house-sigil-medallion {
+.house-card.is-revealed .house-sigil-medallion {
   box-shadow:
     0 10px 34px rgba(0, 0, 0, 0.95),
     0 0 0 2px color-mix(in srgb, var(--accent) 80%, transparent),
     0 0 54px color-mix(in srgb, var(--accent) 48%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .house-card:hover .house-sigil-medallion {
+    box-shadow:
+      0 10px 34px rgba(0, 0, 0, 0.95),
+      0 0 0 2px color-mix(in srgb, var(--accent) 80%, transparent),
+      0 0 54px color-mix(in srgb, var(--accent) 48%, transparent);
+  }
 }
 
 .sigil-ring {
@@ -250,9 +275,15 @@
   transition: border-color 0.4s;
   pointer-events: none;
 }
-.house-card:hover .sigil-ring {
+.house-card.is-revealed .sigil-ring {
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .house-card:hover .sigil-ring {
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
 }
 
 /* ─── Static content ─────────────────────────────────────────────────────── */
@@ -442,7 +473,10 @@
   transform-origin: left;
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.house-card:hover .card-accent-bar { transform: scaleX(1); }
+.house-card.is-revealed .card-accent-bar { transform: scaleX(1); }
+@media (hover: hover) and (pointer: fine) {
+  .house-card:hover .card-accent-bar { transform: scaleX(1); }
+}
 
 /* ─── Section footer ornament ────────────────────────────────────────────── */
 .section1-footer-ornament {

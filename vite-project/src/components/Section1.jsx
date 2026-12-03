@@ -7,29 +7,43 @@ import './Section1.css'
 export const HouseCard = ({ house, index }) => {
   const cardRef = useRef(null)
   const sigilRef = useRef(null)
-  const [hovered, setHovered] = useState(false)
+  const lastPointerTypeRef = useRef('mouse')
+  const [isVisible, setIsVisible] = useState(() => typeof IntersectionObserver === 'undefined')
+  const [revealed, setRevealed] = useState(false)
   const { navigateRealm, swearHouseOath, chronicle } = useRealm()
 
   const isSworn = chronicle.house === house.id && chronicle.houseSworn
 
   useEffect(() => {
+    if (isVisible) return
     const el = cardRef.current
     if (!el) return
+    let timerId = null
     const obs = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setTimeout(() => el.classList.add('visible'), Math.min(index, 6) * 90)
+          timerId = setTimeout(() => setIsVisible(true), Math.min(index, 6) * 75)
           obs.disconnect()
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.06 }
     )
     obs.observe(el)
-    return () => obs.disconnect()
-  }, [index])
+    return () => {
+      if (timerId) clearTimeout(timerId)
+      obs.disconnect()
+    }
+  }, [index, isVisible])
 
-  const handleMouseMove = (e) => {
-    if (!cardRef.current) return
+  const handlePointerEnter = (e) => {
+    lastPointerTypeRef.current = e.pointerType || 'mouse'
+    if (e.pointerType === 'mouse') {
+      setRevealed(true)
+    }
+  }
+
+  const handlePointerMove = (e) => {
+    if (e.pointerType !== 'mouse' || !cardRef.current) return
     const rect = cardRef.current.getBoundingClientRect()
     const x = ((e.clientX - rect.left) / rect.width - 0.5) * 14
     const y = ((e.clientY - rect.top) / rect.height - 0.5) * 14
@@ -38,20 +52,46 @@ export const HouseCard = ({ house, index }) => {
     }
   }
 
-  const handleMouseLeave = () => {
+  const handlePointerLeave = (e) => {
+    if (e.pointerType !== 'mouse') return
     if (sigilRef.current) sigilRef.current.style.transform = 'translateX(-50%)'
-    setHovered(false)
+    setRevealed(false)
+  }
+
+  const handlePointerDown = (e) => {
+    lastPointerTypeRef.current = e.pointerType || 'mouse'
+  }
+
+  const handleCardClick = () => {
+    if (lastPointerTypeRef.current !== 'mouse') {
+      setRevealed((r) => !r)
+    }
+  }
+
+  const openHouseHall = (e) => {
+    e.stopPropagation()
+    navigateRealm(`/houses/${house.id}`, {
+      title: `HOUSE ${house.name}`,
+      sub: `${house.region.toUpperCase()} — ${house.seat.toUpperCase()}`,
+      sigil: house.sigilKey,
+    })
+  }
+
+  const handleSwearOath = (e) => {
+    e.stopPropagation()
+    swearHouseOath(house.id)
   }
 
   return (
     <article
       ref={cardRef}
-      className={`house-card house-card--${house.id} ${hovered ? 'is-revealed' : ''}`}
+      className={`house-card house-card--${house.id}${isVisible ? ' visible' : ''}${revealed ? ' is-revealed' : ''}`}
       style={{ '--accent': house.accent, '--border': house.borderColor, background: house.bg }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={handleMouseLeave}
-      onMouseMove={handleMouseMove}
-      onClick={() => setHovered((h) => !h)}
+      onPointerEnter={handlePointerEnter}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      onPointerDown={handlePointerDown}
+      onClick={handleCardClick}
     >
       <span className="corner corner-tl" />
       <span className="corner corner-tr" />
@@ -69,7 +109,7 @@ export const HouseCard = ({ house, index }) => {
         <div className="sigil-ring" />
       </div>
 
-      <div className={`house-content ${hovered ? 'content-hidden' : ''}`}>
+      <div className={`house-content ${revealed ? 'content-hidden' : ''}`}>
         <p className="house-region">{house.region}</p>
         <div className="house-divider">
           <span className="divider-line" />
@@ -84,30 +124,16 @@ export const HouseCard = ({ house, index }) => {
         <p className="house-seat">{house.seat}</p>
         <p className="house-sigil-label">{house.sigil}</p>
         <div className="house-touch-actions">
-          <button
-            type="button"
-            className="house-action-primary"
-            onClick={(e) => {
-              e.stopPropagation()
-              navigateRealm(`/houses/${house.id}`, { title: `HOUSE ${house.name}`, sub: `${house.region.toUpperCase()} — ${house.seat.toUpperCase()}`, sigil: house.sigilKey })
-            }}
-          >
+          <button type="button" className="house-action-primary" onClick={openHouseHall}>
             Enter Hall
           </button>
-          <button
-            type="button"
-            className="house-action-ghost"
-            onClick={(e) => {
-              e.stopPropagation()
-              swearHouseOath(house.id)
-            }}
-          >
+          <button type="button" className="house-action-ghost" onClick={handleSwearOath}>
             {isSworn ? 'Sworn' : 'Swear Oath'}
           </button>
         </div>
       </div>
 
-      <div className={`house-hover-content ${hovered ? 'hover-visible' : ''}`}>
+      <div className={`house-hover-content ${revealed ? 'hover-visible' : ''}`}>
         <p className="hover-words">&ldquo;{house.words}&rdquo;</p>
         <div className="house-divider hover-divider">
           <span className="divider-line" />
@@ -117,21 +143,10 @@ export const HouseCard = ({ house, index }) => {
         <h2 className="hover-name">HOUSE {house.name}</h2>
         <p className="hover-desc">{house.description}</p>
         <div className="house-card-actions">
-          <button
-            type="button"
-            className="house-action-primary"
-            onClick={() => navigateRealm(`/houses/${house.id}`, { title: `HOUSE ${house.name}`, sub: `${house.region.toUpperCase()} — ${house.seat.toUpperCase()}`, sigil: house.sigilKey })}
-          >
+          <button type="button" className="house-action-primary" onClick={openHouseHall}>
             Enter Hall
           </button>
-          <button
-            type="button"
-            className="house-action-ghost"
-            onClick={(e) => {
-              e.stopPropagation()
-              swearHouseOath(house.id)
-            }}
-          >
+          <button type="button" className="house-action-ghost" onClick={handleSwearOath}>
             {isSworn ? 'Sworn' : 'Swear Oath'}
           </button>
         </div>
@@ -144,25 +159,25 @@ export const HouseCard = ({ house, index }) => {
 
 const Section1 = () => {
   const sectionRef = useRef(null)
-  const headingRef = useRef(null)
-  const subRef = useRef(null)
-  const taglineRef = useRef(null)
+  const [headerVisible, setHeaderVisible] = useState(() => typeof IntersectionObserver === 'undefined')
   const { navigateRealm } = useRealm()
 
   useEffect(() => {
-    const els = [subRef.current, headingRef.current, taglineRef.current].filter(Boolean)
+    if (headerVisible) return
+    const el = sectionRef.current
+    if (!el) return
     const obs = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          els.forEach((el, i) => setTimeout(() => el.classList.add('visible'), i * 130))
+          setHeaderVisible(true)
           obs.disconnect()
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.1 }
     )
-    if (sectionRef.current) obs.observe(sectionRef.current)
+    obs.observe(el)
     return () => obs.disconnect()
-  }, [])
+  }, [headerVisible])
 
   return (
     <section ref={sectionRef} className="section1" id="great-houses">
@@ -170,7 +185,7 @@ const Section1 = () => {
       <div className="section1-bg-vignette" />
 
       <header className="section1-header">
-        <p ref={subRef} className="section1-eyebrow fade-up">
+        <p className={`section1-eyebrow fade-up${headerVisible ? ' visible' : ''}`}>
           THE GREAT HOUSES OF WESTEROS
         </p>
         <div className="header-ornament">
@@ -178,13 +193,19 @@ const Section1 = () => {
           <span className="ornament-rune">✦</span>
           <span className="ornament-line" />
         </div>
-        <h2 ref={headingRef} className="section1-title fade-up">
+        <h2
+          className={`section1-title fade-up${headerVisible ? ' visible' : ''}`}
+          style={{ transitionDelay: '110ms' }}
+        >
           The Noble
           <br />
           <em>Houses</em>
         </h2>
-        <p ref={taglineRef} className="section1-subtitle fade-up">
-          Seven kingdoms. Nine Great Houses. One Iron Throne. Hover to unveil their creed, or enter their halls.
+        <p
+          className={`section1-subtitle fade-up${headerVisible ? ' visible' : ''}`}
+          style={{ transitionDelay: '220ms' }}
+        >
+          Seven kingdoms. Nine Great Houses. One Iron Throne. Hover or tap to unveil their creed, or enter their halls.
         </p>
       </header>
 
@@ -196,7 +217,7 @@ const Section1 = () => {
 
       <div style={{ textAlign: 'center', marginTop: 48, position: 'relative', zIndex: 2 }}>
         <button type="button" className="btn-oath" onClick={() => navigateRealm('/houses')}>
-          View All 18 Great & Vassal Houses
+          View All 18 Great &amp; Vassal Houses
         </button>
       </div>
 

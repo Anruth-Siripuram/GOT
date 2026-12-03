@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { RealmProvider } from './systems/RealmContext'
 import Navigation from './components/Navigation/Navigation'
 import LoadingScreen from './components/LoadingScreen/LoadingScreen'
@@ -17,6 +17,7 @@ const CommandPalette = lazy(() => import('./components/CommandPalette/CommandPal
 
 const RealmHub = lazy(() => import('./pages/RealmHub'))
 const Rulers = lazy(() => import('./pages/Rulers'))
+const RulerDetail = lazy(() => import('./pages/RulerDetail'))
 const WarRoom = lazy(() => import('./pages/WarRoom'))
 const Citadel = lazy(() => import('./pages/Citadel'))
 const Journey = lazy(() => import('./pages/Journey'))
@@ -35,6 +36,7 @@ const KingsLanding = lazy(() => import('./pages/KingsLanding'))
 const TheWall = lazy(() => import('./pages/TheWall'))
 const IronThrone = lazy(() => import('./pages/IronThrone'))
 const Games = lazy(() => import('./pages/Games'))
+const GamePlay = lazy(() => import('./pages/GamePlay'))
 const Quiz = lazy(() => import('./pages/Quiz'))
 const SecretArchive = lazy(() => import('./pages/SecretArchive'))
 const NotFound = lazy(() => import('./pages/NotFound'))
@@ -50,6 +52,8 @@ function PageFallback() {
 }
 
 function RealmShell() {
+  const location = useLocation()
+  const isGameArena = /^\/games\/[^/]+/.test(location.pathname)
   const [introDone, setIntroDone] = useState(() => {
     try {
       return window.sessionStorage.getItem('westeros_intro_seen') === '1'
@@ -69,16 +73,17 @@ function RealmShell() {
 
   return (
     <>
-      {!introDone && <LoadingScreen onDone={finishIntro} />}
+      {!introDone && !isGameArena && <LoadingScreen onDone={finishIntro} />}
       <WeatherCanvas />
-      <Navigation />
+      {!isGameArena && <Navigation />}
       <PageTransition />
-      <main className="realm-main">
+      <main className={isGameArena ? 'realm-main realm-main--arena' : 'realm-main'}>
         <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/realm" element={<RealmHub />} />
             <Route path="/rulers" element={<Rulers />} />
+            <Route path="/rulers/:id" element={<RulerDetail />} />
             <Route path="/war-room" element={<WarRoom />} />
             <Route path="/citadel" element={<Citadel />} />
             <Route path="/houses" element={<Houses />} />
@@ -97,6 +102,7 @@ function RealmShell() {
             <Route path="/the-wall" element={<TheWall />} />
             <Route path="/iron-throne" element={<IronThrone />} />
             <Route path="/games" element={<Games />} />
+            <Route path="/games/:gameId" element={<GamePlay />} />
             <Route path="/quiz" element={<Quiz />} />
             <Route path="/journey" element={<Journey />} />
             <Route path="/profile" element={<Journey />} />
@@ -106,9 +112,9 @@ function RealmShell() {
           </Routes>
         </Suspense>
       </main>
-      <CreatorNote />
-      <Footer />
-      <RavenWidget />
+      {!isGameArena && <CreatorNote />}
+      {!isGameArena && <Footer />}
+      {!isGameArena && <RavenWidget />}
       <ToastContainer />
       <EasterEggOverlay />
       <Suspense fallback={null}>
