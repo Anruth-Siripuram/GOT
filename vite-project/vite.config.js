@@ -62,6 +62,7 @@ export default defineConfig({
           groups: [
             { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|react-router)/ },
             { name: 'vendor-gsap', test: /node_modules[\\/]gsap/ },
+            { name: 'vendor-three', test: /node_modules[\\/]three/ },
           ],
         },
       },

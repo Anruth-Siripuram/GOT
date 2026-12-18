@@ -13,6 +13,7 @@ import { soundEngine } from '../../systems/sound'
 const QUICK_CHAMBERS = [
   { id: 'realm', label: 'The Realm Hub & A Day in Westeros', meta: 'Hub · Live Situation', path: '/realm', category: 'Chambers' },
   { id: 'map', label: 'Interactive Westeros Map', meta: '24 Strongholds · War Room', path: '/map', category: 'Chambers' },
+  { id: 'known-world', label: 'Dive Into the Known World (Flat 3D Relief Map)', meta: '3D Terrain · 79 Locations · 9-Chapter World Tour', path: '/known-world', category: 'Chambers' },
   { id: 'rulers', label: 'The Royal Archive — Rulers of Westeros', meta: '24 Monarchs · 1 AC to 305 AC', path: '/rulers', category: 'Chambers' },
   { id: 'war-room', label: 'War of the Five Kings & Great Council', meta: 'Campaign Map · Political Simulator', path: '/war-room', category: 'Chambers' },
   { id: 'citadel', label: 'The Citadel — Maester Research Library', meta: 'Cross-Entity Lore Search', path: '/citadel', category: 'Chambers' },

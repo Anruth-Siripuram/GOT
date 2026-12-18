@@ -6,6 +6,7 @@ import { soundEngine } from '../systems/sound'
 import Sigil from '../components/Sigil/Sigil'
 
 const REALM_PILLARS = [
+  { title: 'Dive Into the Known World', sub: 'Flat 3D Relief Map · Rising Castles & Terrain', route: '/known-world', sigil: 'compass', accent: '#6ca8d9' },
   { title: 'Westeros World Map', sub: '24 Strongholds · Zoom, Pan & War Room', route: '/map', sigil: 'compass', accent: '#c9a84c' },
   { title: 'Who Rules Westeros?', sub: 'Interactive Sovereign Timeline (1 AC – 305 AC)', route: '/rulers', sigil: 'crown', accent: '#e8c97a' },
   { title: 'War of the Five Kings', sub: 'Campaign Map & Great Council Simulator', route: '/war-room', sigil: 'swords', accent: '#b8292f' },

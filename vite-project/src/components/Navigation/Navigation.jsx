@@ -12,6 +12,7 @@ const PRIMARY_LINKS = [
   { label: 'HOUSES', path: '/houses', desc: '18 Book-Accurate Great & Vassal Houses' },
   { label: 'CHARACTERS', path: '/characters', desc: '6-Tab Intelligence Dossiers' },
   { label: 'MAP', path: '/map', desc: 'Interactive Westeros & 24 Strongholds' },
+  { label: 'KNOWN WORLD 3D', path: '/known-world', desc: 'Flat 3D Geographical Relief Map & Rising Castles' },
   { label: 'HISTORY', path: '/chronicles', desc: '10-Era Scrubbing Timeline' },
   { label: 'RULERS', path: '/rulers', desc: 'Who Rules Westeros? (Aegon I → Bran I)' },
   { label: 'WAR ROOM', path: '/war-room', desc: 'War of the Five Kings & Great Council' },

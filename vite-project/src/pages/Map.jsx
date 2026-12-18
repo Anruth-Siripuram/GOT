@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Compass, Shield, Swords, ZoomIn, ZoomOut, RotateCcw, Route, Waves } from 'lucide-react'
+import { Compass, Shield, Swords, ZoomIn, ZoomOut, RotateCcw, Route, Waves, ArrowRight } from 'lucide-react'
 import { LOCATIONS, MAP_MOUNTAINS, MAP_REGIONS, MAP_RIVERS, MAP_ROADS } from '../data/locations'
 import { GREAT_HOUSES } from '../data/houses'
 import { useRealm } from '../systems/RealmContext'
@@ -91,6 +91,90 @@ export default function MapPage() {
             Interactive cartography of Westeros &amp; Essos with {LOCATIONS.length} strongholds ({chronicle.visitedLocations.length}/{LOCATIONS.length} visited).
           </p>
         </header>
+
+        {/* Dedicated Separate Experience Portal — DIVE INTO THE KNOWN WORLD (Flat 3D Relief Map) */}
+        <section className="known-world-portal-card" aria-label="Dive Into the Known World 3D Experience">
+          <svg
+            className="known-world-portal-bg"
+            viewBox="0 0 960 280"
+            preserveAspectRatio="xMidYMid slice"
+            aria-hidden="true"
+          >
+            <defs>
+              <radialGradient id="kw-portal-vignette" cx="56%" cy="50%" r="68%">
+                <stop offset="0%" stopColor="rgba(48, 86, 114, 0.32)" />
+                <stop offset="55%" stopColor="rgba(14, 24, 34, 0.72)" />
+                <stop offset="100%" stopColor="rgba(7, 9, 13, 0.96)" />
+              </radialGradient>
+            </defs>
+            <rect width="960" height="280" fill="#091520" />
+            {/* Stylized Westeros & Essos physical relief silhouette */}
+            <path
+              d="M170,18 L235,14 L268,52 L252,96 L278,128 L254,162 L272,196 L252,238 L206,256 L168,242 L152,198 L164,148 L142,102 L156,56 Z"
+              fill="#2c3e32"
+              stroke="rgba(201,168,76,0.42)"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M358,56 L472,42 L614,48 L748,44 L864,72 L912,138 L882,216 L760,210 L654,188 L560,214 L498,194 L424,186 L364,158 L348,108 Z"
+              fill="#4a4431"
+              stroke="rgba(201,168,76,0.38)"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M498,230 L612,226 L632,272 L488,272 Z"
+              fill="#233a27"
+              stroke="rgba(201,168,76,0.28)"
+              strokeWidth="1"
+            />
+            {/* Engraved golden elevation contours & latitude lines */}
+            <g stroke="rgba(201,168,76,0.14)" fill="none" strokeWidth="0.9">
+              <line x1="0" y1="70" x2="960" y2="70" />
+              <line x1="0" y1="140" x2="960" y2="140" />
+              <line x1="0" y1="210" x2="960" y2="210" />
+              <circle cx="315" cy="138" r="54" strokeDasharray="3 5" />
+              <circle cx="315" cy="138" r="96" strokeDasharray="2 6" />
+            </g>
+            {/* Subtle glowing stronghold beacons */}
+            <g fill="#e8c97a">
+              <circle cx="204" cy="78" r="3" />
+              <circle cx="242" cy="158" r="3.4" />
+              <circle cx="272" cy="148" r="2.6" />
+              <circle cx="378" cy="84" r="3" />
+              <circle cx="536" cy="196" r="2.8" />
+              <circle cx="662" cy="176" r="3" />
+            </g>
+            <rect width="960" height="280" fill="url(#kw-portal-vignette)" />
+          </svg>
+
+          <div className="known-world-portal-content">
+            <div className="known-world-portal-copy">
+              <span className="known-world-portal-eyebrow">
+                SEPARATE 3D GEOGRAPHICAL EXPERIENCE · RISING CASTLES &amp; TERRAIN
+              </span>
+              <h2 className="known-world-portal-title">DIVE INTO THE KNOWN WORLD</h2>
+              <p className="known-world-portal-desc">
+                Explore the lands of ice and fire through an immersive three-dimensional geographical experience.
+              </p>
+            </div>
+
+            <div className="known-world-portal-action">
+              <button
+                type="button"
+                className="btn-forged known-world-portal-btn"
+                onClick={() => {
+                  soundEngine.playTransition?.()
+                  navigateRealm('/known-world')
+                }}
+              >
+                <Compass size={15} /> Explore the Known World <ArrowRight size={15} />
+              </button>
+              <span className="known-world-portal-note">
+                Flat 3D relief map · 5 zoom levels · Classic 2D map remains below
+              </span>
+            </div>
+          </div>
+        </section>
 
         {/* Cartography Controls & Swipeable Regional Presets */}
         <div className="manuscript-panel map-controls-panel">

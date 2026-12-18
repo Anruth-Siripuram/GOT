@@ -1,0 +1,317 @@
+// Flat 3D Geographical Relief Plane Composer
+// Integrates Displaced Terrain, Multi-Tiered Mountain System, Multi-Species Wind-Swaying Forests,
+// Animated Flowing 3D River Ribbons & Bridges, Typed 3D Road Ribbons, Countryside Settlements,
+// and Quartermaester Historical/Political/Character Journey Overlays.
+
+import * as THREE from 'three'
+import {
+  WORLD_WIDTH,
+  WORLD_DEPTH,
+  lonLatToXZ,
+} from '../data/knownWorldGeography'
+import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations'
+import {
+  TERRITORY_ZONES,
+  OVERLAY_ARCS,
+  DRAGON_HOTSPOTS,
+  BATTLE_HOTSPOTS,
+  CHARACTER_JOURNEYS,
+} from '../data/historicalOverlays'
+import {
+  generatePlanarWorldTextures,
+  sampleSurfaceY,
+} from './heightmapGenerator'
+import { createMountainSystem } from './mountainSystem'
+import { createForestSystem } from './forestSystem'
+import { createRiverSystem } from './riverSystem'
+import { createRoadSystem } from './roadSystem'
+import { createSettlementSystem } from './settlementSystem'
+
+// Strict castle/landmark clearance radii (world units) so NO instanced mountain peak,
+// tree, or hamlet ever covers, clips, or obscures a rising 3D castle or its animation.
+const CASTLE_CLEARANCE_ZONES = KNOWN_WORLD_LOCATIONS.map((loc) => {
+  const xz = lonLatToXZ(loc.lon, loc.lat)
+  const isWide =
+    loc.id === 'the-wall' ||
+    loc.id === 'kings-landing' ||
+    loc.id === 'harrenhal' ||
+    loc.id === 'winterfell' ||
+    loc.id === 'braavos' ||
+    loc.id === 'valyria' ||
+    loc.id === 'five-forts' ||
+    loc.id === 'oldtown' ||
+    loc.id === 'volantis'
+  return {
+    id: loc.id,
+    x: xz.x,
+    z: xz.z,
+    mountainClearRadius: loc.id === 'the-wall' ? 5.8 : isWide ? 4.6 : 3.5,
+    treeClearRadius: loc.id === 'the-wall' ? 4.6 : isWide ? 3.8 : 2.8,
+  }
+})
+
+function isClearOfCastles(x, z, type) {
+  for (let i = 0; i < CASTLE_CLEARANCE_ZONES.length; i++) {
+    const zone = CASTLE_CLEARANCE_ZONES[i]
+    const r = type === 'mountain' ? zone.mountainClearRadius : zone.treeClearRadius
+    const dx = x - zone.x
+    const dz = z - zone.z
+    if (dx * dx + dz * dz < r * r) return false
+  }
+  return true
+}
+
+export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null) {
+  const disposables = []
+  const worldGroup = new THREE.Group()
+  scene.add(worldGroup)
+
+  // 1. High-Resolution Flat Displaced Relief Map Plane
+  const { albedoMap, heightMap, roughnessMap } = generatePlanarWorldTextures(quality, budgets)
+  disposables.push(albedoMap, heightMap, roughnessMap)
+
+  const segX =
+    budgets?.terrainSegmentsX ||
+    (quality === 'ultra' ? 320 : quality === 'high' ? 240 : quality === 'medium' ? 180 : 128)
+  const segZ = Math.round(segX * (WORLD_DEPTH / WORLD_WIDTH))
+
+  const terrainGeo = new THREE.PlaneGeometry(WORLD_WIDTH, WORLD_DEPTH, segX, segZ)
+  terrainGeo.rotateX(-Math.PI / 2)
+
+  const terrainMat = new THREE.MeshStandardMaterial({
+    map: albedoMap,
+    displacementMap: heightMap,
+    displacementScale: 0.75,
+    bumpMap: heightMap,
+    bumpScale: 0.45,
+    roughnessMap,
+    roughness: 0.9,
+    metalness: 0.06,
+  })
+
+  const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat)
+  terrainMesh.receiveShadow = true
+  terrainMesh.castShadow = false
+  worldGroup.add(terrainMesh)
+  disposables.push(terrainGeo, terrainMat)
+
+  // 2. Modular Geographical Systems (Mountains, Multi-Species Forests, Flowing Rivers, Roads & Villages)
+  const mountains = createMountainSystem(worldGroup, isClearOfCastles, quality)
+  const forests = createForestSystem(worldGroup, isClearOfCastles, quality)
+  const rivers = createRiverSystem(worldGroup)
+  const roads = createRoadSystem(worldGroup)
+  const settlements = createSettlementSystem(worldGroup, isClearOfCastles, quality)
+
+  // 3. Historical, Political, Battle, Dragon, Trade & Quartermaester Character Journey Overlays
+  const overlayGroup = new THREE.Group()
+  worldGroup.add(overlayGroup)
+  let overlayDisposables = []
+  let activeOverlayMode = 'physical'
+  let activeEraId = 'five-kings'
+  let activeChronologyStep = 5
+
+  function clearOverlays() {
+    while (overlayGroup.children.length > 0) {
+      overlayGroup.remove(overlayGroup.children[0])
+    }
+    for (const d of overlayDisposables) d.dispose?.()
+    overlayDisposables = []
+  }
+
+  function addPlanarArc(fromLatLon, toLatLon, colorHex, lift = 4.2, dispScale = 2.0) {
+    const a = lonLatToXZ(fromLatLon[1], fromLatLon[0])
+    const b = lonLatToXZ(toLatLon[1], toLatLon[0])
+    const yA = sampleSurfaceY(fromLatLon[0], fromLatLon[1], dispScale) + 0.4
+    const yB = sampleSurfaceY(toLatLon[0], toLatLon[1], dispScale) + 0.4
+    const vA = new THREE.Vector3(a.x, yA, a.z)
+    const vB = new THREE.Vector3(b.x, yB, b.z)
+    const mid = vA.clone().add(vB).multiplyScalar(0.5)
+    mid.y = Math.max(yA, yB) + Math.min(lift * 2.5, vA.distanceTo(vB) * 0.16)
+
+    const curve = new THREE.QuadraticBezierCurve3(vA, mid, vB)
+    const tubeGeo = new THREE.TubeGeometry(curve, 36, 0.14, 6, false)
+    const tubeMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    })
+    overlayGroup.add(new THREE.Mesh(tubeGeo, tubeMat))
+    overlayDisposables.push(tubeGeo, tubeMat)
+  }
+
+  function addTerritoryBorder(lat, lon, radiusDeg, colorHex, dispScale) {
+    const segments = 48
+    const pts = []
+    for (let i = 0; i <= segments; i++) {
+      const a = (i / segments) * Math.PI * 2
+      const pLat = lat + Math.sin(a) * radiusDeg * 0.72
+      const pLon = lon + Math.cos(a) * radiusDeg
+      const xz = lonLatToXZ(pLon, pLat)
+      const y = sampleSurfaceY(pLat, pLon, dispScale) + 0.25
+      pts.push(new THREE.Vector3(xz.x, y, xz.z))
+    }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts)
+    const mat = new THREE.LineBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.56,
+    })
+    overlayGroup.add(new THREE.Line(geo, mat))
+    overlayDisposables.push(geo, mat)
+  }
+
+  function addHotspotRing(lat, lon, colorHex, dispScale) {
+    const xz = lonLatToXZ(lon, lat)
+    const y = sampleSurfaceY(lat, lon, dispScale) + 0.3
+    const ringGeo = new THREE.RingGeometry(0.65, 0.98, 24)
+    ringGeo.rotateX(-Math.PI / 2)
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.76,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+    const ring = new THREE.Mesh(ringGeo, ringMat)
+    ring.position.set(xz.x, y, xz.z)
+    overlayGroup.add(ring)
+    overlayDisposables.push(ringGeo, ringMat)
+  }
+
+  function addCharacterJourneys(maxStep, dispScale) {
+    for (const j of CHARACTER_JOURNEYS) {
+      const visiblePts = j.points.filter((p) => p.step <= maxStep)
+      if (visiblePts.length < 2) continue
+      const vecs = visiblePts.map((p) => {
+        const xz = lonLatToXZ(p.lon, p.lat)
+        const y = sampleSurfaceY(p.lat, p.lon, dispScale) + 0.55
+        return new THREE.Vector3(xz.x, y, xz.z)
+      })
+      const curve = new THREE.CatmullRomCurve3(vecs)
+      const tubeGeo = new THREE.TubeGeometry(curve, visiblePts.length * 14, 0.16, 6, false)
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: j.color,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      })
+      overlayGroup.add(new THREE.Mesh(tubeGeo, tubeMat))
+      overlayDisposables.push(tubeGeo, tubeMat)
+
+      const last = vecs[vecs.length - 1]
+      const dotGeo = new THREE.SphereGeometry(0.38, 10, 10)
+      const dotMat = new THREE.MeshBasicMaterial({ color: j.color })
+      const dot = new THREE.Mesh(dotGeo, dotMat)
+      dot.position.copy(last)
+      overlayGroup.add(dot)
+      overlayDisposables.push(dotGeo, dotMat)
+    }
+  }
+
+  function rebuildOverlays() {
+    clearOverlays()
+    const dispScale = terrainMat.displacementScale
+    if (activeOverlayMode === 'physical' || activeOverlayMode === 'settlements') return
+
+    if (activeOverlayMode === 'political' || activeOverlayMode === 'houses' || activeOverlayMode === 'kingdoms') {
+      const zones = TERRITORY_ZONES.filter((z) => z.eras.includes(activeEraId))
+      for (const z of zones) {
+        addTerritoryBorder(z.lat, z.lon, z.radiusDeg, z.color, dispScale)
+      }
+      return
+    }
+
+    if (activeOverlayMode === 'journeys') {
+      addCharacterJourneys(activeChronologyStep, dispScale)
+      return
+    }
+
+    if (activeOverlayMode === 'trade') {
+      for (const arc of OVERLAY_ARCS.filter((a) => a.type === 'trade')) {
+        addPlanarArc(arc.from, arc.to, arc.color, 3.0, dispScale)
+      }
+      return
+    }
+
+    if (activeOverlayMode === 'dragons') {
+      for (const arc of OVERLAY_ARCS.filter((a) => a.type === 'dragons')) {
+        addPlanarArc(arc.from, arc.to, arc.color, 5.2, dispScale)
+      }
+      for (const spot of DRAGON_HOTSPOTS) {
+        addHotspotRing(spot.lat, spot.lon, '#f59e0b', dispScale)
+      }
+      return
+    }
+
+    if (activeOverlayMode === 'battles') {
+      for (const arc of OVERLAY_ARCS.filter((a) => a.type === 'battles')) {
+        addPlanarArc(arc.from, arc.to, arc.color, 4.0, dispScale)
+      }
+      for (const spot of BATTLE_HOTSPOTS) {
+        addHotspotRing(spot.lat, spot.lon, '#dc2626', dispScale)
+      }
+    }
+  }
+
+  function setOverlayMode(mode, eraId, chronologyStep) {
+    activeOverlayMode = mode
+    if (eraId) activeEraId = eraId
+    if (typeof chronologyStep === 'number') activeChronologyStep = chronologyStep
+    rebuildOverlays()
+  }
+
+  function setHighlightedRoad(roadId) {
+    roads.setHighlightedRoad(roadId)
+  }
+
+  // Smooth Zoom-Based Elevation, Mountain, Forest, River, Road & Village Emergence
+  let lastEmergence = -1
+
+  function updateEmergence(distance, dt = 0.016, timeSec = 0, reducedMotion = false) {
+    const raw = THREE.MathUtils.clamp((155 - distance) / 122, 0, 1)
+    const eased = raw * raw * (3 - 2 * raw)
+    const dispScale = 0.55 + eased * 4.05
+
+    terrainMat.displacementScale = dispScale
+    terrainMat.bumpScale = 0.35 + eased * 0.72
+
+    // Flowing water & wind sway run every frame
+    rivers.update(dt, dispScale, eased, reducedMotion)
+    forests.update(dispScale, eased, timeSec, reducedMotion)
+    roads.update(dispScale, eased)
+    settlements.update(dispScale, eased)
+
+    if (Math.abs(eased - lastEmergence) > 0.014) {
+      lastEmergence = eased
+      mountains.update(dispScale, eased)
+      if (activeOverlayMode !== 'physical' && activeOverlayMode !== 'settlements') {
+        rebuildOverlays()
+      }
+    }
+
+    return dispScale
+  }
+
+  updateEmergence(180, 0, 0, true)
+
+  function dispose() {
+    clearOverlays()
+    mountains.dispose()
+    forests.dispose()
+    rivers.dispose()
+    roads.dispose()
+    settlements.dispose()
+    for (const d of disposables) d.dispose?.()
+  }
+
+  return {
+    worldGroup,
+    terrainMesh,
+    getDisplacementScale: () => terrainMat.displacementScale,
+    setOverlayMode,
+    setHighlightedRoad,
+    updateEmergence,
+    dispose,
+  }
+}

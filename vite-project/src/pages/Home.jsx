@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Compass, Flame, Shield, Swords, Crown, Sparkles, BookOpen, ScrollText, Lock } from 'lucide-react'
+import { Compass, Flame, Shield, Swords, Crown, Sparkles, BookOpen, ScrollText, Lock, Globe } from 'lucide-react'
 import Hero from '../components/Hero'
 import Section1 from '../components/Section1'
 import Sigil from '../components/Sigil/Sigil'
@@ -97,10 +97,69 @@ export default function Home() {
       {/* 3. THE NOBLE HOUSES (EVOLVED SECTION 1) */}
       <Section1 />
 
-      {/* 4. EXPLORE THE MAP + CHARACTERS + DRAGONS + BATTLES SHOWCASE */}
+      {/* 4. DIVE INTO THE KNOWN WORLD (3D) + INTERACTIVE MAP + CHARACTERS + DRAGONS */}
       <section className="realm-page" style={{ minHeight: 'auto', paddingTop: 92, paddingBottom: 92 }}>
         <div className="realm-container" style={{ display: 'flex', flexDirection: 'column', gap: 76 }}>
-          {/* Interactive Map Portal */}
+          {/* Flagship 3D Experience Portal: DIVE INTO THE KNOWN WORLD */}
+          <div
+            className="manuscript-panel"
+            style={{
+              position: 'relative',
+              overflow: 'hidden',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+              gap: 32,
+              alignItems: 'center',
+              borderColor: 'rgba(201,168,76,0.58)',
+              background:
+                'radial-gradient(circle at 82% 38%, rgba(58,112,152,0.28), transparent 52%), radial-gradient(circle at 18% 12%, rgba(201,168,76,0.16), transparent 48%), linear-gradient(155deg, rgba(12,15,21,0.96), rgba(7,8,11,0.98))',
+              boxShadow: '0 22px 60px rgba(0,0,0,0.65)',
+            }}
+          >
+            <div>
+              <span className="chronicle-eyebrow" style={{ textAlign: 'left', color: 'var(--gold-bright)' }}>
+                FLAGSHIP 3D WORLD EXPLORATION · NEW EXPERIENCE
+              </span>
+              <h2 className="chronicle-title" style={{ fontSize: 'clamp(28px, 4vw, 48px)', textAlign: 'left' }}>
+                Dive Into the <em>Known World</em>
+              </h2>
+              <p style={{ color: 'var(--parchment)', fontSize: 16, fontStyle: 'italic', lineHeight: 1.7, marginBottom: 24 }}>
+                Explore the lands of ice and fire through an immersive three-dimensional geographical experience. Pan across a flat 3D relief map of Westeros, Essos, Sothoryos, and Ulthos as mountain ranges, flowing rivers, forests, and 79 legendary castles and landmarks physically rise from the terrain.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                <button type="button" className="btn-forged" onClick={() => navigateRealm('/known-world')}>
+                  <Globe size={15} /> Explore the Known World
+                </button>
+                <button type="button" className="btn-oath" onClick={() => navigateRealm('/known-world?loc=winterfell')}>
+                  Descend to Winterfell
+                </button>
+              </div>
+            </div>
+            <div
+              style={{
+                padding: 24,
+                background: 'radial-gradient(circle at 50% 45%, rgba(76,130,168,0.18), rgba(6,8,12,0.92))',
+                border: '1px solid rgba(201,168,76,0.28)',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, 1fr)',
+                gap: 12,
+              }}
+            >
+              {[
+                ['Flat 3D Relief Map', 'Westeros · Essos · Sothoryos · Ulthos'],
+                ['Rising Castles', 'Winterfell · Red Keep · Dragonstone'],
+                ['5 Zoom Levels', 'World Overview to Close Citadel Inspection'],
+                ['Character Journeys', 'Quartermaester Chronology & Hidden Secrets'],
+              ].map(([title, sub]) => (
+                <div key={title} style={{ padding: 14, background: 'rgba(8,10,14,0.78)', border: '1px solid rgba(201,168,76,0.18)' }}>
+                  <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.16em', color: 'var(--gold-bright)' }}>{title}</p>
+                  <p style={{ fontSize: 12.5, fontStyle: 'italic', color: 'var(--ash)' }}>{sub}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Existing Interactive 2D Map Portal (Preserved Intact) */}
           <div
             className="manuscript-panel"
             style={{

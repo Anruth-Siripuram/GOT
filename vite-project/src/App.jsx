@@ -26,6 +26,7 @@ const HouseDetail = lazy(() => import('./pages/HouseDetail'))
 const Characters = lazy(() => import('./pages/Characters'))
 const CharacterDetail = lazy(() => import('./pages/CharacterDetail'))
 const MapPage = lazy(() => import('./pages/Map'))
+const KnownWorld = lazy(() => import('./pages/KnownWorld'))
 const Chronicles = lazy(() => import('./pages/Chronicles'))
 const Battles = lazy(() => import('./pages/Battles'))
 const Dragons = lazy(() => import('./pages/Dragons'))
@@ -53,7 +54,8 @@ function PageFallback() {
 
 function RealmShell() {
   const location = useLocation()
-  const isGameArena = /^\/games\/[^/]+/.test(location.pathname)
+  const isGameArena =
+    /^\/games\/[^/]+/.test(location.pathname) || location.pathname === '/known-world'
   const [introDone, setIntroDone] = useState(() => {
     try {
       return window.sessionStorage.getItem('westeros_intro_seen') === '1'
@@ -91,6 +93,7 @@ function RealmShell() {
             <Route path="/characters" element={<Characters />} />
             <Route path="/characters/:id" element={<CharacterDetail />} />
             <Route path="/map" element={<MapPage />} />
+            <Route path="/known-world" element={<KnownWorld />} />
             <Route path="/chronicles" element={<Chronicles />} />
             <Route path="/history" element={<Chronicles />} />
             <Route path="/battles" element={<Battles />} />
