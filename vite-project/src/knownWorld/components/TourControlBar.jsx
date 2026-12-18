@@ -172,18 +172,25 @@ export default function TourControlBar({
         </div>
 
         <div className="kw-tour-meta-controls">
-          <select
-            className="kw-tour-select"
-            value={chapter?.id || 1}
-            onChange={(e) => onJumpChapter(Number(e.target.value))}
-            aria-label="Jump to Tour Chapter"
-          >
-            {(tourState.chapters || []).map((c) => (
-              <option key={c.id} value={c.id}>
-                Ch. {c.numeral}: {c.title}
-              </option>
-            ))}
-          </select>
+          <div className="kw-tour-chapter-row">
+            <select
+              className="kw-tour-select"
+              value={chapter?.id || 1}
+              onChange={(e) => onJumpChapter(Number(e.target.value))}
+              aria-label="Jump to Tour Chapter"
+            >
+              {(tourState.chapters || []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  Ch. {c.numeral}: {c.title}
+                </option>
+              ))}
+            </select>
+
+            <button type="button" className="kw-tour-btn kw-tour-free-btn" onClick={onFreeExplore} title="Take Full Manual Camera Control">
+              <Compass size={13} />
+              <span>Free</span>
+            </button>
+          </div>
 
           <div className="kw-pace-group" role="group" aria-label="Tour Duration Pace">
             {PACE_LIST.map((p) => (
@@ -197,11 +204,6 @@ export default function TourControlBar({
               </button>
             ))}
           </div>
-
-          <button type="button" className="kw-tour-btn" onClick={onFreeExplore} title="Take Full Manual Camera Control">
-            <Compass size={13} />
-            <span>Free</span>
-          </button>
         </div>
       </div>
     </div>

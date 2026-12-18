@@ -432,7 +432,7 @@ export default function KnownWorld() {
 
       {/* Prestige Cinematic Location Reveal Title (Non-Blocking) */}
       {revealBanner && (
-        <div className="kw-reveal-banner" role="status" aria-live="polite">
+        <div key={revealBanner.name} className="kw-reveal-banner" role="status" aria-live="polite">
           <div className="kw-reveal-rule" aria-hidden="true" />
           <strong>{revealBanner.name}</strong>
           <span>{revealBanner.subtitle}</span>
