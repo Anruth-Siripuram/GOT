@@ -15,6 +15,12 @@ import {
 import { TOUR_PACES } from '../data/tourManifest'
 
 const PACE_LIST = Object.values(TOUR_PACES)
+const MOBILE_PACE_SHORT = {
+  short: 'Fast',
+  standard: 'Std',
+  extended: 'Ext',
+  cinematic: 'Cine',
+}
 
 export default function TourControlBar({
   tourState,
@@ -172,25 +178,18 @@ export default function TourControlBar({
         </div>
 
         <div className="kw-tour-meta-controls">
-          <div className="kw-tour-chapter-row">
-            <select
-              className="kw-tour-select"
-              value={chapter?.id || 1}
-              onChange={(e) => onJumpChapter(Number(e.target.value))}
-              aria-label="Jump to Tour Chapter"
-            >
-              {(tourState.chapters || []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  Ch. {c.numeral}: {c.title}
-                </option>
-              ))}
-            </select>
-
-            <button type="button" className="kw-tour-btn kw-tour-free-btn" onClick={onFreeExplore} title="Take Full Manual Camera Control">
-              <Compass size={13} />
-              <span>Free</span>
-            </button>
-          </div>
+          <select
+            className="kw-tour-select"
+            value={chapter?.id || 1}
+            onChange={(e) => onJumpChapter(Number(e.target.value))}
+            aria-label="Jump to Tour Chapter"
+          >
+            {(tourState.chapters || []).map((c) => (
+              <option key={c.id} value={c.id}>
+                Ch. {c.numeral}: {c.title}
+              </option>
+            ))}
+          </select>
 
           <div className="kw-pace-group" role="group" aria-label="Tour Duration Pace">
             {PACE_LIST.map((p) => (
@@ -199,11 +198,21 @@ export default function TourControlBar({
                 type="button"
                 className={`kw-pace-btn ${tourState.paceId === p.id ? 'active' : ''}`}
                 onClick={() => onSetPace(p.id)}
+                title={`${p.label} Tour Pace`}
+                aria-label={`${p.label} tour pace`}
               >
-                {p.label}
+                <span className="kw-pace-full">{p.label}</span>
+                <span className="kw-pace-short" aria-hidden="true">
+                  {MOBILE_PACE_SHORT[p.id] || p.label}
+                </span>
               </button>
             ))}
           </div>
+
+          <button type="button" className="kw-tour-btn kw-tour-free-btn" onClick={onFreeExplore} title="Take Full Manual Camera Control">
+            <Compass size={13} />
+            <span>Free</span>
+          </button>
         </div>
       </div>
     </div>

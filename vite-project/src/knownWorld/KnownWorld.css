@@ -1266,7 +1266,6 @@
 
 .kw-tour-transport,
 .kw-tour-meta-controls,
-.kw-tour-chapter-row,
 .kw-tour-actions {
   display: flex;
   align-items: center;
@@ -1331,6 +1330,10 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
+}
+
+.kw-pace-short {
+  display: none;
 }
 
 .kw-pace-btn:last-child {
@@ -1765,7 +1768,7 @@
   to { opacity: 1; }
 }
 
-@keyframes kwMobileReveal {
+@keyframes kwRevealMobileRibbon {
   0% {
     opacity: 0;
     transform: translate(-50%, -8px);
@@ -1780,7 +1783,7 @@
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -6px);
+    transform: translate(-50%, -4px);
   }
 }
 
@@ -1796,60 +1799,63 @@
 }
 
 @media (max-width: 768px) {
-  /* Compact Cinematic Mobile Location Reveal Card — NEVER stretches top-to-bottom! */
+  /* Compact Cinematic Mobile Location Title Ribbon — NEVER stretches vertically */
   .kw-reveal-banner {
     top: calc(56px + env(safe-area-inset-top));
     bottom: auto;
     height: auto;
-    width: min(calc(100vw - 24px), 356px);
+    max-height: 82px;
+    width: min(348px, calc(100vw - 24px));
     max-width: calc(100vw - 24px);
-    max-height: 92px;
-    padding: 8px 16px 9px;
-    border: 1px solid rgba(201, 168, 76, 0.45);
-    border-top-color: rgba(201, 168, 76, 0.78);
-    background: linear-gradient(180deg, rgba(10, 9, 8, 0.88), rgba(6, 7, 10, 0.92));
+    padding: 7px 14px 8px;
+    box-sizing: border-box;
+    border: 1px solid rgba(201, 168, 76, 0.34);
+    border-top: 1px solid rgba(201, 168, 76, 0.7);
+    border-bottom: 1px solid rgba(201, 168, 76, 0.45);
+    background: linear-gradient(180deg, rgba(10, 9, 8, 0.86), rgba(6, 7, 10, 0.92));
     backdrop-filter: blur(8px);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.62);
     overflow: hidden;
-    animation: kwMobileReveal 2.8s ease forwards;
+    animation: kwRevealMobileRibbon 2.75s ease forwards;
   }
 
   .kw-reveal-rule {
-    width: 36px;
+    width: 38px;
     margin: 0 auto 5px;
   }
 
   .kw-reveal-banner strong {
-    font-size: clamp(14px, 4.1vw, 18px);
-    letter-spacing: 0.14em;
-    line-height: 1.2;
+    font-size: clamp(13.5px, 3.8vw, 17px);
+    letter-spacing: 0.13em;
+    line-height: 1.22;
+    white-space: nowrap;
     overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+    text-overflow: ellipsis;
   }
 
   .kw-reveal-banner span {
     margin-top: 3px;
     font-size: 9px;
-    letter-spacing: 0.18em;
-    line-height: 1.3;
+    letter-spacing: 0.16em;
+    line-height: 1.25;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .kw-discovery-banner {
     top: calc(58px + env(safe-area-inset-top));
-    bottom: auto;
     max-width: calc(100vw - 24px);
-    padding: 8px 14px;
+    padding: 7px 14px;
   }
 
-  /* Keep Right-Edge Zoom Rail Completely Clear of the Mobile Tour Bar */
+  .kw-discovery-banner strong {
+    font-size: 14.5px;
+  }
+
+  /* Shift mobile zoom rail safely above the active Tour Control Bar */
   .kw-m-zoom-rail--tour {
-    bottom: auto;
-    top: calc(158px + env(safe-area-inset-top));
+    bottom: calc(170px + env(safe-area-inset-bottom));
     gap: 5px;
   }
 
@@ -1858,38 +1864,57 @@
     height: 38px;
   }
 
-  /* Dedicated Organized Mobile Tour Control Panel (Zero Clipping, Zero Overflow) */
+  /* Clean, Unclipped Mobile Tour Control Panel */
   .kw-root--mobile .kw-tour-bar {
     bottom: calc(8px + env(safe-area-inset-bottom));
     width: calc(100vw - 16px);
-    max-width: 440px;
+    max-width: 520px;
     padding: 9px 10px;
-    gap: 7px;
+    gap: 6px;
+    box-sizing: border-box;
   }
 
   .kw-root--mobile .kw-tour-head {
+    align-items: center;
     gap: 8px;
   }
 
   .kw-root--mobile .kw-tour-eyebrow {
-    font-size: 8.5px;
+    font-size: 8px;
     letter-spacing: 0.16em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .kw-root--mobile .kw-tour-loc-line {
-    gap: 6px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
   }
 
   .kw-root--mobile .kw-tour-titles strong {
-    font-size: 15px;
-    line-height: 1.2;
+    font-size: 14.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kw-root--mobile .kw-tour-loc-line span {
+    font-size: 9.5px;
+    flex-shrink: 0;
   }
 
   .kw-root--mobile .kw-tour-titles small {
-    font-size: 11.5px;
+    font-size: 11px;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+  }
+
+  .kw-root--mobile .kw-tour-close {
+    width: 34px;
+    height: 34px;
   }
 
   .kw-root--mobile .kw-tour-controls {
@@ -1899,61 +1924,56 @@
   }
 
   .kw-root--mobile .kw-tour-transport {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
     width: 100%;
-    flex-wrap: nowrap;
-    gap: 5px;
   }
 
   .kw-root--mobile .kw-tour-transport .kw-tour-btn {
     min-height: 36px;
-    min-width: 36px;
-    padding: 5px 8px;
-    flex: 0 0 auto;
+    padding: 5px 4px;
+    width: 100%;
   }
 
   .kw-root--mobile .kw-tour-transport .kw-tour-btn--primary {
-    flex: 1 1 auto;
+    grid-column: span 1;
+  }
+
+  .kw-root--mobile .kw-tour-transport .kw-tour-btn--primary span {
+    display: none;
   }
 
   .kw-root--mobile .kw-tour-meta-controls {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-    gap: 5px;
-  }
-
-  .kw-root--mobile .kw-tour-chapter-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 5px;
     width: 100%;
   }
 
   .kw-root--mobile .kw-tour-select {
     width: 100%;
     max-width: none;
+    min-width: 0;
     min-height: 34px;
-    font-size: 10px;
-  }
-
-  .kw-root--mobile .kw-tour-free-btn {
-    min-height: 34px;
-    padding: 5px 10px;
+    font-size: 9.5px;
+    padding: 4px 6px;
   }
 
   .kw-root--mobile .kw-pace-group {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    width: 100%;
+    flex-shrink: 0;
   }
 
   .kw-root--mobile .kw-pace-btn {
     min-height: 32px;
-    padding: 4px 2px;
+    padding: 4px 6px;
     font-size: 8.5px;
-    text-align: center;
+  }
+
+  .kw-root--mobile .kw-tour-free-btn {
+    min-height: 34px;
+    padding: 4px 7px;
   }
 
   .kw-hide-xs {
@@ -1964,6 +1984,20 @@
     padding: 22px 18px;
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .kw-pace-full {
+    display: none;
+  }
+
+  .kw-pace-short {
+    display: inline;
+  }
+
+  .kw-root--mobile .kw-tour-free-btn span {
+    display: none;
   }
 }
 
@@ -1984,27 +2018,36 @@
     padding: 0 8px;
   }
 
-  .kw-root--mobile .kw-tour-transport .kw-tour-btn {
-    min-width: 34px;
-    padding: 5px 6px;
+  .kw-root--mobile .kw-pace-btn {
+    padding: 4px 5px;
+    font-size: 8px;
   }
 
-  .kw-root--mobile .kw-pace-btn {
-    font-size: 8px;
-    letter-spacing: 0.06em;
+  .kw-reveal-banner {
+    width: calc(100vw - 20px);
+    padding: 6px 12px 7px;
+  }
+
+  .kw-reveal-banner strong {
+    font-size: 13.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .kw-reveal-banner span {
+    font-size: 8.5px;
+    letter-spacing: 0.12em;
   }
 }
 
-/* Mobile Landscape Orientation: compact top reveal + slim tour bar + side-docked sheets */
+/* Mobile Landscape Orientation: dock sheets cleanly to side so map remains wide & usable */
 @media (max-height: 520px) and (orientation: landscape) {
   .kw-reveal-banner {
-    top: calc(50px + env(safe-area-inset-top));
+    top: calc(48px + env(safe-area-inset-top));
     bottom: auto;
     height: auto;
-    width: min(calc(100vw - 120px), 380px);
-    max-height: 68px;
-    padding: 6px 14px;
-    animation: kwMobileReveal 2.8s ease forwards;
+    max-height: 56px;
+    width: min(360px, 58vw);
+    padding: 5px 14px;
   }
 
   .kw-reveal-rule {
@@ -2012,18 +2055,14 @@
   }
 
   .kw-reveal-banner strong {
-    font-size: 14px;
-    letter-spacing: 0.14em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
+    font-size: 13.5px;
+    letter-spacing: 0.12em;
   }
 
   .kw-reveal-banner span {
     font-size: 8.5px;
-    letter-spacing: 0.16em;
-    margin-top: 2px;
+    letter-spacing: 0.14em;
+    margin-top: 1px;
   }
 
   .kw-sheet {
@@ -2058,14 +2097,11 @@
   }
 
   .kw-m-zoom-rail--tour {
-    top: calc(54px + env(safe-area-inset-top));
-    bottom: auto;
+    bottom: calc(14px + env(safe-area-inset-bottom));
   }
 
   .kw-tour-bar {
-    bottom: calc(6px + env(safe-area-inset-bottom));
-    width: min(560px, calc(100vw - 104px));
-    max-width: none;
+    width: min(620px, calc(100vw - 104px));
     padding: 6px 10px;
     gap: 5px;
   }
@@ -2077,35 +2113,23 @@
   .kw-tour-controls {
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
   }
 
   .kw-tour-transport {
-    width: auto;
-  }
-
-  .kw-tour-meta-controls {
-    width: auto;
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .kw-tour-chapter-row {
     display: flex;
     width: auto;
   }
 
-  .kw-tour-select {
-    max-width: 145px;
-  }
-
-  .kw-pace-group {
-    display: inline-flex;
+  .kw-tour-transport .kw-tour-btn {
     width: auto;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px 7px;
   }
 
-  .kw-pace-btn {
-    padding: 4px 6px;
+  .kw-tour-meta-controls {
+    flex: 1;
+    width: auto;
   }
 }
 

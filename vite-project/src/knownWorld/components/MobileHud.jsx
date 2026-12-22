@@ -181,7 +181,7 @@ export default function MobileHud({
         </div>
       )}
 
-      {/* Right-Edge Thumb-Accessible Zoom Controls (hidden when a bottom sheet is open; clears Tour Bar cleanly) */}
+      {/* Right-Edge Thumb-Accessible Zoom Controls (hidden when a bottom sheet is open) */}
       {!cleanHud && !sheetActive && (
         <div
           className={`kw-m-zoom-rail ${tourActive ? 'kw-m-zoom-rail--tour' : ''} ${dimmed ? 'kw-hud-dimmed' : ''}`}
