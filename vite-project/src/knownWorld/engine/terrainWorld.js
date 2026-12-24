@@ -29,24 +29,32 @@ import { createSettlementSystem } from './settlementSystem'
 
 // Strict castle/landmark clearance radii (world units) so NO instanced mountain peak,
 // tree, or hamlet ever covers, clips, or obscures a rising 3D castle or its animation.
-const CASTLE_CLEARANCE_ZONES = KNOWN_WORLD_LOCATIONS.map((loc) => {
+const CASTLE_CLEARANCE_ZONES = KNOWN_WORLD_LOCATIONS.filter((loc) => !loc.parentId).map((loc) => {
   const xz = lonLatToXZ(loc.lon, loc.lat)
-  const isWide =
-    loc.id === 'the-wall' ||
+  const isMetropolis =
+    loc.id === 'oldtown' ||
     loc.id === 'kings-landing' ||
+    loc.id === 'braavos' ||
+    loc.id === 'vaes-dothrak'
+  const isWide =
+    isMetropolis ||
+    loc.id === 'the-wall' ||
     loc.id === 'harrenhal' ||
     loc.id === 'winterfell' ||
     loc.id === 'braavos' ||
     loc.id === 'valyria' ||
     loc.id === 'five-forts' ||
-    loc.id === 'oldtown' ||
-    loc.id === 'volantis'
+    loc.id === 'volantis' ||
+    loc.id === 'white-harbor' ||
+    loc.id === 'pentos' ||
+    loc.id === 'qarth' ||
+    loc.id === 'meereen'
   return {
     id: loc.id,
     x: xz.x,
     z: xz.z,
-    mountainClearRadius: loc.id === 'the-wall' ? 5.8 : isWide ? 4.6 : 3.5,
-    treeClearRadius: loc.id === 'the-wall' ? 4.6 : isWide ? 3.8 : 2.8,
+    mountainClearRadius: loc.id === 'the-wall' ? 5.8 : isMetropolis ? 5.6 : isWide ? 4.6 : 3.5,
+    treeClearRadius: loc.id === 'the-wall' ? 4.6 : isMetropolis ? 4.6 : isWide ? 3.8 : 2.8,
   }
 })
 
@@ -268,19 +276,26 @@ export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null
   // Smooth Zoom-Based Elevation, Mountain, Forest, River, Road & Village Emergence
   let lastEmergence = -1
 
+  let showDecorativeFoliage = true
+
+  function setDecorativeVisibility(visible) {
+    showDecorativeFoliage = Boolean(visible)
+  }
+
   function updateEmergence(distance, dt = 0.016, timeSec = 0, reducedMotion = false) {
-    const raw = THREE.MathUtils.clamp((155 - distance) / 122, 0, 1)
+    const raw = THREE.MathUtils.clamp((162 - distance) / 132, 0, 1)
     const eased = raw * raw * (3 - 2 * raw)
-    const dispScale = 0.55 + eased * 4.05
+    // Deeper 3D geographical relief emergence as camera descends
+    const dispScale = 0.65 + eased * 4.55
 
     terrainMat.displacementScale = dispScale
-    terrainMat.bumpScale = 0.35 + eased * 0.72
+    terrainMat.bumpScale = 0.42 + eased * 0.88
 
     // Flowing water & wind sway run every frame
     rivers.update(dt, dispScale, eased, reducedMotion)
-    forests.update(dispScale, eased, timeSec, reducedMotion)
+    forests.update(dispScale, showDecorativeFoliage ? eased : 0, timeSec, reducedMotion)
     roads.update(dispScale, eased)
-    settlements.update(dispScale, eased)
+    settlements.update(dispScale, showDecorativeFoliage ? eased : eased * 0.25)
 
     if (Math.abs(eased - lastEmergence) > 0.014) {
       lastEmergence = eased
@@ -308,9 +323,11 @@ export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null
   return {
     worldGroup,
     terrainMesh,
+    heightMap,
     getDisplacementScale: () => terrainMat.displacementScale,
     setOverlayMode,
     setHighlightedRoad,
+    setDecorativeVisibility,
     updateEmergence,
     dispose,
   }

@@ -14,14 +14,24 @@ import {
   Navigation,
   ChevronUp,
   ChevronDown,
+  Building2,
+  CornerUpLeft,
 } from 'lucide-react'
 import { MAP_OVERLAY_MODES, HISTORICAL_ERAS, CHRONOLOGY_STEPS, CHARACTER_JOURNEYS } from '../data/historicalOverlays'
+import { getChildLocations, getParentLocation } from '../data/knownWorldLocations'
 
 const QUALITY_OPTIONS = [
   { id: 'low', label: 'Low', desc: 'Fastest for mobile & battery' },
   { id: 'medium', label: 'Medium', desc: 'Balanced lighting & terrain' },
   { id: 'high', label: 'High', desc: 'Crisp textures & soft shadows' },
   { id: 'ultra', label: 'Ultra', desc: 'Max terrain detail & 2K shadows' },
+]
+
+const VISIBILITY_MODES = [
+  { id: 'normal', label: 'Normal View', desc: 'All buildings & monuments shown naturally' },
+  { id: 'explore', label: 'Explore View', desc: 'Foreground occluders turn translucent when inspecting' },
+  { id: 'architectural', label: 'Architectural View', desc: 'Prioritize selected landmark & reduce visual clutter' },
+  { id: 'atlas', label: 'Atlas View', desc: 'Aerial city plan highlighting every internal landmark' },
 ]
 
 const DETAIL_TIER_LABELS = {
@@ -45,7 +55,10 @@ export default function WorldDossierPanel({
   chronologyStep,
   quality,
   lightingMode,
+  viewMode = 'explore',
+  displaySettings,
   onClose,
+  onSelectLocation,
   onExploreLocation,
   onReturnPrevious,
   onReturnContinent,
@@ -55,6 +68,9 @@ export default function WorldDossierPanel({
   onChangeChronology,
   onChangeQuality,
   onChangeLighting,
+  onChangeViewMode,
+  onChangeDisplaySettings,
+  onResetDisplaySettings,
   onOpenClassicMap,
   onOpenHouse,
 }) {
@@ -62,6 +78,11 @@ export default function WorldDossierPanel({
   const setTab = (next) => onChangeTab?.(next)
   const activeEra = HISTORICAL_ERAS.find((e) => e.id === eraId) || HISTORICAL_ERAS[5]
   const activeChrono = CHRONOLOGY_STEPS.find((c) => c.step === chronologyStep) || CHRONOLOGY_STEPS[CHRONOLOGY_STEPS.length - 1]
+  const childLocations = selectedLocation ? getChildLocations(selectedLocation.id) : []
+  const parentLocation = selectedLocation ? getParentLocation(selectedLocation) : null
+  const siblingLocations = parentLocation
+    ? getChildLocations(parentLocation.id).filter((s) => s.id !== selectedLocation?.id)
+    : []
 
   if (!open) return null
 
@@ -149,6 +170,19 @@ export default function WorldDossierPanel({
 
               <h2 className="kw-dossier-title">{selectedLocation.name}</h2>
 
+              {parentLocation && (
+                <div className="kw-parent-banner">
+                  <span>WITHIN {parentLocation.name.toUpperCase()}</span>
+                  <button
+                    type="button"
+                    className="kw-parent-return-btn"
+                    onClick={() => onSelectLocation?.(parentLocation)}
+                  >
+                    <CornerUpLeft size={12} /> Return to {parentLocation.name} Overview
+                  </button>
+                </div>
+              )}
+
               <div className="kw-dossier-facts">
                 <div><span>Region</span><strong>{selectedLocation.region}</strong></div>
                 <div><span>Kingdom</span><strong>{selectedLocation.kingdom}</strong></div>
@@ -181,6 +215,47 @@ export default function WorldDossierPanel({
               </div>
 
               <p className="kw-dossier-summary">{selectedLocation.summary}</p>
+
+              {childLocations.length > 0 && (
+                <div className="kw-dossier-block kw-city-cluster-block">
+                  <h3>
+                    <Building2 size={12} /> Landmarks &amp; Districts Within {selectedLocation.name} ({childLocations.length})
+                  </h3>
+                  <div className="kw-city-children-list">
+                    {childLocations.map((child) => (
+                      <button
+                        key={child.id}
+                        type="button"
+                        className="kw-city-child-btn"
+                        onClick={() => onSelectLocation?.(child)}
+                      >
+                        <strong>{child.name}</strong>
+                        <span>{child.type}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {siblingLocations.length > 0 && (
+                <div className="kw-dossier-block">
+                  <h3>
+                    <Building2 size={12} /> Also Inside {parentLocation.name}
+                  </h3>
+                  <div className="kw-chip-wrap">
+                    {siblingLocations.map((sib) => (
+                      <button
+                        key={sib.id}
+                        type="button"
+                        className="kw-chip kw-chip--interactive"
+                        onClick={() => onSelectLocation?.(sib)}
+                      >
+                        {sib.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="kw-dossier-block">
                 <h3><Shield size={12} /> Historical Significance</h3>
@@ -359,6 +434,23 @@ export default function WorldDossierPanel({
             </div>
 
             <div className="kw-layer-section">
+              <span className="kw-section-label">LANDMARK VISIBILITY MODE</span>
+              <div className="kw-layer-list">
+                {VISIBILITY_MODES.map((vm) => (
+                  <button
+                    key={vm.id}
+                    type="button"
+                    className={`kw-layer-btn ${viewMode === vm.id ? 'active' : ''}`}
+                    onClick={() => onChangeViewMode?.(vm.id)}
+                  >
+                    <strong>{vm.label}</strong>
+                    <span>{vm.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="kw-layer-section">
               <span className="kw-section-label">ATMOSPHERIC LIGHTING</span>
               <div className="kw-return-row">
                 {['day', 'dusk', 'night'].map((mode) => (
@@ -374,14 +466,120 @@ export default function WorldDossierPanel({
               </div>
             </div>
 
+            {displaySettings && (
+              <div className="kw-layer-section">
+                <div className="kw-tuning-head">
+                  <span className="kw-section-label">LIGHTING &amp; VISUAL TUNING</span>
+                  <button
+                    type="button"
+                    className="kw-tuning-reset"
+                    onClick={onResetDisplaySettings}
+                    title="Restore balanced cinematic defaults"
+                  >
+                    <RotateCcw size={11} /> Reset
+                  </button>
+                </div>
+
+                <div className="kw-tuning-box">
+                  <label className="kw-slider-row">
+                    <span>
+                      <strong>Brightness / Exposure</strong>
+                      <em>{Math.round(displaySettings.exposure * 100)}%</em>
+                    </span>
+                    <input
+                      type="range"
+                      min={0.65}
+                      max={1.4}
+                      step={0.05}
+                      value={displaySettings.exposure}
+                      onChange={(e) => onChangeDisplaySettings?.({ exposure: Number(e.target.value) })}
+                      className="kw-chrono-slider"
+                      aria-label="Brightness and exposure"
+                    />
+                  </label>
+
+                  <label className="kw-slider-row">
+                    <span>
+                      <strong>Ambient &amp; Fill Light</strong>
+                      <em>{Math.round(displaySettings.ambient * 100)}%</em>
+                    </span>
+                    <input
+                      type="range"
+                      min={0.5}
+                      max={1.6}
+                      step={0.05}
+                      value={displaySettings.ambient}
+                      onChange={(e) => onChangeDisplaySettings?.({ ambient: Number(e.target.value) })}
+                      className="kw-chrono-slider"
+                      aria-label="Ambient lighting intensity"
+                    />
+                  </label>
+
+                  <label className="kw-slider-row">
+                    <span>
+                      <strong>Atmospheric Effects</strong>
+                      <em>{Math.round(displaySettings.atmosphere * 100)}%</em>
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1.5}
+                      step={0.05}
+                      value={displaySettings.atmosphere}
+                      onChange={(e) => onChangeDisplaySettings?.({ atmosphere: Number(e.target.value) })}
+                      className="kw-chrono-slider"
+                      aria-label="Atmospheric fog, clouds, and weather intensity"
+                    />
+                  </label>
+
+                  <label className="kw-slider-row">
+                    <span>
+                      <strong>Bloom &amp; Emissive Glow</strong>
+                      <em>{Math.round(displaySettings.bloom * 100)}%</em>
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1.5}
+                      step={0.05}
+                      value={displaySettings.bloom}
+                      onChange={(e) => onChangeDisplaySettings?.({ bloom: Number(e.target.value) })}
+                      className="kw-chrono-slider"
+                      aria-label="Bloom and emissive glow intensity"
+                    />
+                  </label>
+
+                  <div className="kw-shadow-row">
+                    <span className="kw-shadow-label">Shadow Quality</span>
+                    <div className="kw-return-row">
+                      {[
+                        { id: 'off', label: 'Off' },
+                        { id: 'soft', label: 'Soft' },
+                        { id: 'crisp', label: 'Crisp' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={`kw-mini-btn ${displaySettings.shadowQuality === opt.id ? 'active' : ''}`}
+                          onClick={() => onChangeDisplaySettings?.({ shadowQuality: opt.id })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="kw-layer-section">
-              <span className="kw-section-label">FLIGHT &amp; TOUCH CONTROLS</span>
+              <span className="kw-section-label">360° ORBIT &amp; TOUCH CONTROLS</span>
               <ul className="kw-controls-guide">
-                <li><strong>One-Finger / Drag:</strong> Pan smoothly across the flat Known World map</li>
-                <li><strong>Two-Finger Pinch / Scroll:</strong> Zoom through all 5 progressive 3D levels</li>
-                <li><strong>Two-Finger Drag / Right-Drag:</strong> Reposition camera &amp; adjust perspective tilt</li>
-                <li><strong>Tap Landmark:</strong> Open Dossier &amp; inspect the stronghold</li>
-                <li><strong>Double-Tap:</strong> Zoom straight into a castle or map location</li>
+                <li><strong>360° Explore Mode:</strong> Left-drag (or 1-finger drag on mobile) rotates 360° horizontally &amp; vertically around the selected landmark</li>
+                <li><strong>Right-Drag / Two-Finger Drag:</strong> Pan smoothly across cities &amp; continents</li>
+                <li><strong>Mouse Wheel / Two-Finger Pinch:</strong> Zoom through all 5 progressive 3D levels</li>
+                <li><strong>Tap Landmark:</strong> Focus camera dead-center on its 3D structure &amp; open Dossier</li>
+                <li><strong>Explore / Arch / Atlas Modes:</strong> Fade foreground occluders or inspect aerial city plans</li>
               </ul>
             </div>
 

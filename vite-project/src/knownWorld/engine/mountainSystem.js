@@ -1,52 +1,104 @@
-// Multi-Tiered Sculpted Mountain System (Foothills, Ridges, Jagged Crags & Snowcaps)
-// Gives every mountain range its own distinct geological identity while strictly respecting
-// castle, settlement, river & road clearance zones.
+// Sculpted Multi-Peaked Mountain Range System (Eroded Ridges, Asymmetric Crags,
+// Foothill Shoulders & Regional Snow/Sandstone Caps)
+// Uses 3 distinct displaced massif geometries instead of repeated triangular cones,
+// strictly respecting castle, settlement, river & road clearance zones.
 
 import * as THREE from 'three'
 import { MOUNTAIN_RANGES, lonLatToXZ } from '../data/knownWorldGeography'
 import { sampleKnownWorldTerrain, sampleSurfaceY } from './heightmapGenerator'
 
 const STYLE_PALETTES = {
-  glacial: { base: '#5f6f7c', peak: '#dfe9f2' },
-  northern: { base: '#565c5e', peak: '#cfd8df' },
-  alpine: { base: '#6e7274', peak: '#e4ecf0' },
-  'gold-crag': { base: '#87765a', peak: '#b8a684' },
-  'red-sandstone': { base: '#8e543a', peak: '#bf7c54' },
-  arid: { base: '#856e52', peak: '#baa588' },
-  volcanic: { base: '#282224', peak: '#47312c' },
-  shadow: { base: '#2c3034', peak: '#53585c' },
-  temperate: { base: '#69665c', peak: '#a8a296' },
+  glacial: { base: '#5a6b78', shoulder: '#46535f', peak: '#c4d2dc' },
+  northern: { base: '#545c62', shoulder: '#41484d', peak: '#bac6cf' },
+  alpine: { base: '#6a7075', shoulder: '#52575c', peak: '#c8d4dc' },
+  'gold-crag': { base: '#857254', shoulder: '#66563e', peak: '#b4a280' },
+  'red-sandstone': { base: '#8e5138', shoulder: '#6e3c28', peak: '#be7d56' },
+  arid: { base: '#826d51', shoulder: '#64523c', peak: '#b6a284' },
+  volcanic: { base: '#383034', shoulder: '#282226', peak: '#66443a' },
+  shadow: { base: '#3a4047', shoulder: '#2b3037', peak: '#646b73' },
+  temperate: { base: '#656458', shoulder: '#4e5244', peak: '#a6a092' },
 }
 
-// Create a jagged multi-faceted rock massif geometry (not a simple smooth triangle!)
-function createJaggedMassifGeometry(seedOffset = 0) {
-  const geo = new THREE.ConeGeometry(1.0, 2.0, 7, 3)
+function mergeSimpleGeometries(geometries) {
+  let totalVerts = 0
+  const nonIndexed = geometries.map((g) => {
+    const ni = g.index ? g.toNonIndexed() : g
+    totalVerts += ni.attributes.position.count
+    return ni
+  })
+  const positions = new Float32Array(totalVerts * 3)
+  let offset = 0
+  for (const g of nonIndexed) {
+    const pos = g.attributes.position.array
+    positions.set(pos, offset)
+    offset += pos.length
+    g.dispose()
+  }
+  const merged = new THREE.BufferGeometry()
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  merged.computeVertexNormals()
+  return merged
+}
+
+// Displace vertices with multi-frequency ridge erosion so peaks look like sculpted alpine crags
+function createErodedPeak(radius, height, radialSegs, heightSegs, seed, tx = 0, ty = 0, tz = 0, stretchX = 1, stretchZ = 1) {
+  const geo = new THREE.ConeGeometry(radius, height, radialSegs, heightSegs)
   const pos = geo.attributes.position
   for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i)
+    let x = pos.getX(i) * stretchX
     let y = pos.getY(i)
-    let z = pos.getZ(i)
-    const n = Math.sin((x * 3.7 + y * 5.3 + z * 4.1 + seedOffset) * 12.9898) * 43758.5453
-    const jitter = (n - Math.floor(n) - 0.5) * 0.28
-    const ridgeFactor = 1 - Math.abs(y) / 1.1
-    x += x * jitter * (0.4 + ridgeFactor)
-    z += z * jitter * (0.4 + ridgeFactor)
-    if (y > 0.75) {
-      x += jitter * 0.16
-      z -= jitter * 0.16
+    let z = pos.getZ(i) * stretchZ
+    const hNorm = (y + height * 0.5) / height // 0 at base -> 1 at summit
+    const angle = Math.atan2(z, x)
+    // Sharp arête ridge ribs radiating down the mountain slopes
+    const rib = Math.cos(angle * 3 + seed) * 0.16 + Math.sin(angle * 5 - seed * 1.7) * 0.11
+    const crag = (Math.sin((x * 4.2 + y * 5.7 + z * 3.9 + seed) * 12.9898) * 43758.5453) % 1
+    const jitter = (Math.abs(crag) - 0.5) * 0.24
+    const flare = (1 - hNorm) * 0.35 + 0.65
+    x += x * (rib + jitter) * flare
+    z += z * (rib - jitter * 0.8) * flare
+    // Subtle saddle bend near the summit so ridges lean organically
+    if (hNorm > 0.6) {
+      x += Math.sin(seed) * (hNorm - 0.6) * 0.28
+      z += Math.cos(seed) * (hNorm - 0.6) * 0.24
     }
-    pos.setXYZ(i, x, y + 0.85, z)
+    pos.setXYZ(i, x + tx, y + height * 0.46 + ty, z + tz)
   }
-  geo.computeVertexNormals()
   return geo
+}
+
+// Archetype A: Twin-peaked asymmetric jagged massif with steep rocky spur
+function createTwinRidgeMassifGeometry() {
+  return mergeSimpleGeometries([
+    createErodedPeak(1.05, 2.05, 8, 4, 1.3, 0, 0, 0, 1.25, 0.88),
+    createErodedPeak(0.74, 1.48, 7, 3, 4.1, 0.58, -0.08, 0.18, 1.15, 0.9),
+    createErodedPeak(0.62, 1.12, 6, 3, 7.8, -0.52, -0.1, -0.22, 0.95, 1.15),
+  ])
+}
+
+// Archetype B: Broad eroded foothill & stepped escarpment shoulder
+function createFoothillRidgeGeometry() {
+  return mergeSimpleGeometries([
+    createErodedPeak(1.25, 1.22, 9, 3, 2.9, 0, 0, 0, 1.38, 0.82),
+    createErodedPeak(0.82, 0.86, 7, 2, 6.2, -0.64, -0.05, 0.24, 1.1, 1.0),
+  ])
+}
+
+// Archetype C: Sharp glacial / volcanic summit snowcap crest
+function createSummitCapGeometry() {
+  return mergeSimpleGeometries([
+    createErodedPeak(0.54, 0.86, 8, 3, 1.3, 0, 0, 0, 1.2, 0.86),
+    createErodedPeak(0.32, 0.56, 6, 2, 4.1, 0.36, -0.2, 0.12, 1.05, 0.9),
+  ])
 }
 
 export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
   const disposables = []
-  const baseSamples = []
+  const ridgeSamples = []
+  const foothillSamples = []
   const capSamples = []
 
-  const density = quality === 'low' ? 7 : quality === 'medium' ? 12 : quality === 'ultra' ? 18 : 15
+  const density = quality === 'low' ? 7 : quality === 'medium' ? 11 : quality === 'ultra' ? 17 : 14
 
   for (let mIdx = 0; mIdx < MOUNTAIN_RANGES.length; mIdx++) {
     const range = MOUNTAIN_RANGES[mIdx]
@@ -55,6 +107,7 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
     for (let s = 0; s < range.path.length - 1; s++) {
       const [lonA, latA] = range.path[s]
       const [lonB, latB] = range.path[s + 1]
+      const segAngle = Math.atan2(latB - latA, lonB - lonA)
 
       for (let k = 0; k < density; k++) {
         const t = k / density
@@ -63,48 +116,49 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
         const r1 = h1 - Math.floor(h1)
         const r2 = h2 - Math.floor(h2)
 
-        const lon = lonA + (lonB - lonA) * t + (r1 - 0.5) * range.width * 0.72
-        const lat = latA + (latB - latA) * t + (r2 - 0.5) * range.width * 0.52
+        const lon = lonA + (lonB - lonA) * t + (r1 - 0.5) * range.width * 0.7
+        const lat = latA + (latB - latA) * t + (r2 - 0.5) * range.width * 0.5
 
         const sample = sampleKnownWorldTerrain(lat, lon)
-        if (!sample.isLand || sample.riverFactor > 0.3) continue
+        if (!sample.isLand || sample.riverFactor > 0.28) continue
 
         const xz = lonLatToXZ(lon, lat)
         if (!isClearFn(xz.x, xz.z, 'mountain')) continue
 
-        const peakH = range.height * (1.2 + r1 * 1.55)
-        const peakW = 1.05 + r2 * 1.35
-        const rot = r1 * Math.PI * 2
+        const peakH = range.height * (1.15 + r1 * 1.45)
+        const peakW = 0.95 + r2 * 1.25
+        // Align ridges loosely along the tectonic spine with natural variance
+        const rot = -segAngle + (r1 - 0.5) * 1.1
 
-        // Main jagged massif rock body
-        baseSamples.push({ x: xz.x, z: xz.z, lat, lon, h: peakH, w: peakW, rot, color: palette.base })
+        ridgeSamples.push({ x: xz.x, z: xz.z, lat, lon, h: peakH, w: peakW, rot, color: palette.base })
 
-        // Secondary foothill shoulder beside main ridge for natural erosion silhouette
-        const ox = Math.cos(rot) * peakW * 0.55
-        const oz = Math.sin(rot) * peakW * 0.55
+        // Flanking foothills creating valleys & passes along the outer range margins
+        const sideSign = k % 2 === 0 ? 1 : -1
+        const ox = Math.cos(rot + Math.PI * 0.5) * peakW * 0.85 * sideSign
+        const oz = Math.sin(rot + Math.PI * 0.5) * peakW * 0.85 * sideSign
         if (isClearFn(xz.x + ox, xz.z + oz, 'mountain')) {
-          baseSamples.push({
+          foothillSamples.push({
             x: xz.x + ox,
             z: xz.z + oz,
             lat,
             lon,
-            h: peakH * 0.58,
-            w: peakW * 0.82,
-            rot: rot + 1.2,
-            color: palette.base,
+            h: peakH * 0.56,
+            w: peakW * 0.94,
+            rot: rot + sideSign * 0.4,
+            color: palette.shoulder,
           })
         }
 
-        // Distinct summit snowcap / sunlit sandstone crest
-        if (peakH > 1.55 || range.style === 'glacial' || range.style === 'alpine') {
+        // Snow accumulation or sunlit sandstone summit cap on high massifs
+        if (peakH > 1.45 || range.style === 'glacial' || range.style === 'alpine' || range.style === 'red-sandstone') {
           capSamples.push({
             x: xz.x,
             z: xz.z,
             lat,
             lon,
-            h: peakH * 0.44,
-            w: peakW * 0.48,
-            yOff: peakH * 1.05,
+            h: peakH * 0.92,
+            w: peakW * 0.96,
+            yOff: peakH * 1.04,
             rot,
             color: palette.peak,
           })
@@ -113,8 +167,10 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
     }
   }
 
-  const massifGeo = createJaggedMassifGeometry(1.7)
-  const capGeo = createJaggedMassifGeometry(4.3)
+  const ridgeGeo = createTwinRidgeMassifGeometry()
+  const foothillGeo = createFoothillRidgeGeometry()
+  const capGeo = createSummitCapGeometry()
+
   const rockMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     roughness: 0.94,
@@ -123,24 +179,35 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
   })
   const capMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
-    roughness: 0.86,
-    metalness: 0.03,
+    roughness: 0.9,
+    metalness: 0.02,
     flatShading: true,
   })
 
-  const baseMesh = new THREE.InstancedMesh(massifGeo, rockMat, Math.max(1, baseSamples.length))
-  baseMesh.castShadow = quality !== 'low'
-  baseMesh.receiveShadow = true
+  const ridgeMesh = new THREE.InstancedMesh(ridgeGeo, rockMat, Math.max(1, ridgeSamples.length))
+  ridgeMesh.castShadow = quality !== 'low'
+  ridgeMesh.receiveShadow = true
+
+  const foothillMesh = new THREE.InstancedMesh(foothillGeo, rockMat, Math.max(1, foothillSamples.length))
+  foothillMesh.castShadow = false
+  foothillMesh.receiveShadow = true
+
   const capMesh = new THREE.InstancedMesh(capGeo, capMat, Math.max(1, capSamples.length))
   capMesh.castShadow = false
   capMesh.receiveShadow = true
 
   const col = new THREE.Color()
-  for (let i = 0; i < baseSamples.length; i++) {
-    col.set(baseSamples[i].color)
-    baseMesh.setColorAt(i, col)
+  for (let i = 0; i < ridgeSamples.length; i++) {
+    col.set(ridgeSamples[i].color)
+    ridgeMesh.setColorAt(i, col)
   }
-  if (baseMesh.instanceColor) baseMesh.instanceColor.needsUpdate = true
+  if (ridgeMesh.instanceColor) ridgeMesh.instanceColor.needsUpdate = true
+
+  for (let i = 0; i < foothillSamples.length; i++) {
+    col.set(foothillSamples[i].color)
+    foothillMesh.setColorAt(i, col)
+  }
+  if (foothillMesh.instanceColor) foothillMesh.instanceColor.needsUpdate = true
 
   for (let i = 0; i < capSamples.length; i++) {
     col.set(capSamples[i].color)
@@ -148,27 +215,39 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
   }
   if (capMesh.instanceColor) capMesh.instanceColor.needsUpdate = true
 
-  worldGroup.add(baseMesh, capMesh)
-  disposables.push(massifGeo, capGeo, rockMat, capMat)
+  worldGroup.add(ridgeMesh, foothillMesh, capMesh)
+  disposables.push(ridgeGeo, foothillGeo, capGeo, rockMat, capMat)
 
   const dummy = new THREE.Object3D()
 
   function update(dispScale, easedEmergence) {
     const lift = 0.08 + easedEmergence * 1.12
-    for (let i = 0; i < baseSamples.length; i++) {
-      const p = baseSamples[i]
-      const y = sampleSurfaceY(p.lat, p.lon, dispScale) - 0.16
+
+    for (let i = 0; i < ridgeSamples.length; i++) {
+      const p = ridgeSamples[i]
+      const y = sampleSurfaceY(p.lat, p.lon, dispScale) - 0.18
       dummy.position.set(p.x, y, p.z)
       dummy.rotation.set(0, p.rot, 0)
       dummy.scale.set(p.w, p.h * lift, p.w)
       dummy.updateMatrix()
-      baseMesh.setMatrixAt(i, dummy.matrix)
+      ridgeMesh.setMatrixAt(i, dummy.matrix)
     }
-    baseMesh.instanceMatrix.needsUpdate = true
+    ridgeMesh.instanceMatrix.needsUpdate = true
+
+    for (let i = 0; i < foothillSamples.length; i++) {
+      const f = foothillSamples[i]
+      const y = sampleSurfaceY(f.lat, f.lon, dispScale) - 0.16
+      dummy.position.set(f.x, y, f.z)
+      dummy.rotation.set(0, f.rot, 0)
+      dummy.scale.set(f.w, f.h * lift, f.w)
+      dummy.updateMatrix()
+      foothillMesh.setMatrixAt(i, dummy.matrix)
+    }
+    foothillMesh.instanceMatrix.needsUpdate = true
 
     for (let i = 0; i < capSamples.length; i++) {
       const c = capSamples[i]
-      const y = sampleSurfaceY(c.lat, c.lon, dispScale) + c.yOff * lift - 0.14
+      const y = sampleSurfaceY(c.lat, c.lon, dispScale) + c.yOff * lift - 0.18
       dummy.position.set(c.x, y, c.z)
       dummy.rotation.set(0, c.rot, 0)
       dummy.scale.set(c.w, c.h * lift, c.w)
@@ -183,7 +262,7 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
   }
 
   return {
-    count: baseSamples.length,
+    count: ridgeSamples.length + foothillSamples.length,
     update,
     dispose,
   }

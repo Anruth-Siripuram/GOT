@@ -24,16 +24,21 @@ export function detectDeviceProfile() {
   const width = window.innerWidth
   const height = window.innerHeight
   const shortSide = Math.min(width, height)
+  const longSide = Math.max(width, height)
   const isTouch =
     window.matchMedia?.('(pointer: coarse)').matches ||
     'ontouchstart' in window ||
     (navigator.maxTouchPoints || 0) > 0
 
   const ua = navigator.userAgent || ''
+  const isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1)
+  const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|Edg|FxiOS|Firefox/i.test(ua)
   const isMobileUA = /Android|iPhone|iPod|Mobile/i.test(ua)
-  const isTabletUA = /iPad|Tablet/i.test(ua) || (isTouch && shortSide >= 680 && shortSide <= 1050)
-  const isMobile = (isMobileUA && !isTabletUA) || (isTouch && shortSide < 680) || width <= 768
-  const isTablet = !isMobile && (isTabletUA || (isTouch && width <= 1180))
+  const isTabletUA = /iPad|Tablet/i.test(ua) || (isTouch && shortSide >= 680 && shortSide <= 1120)
+  const isFoldable = isTouch && shortSide >= 280 && shortSide <= 740 && Math.abs(width - height) < 180
+  const isMobile = (isMobileUA && !isTabletUA) || (isTouch && shortSide < 680) || width < 768
+  const isTablet = !isMobile && (isTabletUA || (isTouch && width <= 1200))
+  const isUltrawide = !isMobile && !isTablet && width / Math.max(1, height) >= 2.05
 
   const deviceMemory = typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : isMobile ? 4 : 8
   const cores = typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : isMobile ? 4 : 8
@@ -46,7 +51,7 @@ export function detectDeviceProfile() {
 
   try {
     const canvas = document.createElement('canvas')
-    const gl2 = canvas.getContext('webgl2', { powerPreference: 'high-performance' })
+    const gl2 = canvas.getContext('webgl2', { powerPreference: isMobile ? 'default' : 'high-performance' })
     const gl = gl2 || canvas.getContext('webgl') || canvas.getContext('experimental-webgl')
     if (gl) {
       webglSupported = true
@@ -65,6 +70,8 @@ export function detectDeviceProfile() {
 
   const rendererLower = gpuRenderer.toLowerCase()
   const isSoftwareGpu = /swiftshader|llvmpipe|software|angle.*basic/i.test(rendererLower)
+  const isDedicatedDesktopGpu =
+    /nvidia|geforce|rtx|gtx|radeon\s?(rx|pro|vii)|apple\s?m[1-9]/i.test(rendererLower)
   const isFlagshipMobileGpu =
     /apple\s?(a1[4-9]|m\d|gpu)/i.test(rendererLower) ||
     /adreno\s?\(tm\)\s?(6[4-9]\d|7\d\d|8\d\d)/i.test(rendererLower) ||
@@ -80,7 +87,7 @@ export function detectDeviceProfile() {
   let maxDpr
 
   if (!webglSupported || isSoftwareGpu) {
-    tier = isMobile ? 'mobile-low' : 'desktop'
+    tier = isMobile ? 'mobile-low' : 'laptop'
     recommendedQuality = 'low'
     maxDpr = 1
   } else if (isMobile) {
@@ -101,14 +108,20 @@ export function detectDeviceProfile() {
     tier = 'tablet'
     recommendedQuality = deviceMemory >= 6 || isFlagshipMobileGpu ? 'high' : 'medium'
     maxDpr = 1.5
+  } else if (isDedicatedDesktopGpu || (deviceMemory >= 8 && cores >= 8 && maxTextureSize >= 8192 && longSide >= 1440)) {
+    tier = 'desktop-high'
+    recommendedQuality = 'high'
+    maxDpr = isUltrawide ? 1.6 : 1.75
   } else {
-    tier = 'desktop'
+    tier = 'laptop'
     recommendedQuality = deviceMemory >= 8 && cores >= 6 && maxTextureSize >= 8192 ? 'high' : 'medium'
-    maxDpr = 1.75
+    maxDpr = 1.5
   }
 
+  // iOS Safari (iPhone) does not support Fullscreen API on arbitrary elements
   const supportsFullscreen = Boolean(
-    document.documentElement?.requestFullscreen || document.documentElement?.webkitRequestFullscreen
+    !isIOS &&
+      (document.documentElement?.requestFullscreen || document.documentElement?.webkitRequestFullscreen)
   )
 
   return {
@@ -117,6 +130,10 @@ export function detectDeviceProfile() {
     isTouch,
     isMobile,
     isTablet,
+    isFoldable,
+    isUltrawide,
+    isIOS,
+    isSafari,
     tier,
     recommendedQuality,
     maxDpr,
@@ -129,71 +146,107 @@ export function detectDeviceProfile() {
 }
 
 // Compute adaptive rendering budgets for any (quality, deviceProfile) pair
+// Never removes geographical locations, monuments, buildings, or tour stops on any tier.
 export function resolveRenderBudgets(quality, profile) {
   const isMobile = Boolean(profile?.isMobile)
+  const isTablet = Boolean(profile?.isTablet)
+  const isLaptop = profile?.tier === 'laptop'
   const isLow = quality === 'low'
   const isMed = quality === 'medium'
   const isUltra = quality === 'ultra'
 
-  return {
-    // Adaptive DPR: never blow up GPU fill-rate on 3x retina mobile screens
-    maxDpr: isMobile
+  const maxTexCap = profile?.maxTextureSize && profile.maxTextureSize < 2048 ? 1024 : 2048
+
+  const rawTerrainTex = isMobile
+    ? isLow
+      ? 576
+      : isMed
+        ? 768
+        : 1024
+    : isTablet || isLaptop
       ? isLow
-        ? 1.0
+        ? 768
         : isMed
-          ? 1.25
-          : 1.5
-      : isUltra
-        ? 2.0
-        : isLow
-          ? 1.0
-          : isMed
-            ? 1.35
-            : 1.75,
-    // Mobile-specific compressed terrain textures & mesh segments
-    terrainTexWidth: isMobile
-      ? isLow
-        ? 576
-        : isMed
-          ? 768
-          : 1024
+          ? 1024
+          : isUltra
+            ? 1536
+            : 1280
       : isLow
         ? 896
         : isMed
           ? 1200
           : isUltra
             ? 1792
-            : 1536,
+            : 1536
+
+  return {
+    // Adaptive DPR: prevents GPU fill-rate stalls on 3x retina mobile or 4K/ultrawide displays
+    maxDpr: isMobile
+      ? isLow
+        ? 1.0
+        : isMed
+          ? 1.25
+          : 1.5
+      : isTablet || isLaptop
+        ? isLow
+          ? 1.0
+          : isMed
+            ? 1.3
+            : isUltra
+              ? 1.75
+              : 1.5
+        : isUltra
+          ? 2.0
+          : isLow
+            ? 1.0
+            : isMed
+              ? 1.35
+              : 1.75,
+    terrainTexWidth: Math.min(maxTexCap, rawTerrainTex),
     terrainSegmentsX: isMobile
       ? isLow
         ? 96
         : isMed
           ? 136
           : 176
-      : isLow
-        ? 128
-        : isMed
-          ? 180
-          : isUltra
-            ? 320
-            : 240,
-    cloudTexWidth: isMobile ? (isLow ? 256 : 512) : isLow ? 512 : 1024,
+      : isTablet || isLaptop
+        ? isLow
+          ? 112
+          : isMed
+            ? 160
+            : isUltra
+              ? 256
+              : 208
+        : isLow
+          ? 128
+          : isMed
+            ? 180
+            : isUltra
+              ? 320
+              : 240,
+    cloudTexWidth: isMobile ? (isLow ? 256 : 512) : isTablet ? 512 : isLow ? 512 : 1024,
     enableShadows: isMobile ? !isLow && !isMed : !isLow,
-    shadowMapSize: isMobile ? 512 : isUltra ? 2048 : isMed ? 512 : 1024,
-    simplifiedAtmosphere: isMobile && (isLow || isMed),
+    shadowMapSize: isMobile ? 512 : isTablet || isLaptop ? (isUltra ? 1024 : 512) : isUltra ? 2048 : isMed ? 512 : 1024,
+    simplifiedAtmosphere: (isMobile && (isLow || isMed)) || profile?.webglVersion === 1,
     weatherParticleCount: isMobile
       ? isLow
         ? 75
         : isMed
           ? 140
-          : 240
-      : isLow
-        ? 160
-        : isMed
-          ? 300
-          : 520,
-    birdCount: isMobile ? (isLow ? 0 : isMed ? 10 : 18) : isLow ? 12 : isMed ? 24 : 36,
-    maxLoadedCastles: isMobile ? (isLow ? 6 : isMed ? 10 : 16) : isLow ? 10 : isMed ? 18 : 36,
-    enableAntialias: isMobile ? !isLow : !isLow,
+          : 220
+      : isTablet || isLaptop
+        ? isLow
+          ? 120
+          : isMed
+            ? 220
+            : 320
+        : isLow
+          ? 160
+          : isMed
+            ? 280
+            : 380,
+    birdCount: isMobile ? (isLow ? 0 : isMed ? 10 : 18) : isTablet ? (isLow ? 0 : 18) : isLow ? 12 : isMed ? 24 : 36,
+    maxLoadedCastles: isMobile ? (isLow ? 6 : isMed ? 10 : 16) : isTablet ? (isLow ? 10 : 18) : isLow ? 10 : isMed ? 18 : 36,
+    enableAntialias: !isLow,
   }
 }

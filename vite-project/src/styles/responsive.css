@@ -23,6 +23,25 @@
   }
 }
 
+/* ─── Ultrawide Displays (2200px+, e.g., 2560x1080) ─── */
+@media (min-width: 2200px) {
+  :root {
+    --max-width: 1620px;
+  }
+  .realm-page {
+    padding-left: max(48px, env(safe-area-inset-left, 0px));
+    padding-right: max(48px, env(safe-area-inset-right, 0px));
+  }
+}
+
+/* ─── Landscape Safe-Area Gutters for Notched Phones & Tablets ─── */
+@supports (padding: max(0px)) {
+  .realm-page {
+    padding-left: max(32px, env(safe-area-inset-left, 0px));
+    padding-right: max(32px, env(safe-area-inset-right, 0px));
+  }
+}
+
 /* ─── Desktop → Tablet Landscape (<= 1120px) ─── */
 @media (max-width: 1120px) {
   .grid-4 {
@@ -155,7 +174,7 @@
   }
 }
 
-/* ─── Very Small Devices (~360px) ─── */
+/* ─── Very Small Devices (~360px) & Narrow Foldables (<= 340px) ─── */
 @media (max-width: 380px) {
   .chronicle-title {
     font-size: clamp(23px, 7.2vw, 30px);
@@ -167,6 +186,19 @@
     padding: 8px 10px;
     font-size: 9px;
     letter-spacing: 0.12em;
+  }
+}
+
+@media (max-width: 340px) {
+  .realm-page {
+    padding: calc(var(--nav-height) + env(safe-area-inset-top, 0px) + 14px) 10px 68px;
+  }
+  .chronicle-title {
+    font-size: 21px;
+  }
+  .manuscript-panel,
+  .parchment-panel {
+    padding: 14px 11px;
   }
 }
 

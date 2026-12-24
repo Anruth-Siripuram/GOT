@@ -9,6 +9,7 @@ import { buildCompleteTourManifest, TOUR_PACES } from '../data/tourManifest'
 export function createCinematicTour({
   cameraRig,
   landmarks,
+  camera,
   onSelectLocation,
   onLocationReveal,
   onTourStateChange,
@@ -78,6 +79,7 @@ export function createCinematicTour({
       return
     }
 
+    const prevStop = manifest.stops[currentIndex]
     const safeIdx = Math.max(0, Math.min(manifest.totalStops - 1, index))
     currentIndex = safeIdx
     completed = false
@@ -89,28 +91,47 @@ export function createCinematicTour({
     const choreo = stop.choreography
     const reduced = Boolean(getReducedMotion?.())
 
+    // Detect local intra-city camera glide (parent -> child or sibling -> sibling inside same city cluster)
+    const isLocalClusterMove =
+      Boolean(prevStop && prevStop.location.id !== loc.id) &&
+      ((loc.parentId && prevStop.location.id === loc.parentId) ||
+        (loc.parentId && prevStop.location.parentId === loc.parentId))
+
     onSelectLocation?.(loc)
     landmarks.triggerArchitecturalReveal(loc.id, reduced)
     preloadNextStop(safeIdx)
 
     phase = 'flying'
     dwellElapsed = 0
-    dwellDuration = pace.dwellSeconds
+    dwellDuration = isLocalClusterMove ? Math.max(1.8, pace.dwellSeconds * 0.82) : pace.dwellSeconds
     orbitStartYaw = choreo.startYaw
     orbitSweepYaw = choreo.sweepYaw
 
     emitState()
 
+    const focus = landmarks.getLandmarkFocusTarget?.(loc.id, {
+      closeExplore: true,
+      aspect: camera?.aspect || 1.6,
+      fov: camera?.fov || 36,
+    })
+
+    const destCoords = focus
+      ? { x: focus.x, y: focus.y, z: focus.z }
+      : { lat: loc.lat, lon: loc.lon, y: 0.9 }
+    const destDist = focus
+      ? Math.max(focus.distance, choreo.distance * 0.92)
+      : choreo.distance
+    const destTilt = focus ? focus.tilt : choreo.tilt
+
     cameraRig.flyTo(
       {
-        lat: loc.lat,
-        lon: loc.lon,
-        distance: choreo.distance,
-        tilt: choreo.tilt,
+        ...destCoords,
+        distance: destDist,
+        tilt: destTilt,
         yaw: choreo.startYaw,
       },
       {
-        duration: pace.flyDuration,
+        duration: isLocalClusterMove ? Math.max(0.85, pace.flyDuration * 0.56) : pace.flyDuration,
         recordHistory: false,
         reducedMotion: reduced,
         onArrive: () => {

@@ -1,19 +1,105 @@
-// Complete 72-Location Known World Geographical Database (Chapters I – IX)
-// Every location has a unique ID, chapter assignment, tour eligibility, detail tier,
-// camera choreography profile, and canon classification (Book vs. TV clearly distinguished).
+// Complete Hierarchical Known World Geographical Database (Chapters I – IX)
+// Implements true Parent-Child geographical clusters:
+// - Top-level world locations have `parentId: null`, world coordinates (`lat`, `lon`, `worldPosition`)
+//   and auto-hydrated `children` arrays.
+// - Nested city landmarks/districts (e.g. Oldtown -> Hightower, Citadel, Starry Sept, Harbor;
+//   King's Landing -> Red Keep, Great Sept of Baelor, Dragonpit, Flea Bottom, Harbor;
+//   Braavos -> Titan, Iron Bank, House of Black & White, etc.) inherit their parent's world position
+//   via `parentId` + `localPosition` so they physically emerge INSIDE the same city footprint.
+
+import { lonLatToXZ, xzToLonLat } from './knownWorldGeography.js'
+import { CITY_CHILD_LOCATIONS } from './knownWorldCityChildren.js'
+
+const REGION_TO_ID = {
+  'Far North': 'beyond-wall',
+  'Beyond the Wall': 'beyond-wall',
+  'The Wall': 'the-north',
+  'The North': 'the-north',
+  'The North (Wolfswood)': 'the-north',
+  'The Neck': 'the-north',
+  'The Riverlands': 'riverlands',
+  'The Vale of Arryn': 'the-vale',
+  'The Westerlands': 'westerlands',
+  'The Iron Islands': 'iron-islands',
+  'The Reach': 'the-reach',
+  'The Crownlands': 'crownlands',
+  'Blackwater Bay': 'crownlands',
+  'The Stormlands': 'stormlands',
+  'Dornish Marches': 'stormlands',
+  Dorne: 'dorne',
+  'Red Mountains of Dorne': 'dorne',
+  'The Free Cities': 'free-cities',
+  'The Shivering Sea': 'free-cities',
+  'The Rhoyne': 'free-cities',
+  'The Dothraki Sea': 'dothraki-sea',
+  Lhazar: 'dothraki-sea',
+  'The Red Waste': 'valyria-slavers',
+  'The Jade Gates': 'jade-shadow',
+  "Slaver's Bay": 'valyria-slavers',
+  'North Valyria': 'valyria-slavers',
+  'Gulf of Grief': 'valyria-slavers',
+  'The Smoking Sea': 'valyria-slavers',
+  'The Jade Sea': 'jade-shadow',
+  'Golden Empire of Yi Ti': 'jade-shadow',
+  'Bleeding Sea / Grey Waste': 'jade-shadow',
+  'The Shadow Lands': 'jade-shadow',
+  'Summer Sea': 'southern-lands',
+  Sothoryos: 'southern-lands',
+  Ulthos: 'southern-lands',
+}
+
+const CITY_SCALES = {
+  oldtown: 1.46,
+  'kings-landing': 1.54,
+  braavos: 1.54,
+  'vaes-dothrak': 1.44,
+  volantis: 1.32,
+  meereen: 1.3,
+  qarth: 1.24,
+  winterfell: 1.26,
+  sunspear: 1.22,
+  pyke: 1.18,
+  'the-eyrie': 1.18,
+  'gods-eye': 1.2,
+}
+
+function inferFeatureType(base) {
+  if (base.featureType) return base.featureType
+  const t = (base.type || '').toLowerCase()
+  if (base.detailTier === 'geographical-landmark') {
+    return t.includes('sea') || t.includes('lake') || t.includes('expanse') || t.includes('landmass')
+      ? 'geographic-feature'
+      : 'natural-landmark'
+  }
+  if (t.includes('city') || t.includes('metropolis') || t.includes('capital') || t.includes('port')) return 'city'
+  if (t.includes('town') || t.includes('village')) return 'town'
+  if (t.includes('ruin')) return 'ruin'
+  return 'castle'
+}
 
 function makeLoc(base) {
+  const approx = Boolean(base.approximateLocation ?? base.approxLocation)
   return {
     continent: 'Westeros',
     houseId: 'targaryen',
     weather: 'clear',
     biome: 'temperate',
     canon: 'Shared Canon',
+    canonSource: base.canonSource || base.canon || 'Shared Canon',
     featured: false,
     secret: false,
     tourEligible: true,
-    approxLocation: false,
+    approxLocation: approx,
+    approximateLocation: approx,
     detailTier: 'regional-detailed',
+    detailLevel: base.detailLevel || (base.featured ? 1 : base.parentId ? 4 : 2),
+    parentId: base.parentId || null,
+    children: [],
+    featureType: inferFeatureType(base),
+    localPosition: base.localPosition || { x: 0, y: 0, z: 0 },
+    regionId: base.regionId || REGION_TO_ID[base.region] || 'known-world',
+    tourGroup: base.tourGroup || base.parentId || base.id,
+    cityScale: CITY_SCALES[base.id] || 1.0,
     rulers: [],
     events: [],
     characters: [],
@@ -22,7 +108,7 @@ function makeLoc(base) {
   }
 }
 
-export const KNOWN_WORLD_LOCATIONS = [
+const RAW_TOP_LEVEL_LOCATIONS = [
   // ================= CHAPTER I — THE NORTH (13) =================
   makeLoc({
     id: 'lands-of-always-winter', chapter: 1, tourSeq: 1,
@@ -92,7 +178,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'eastwatch', chapter: 1, tourSeq: 6,
     name: 'Eastwatch-by-the-Sea', region: 'The Wall', kingdom: 'The Gift',
     house: "Night's Watch", houseId: 'nights-watch',
-    type: 'Coastal Watch Fortress', archetype: 'port-fortress', detailTier: 'regional-detailed',
+    type: 'Coastal Watch Fortress', archetype: 'eastwatch', detailTier: 'regional-detailed',
     lat: 52.2, lon: -34.2, weather: 'snow', biome: 'ice',
     revealSubtitle: 'EASTERN HARBOR OF THE WATCH',
     summary: 'Grey coastal castle and timber harbor anchoring the eastern end of the Wall on the Bay of Seals.',
@@ -105,7 +191,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'last-hearth', chapter: 1, tourSeq: 7,
     name: 'Last Hearth', region: 'The North', kingdom: 'The North',
     house: 'House Umber', houseId: 'umber',
-    type: 'Northern Holdfast', archetype: 'northern-keep', detailTier: 'regional-detailed',
+    type: 'Northern Holdfast', archetype: 'last-hearth', detailTier: 'regional-detailed',
     lat: 49.4, lon: -38.8, weather: 'snow', biome: 'snow',
     revealSubtitle: 'NORTHERNMOST SEAT OF HOUSE UMBER',
     summary: 'Sturdy timber-and-granite hall near the Last River guarding the approaches south of the New Gift.',
@@ -143,7 +229,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'white-harbor', chapter: 1, tourSeq: 10,
     name: 'White Harbor', region: 'The North', kingdom: 'The North',
     house: 'House Manderly', houseId: 'manderly',
-    type: 'Northern Port City', archetype: 'port-fortress', detailTier: 'regional-detailed', featured: true,
+    type: 'Northern Port City', archetype: 'white-harbor', detailTier: 'hero-detailed', featured: true,
     lat: 34.4, lon: -39.0, weather: 'mist', biome: 'snow',
     revealSubtitle: 'THE NORTH’S ONLY TRUE CITY',
     summary: 'Whitewashed stone merchant city, Wolf’s Den, and New Castle guarding the mouth of the White Knife.',
@@ -165,6 +251,19 @@ export const KNOWN_WORLD_LOCATIONS = [
     canonNote: 'Shared Canon.',
   }),
   makeLoc({
+    id: 'deepwood-motte', chapter: 1, tourSeq: 11.5,
+    name: 'Deepwood Motte', region: 'The North (Wolfswood)', kingdom: 'The North',
+    house: 'House Glover', houseId: 'stark',
+    type: 'Timber Motte-and-Bailey Fort', archetype: 'deepwood-motte', detailTier: 'regional-detailed',
+    lat: 46.2, lon: -51.6, weather: 'snow', biome: 'snow',
+    revealSubtitle: 'TIMBER PALISADE OF HOUSE GLOVER',
+    summary: 'Turf-walled motte-and-bailey hillfort ringed by deep ditches and heavy log palisades in the northwestern Wolfswood.',
+    significance: 'Taken by Asha Greyjoy during the War of the Five Kings and liberated by Stannis Baratheon in Book Canon.',
+    rulers: ['Galbart Glover', 'Robett Glover'], events: ['Capture by Asha Greyjoy', 'Stannis’s Liberation (Books)'],
+    characters: ['Asha Greyjoy', 'Stannis Baratheon', 'Robett Glover'],
+    canonNote: 'Book Canon.',
+  }),
+  makeLoc({
     id: 'winterfell', chapter: 1, tourSeq: 12,
     name: 'Winterfell', region: 'The North', kingdom: 'The North',
     house: 'House Stark', houseId: 'stark',
@@ -183,7 +282,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'moat-cailin', chapter: 1, tourSeq: 13,
     name: 'Moat Cailin', region: 'The Neck', kingdom: 'The North',
     house: 'House Stark / Crannogmen', houseId: 'reed',
-    type: 'Ruined Marsh Bastion', archetype: 'ruins', detailTier: 'regional-detailed',
+    type: 'Ruined Marsh Bastion', archetype: 'moat-cailin', detailTier: 'regional-detailed',
     lat: 33.4, lon: -44.8, weather: 'mist', biome: 'swamp',
     revealSubtitle: 'ANCIENT GATEWAY TO THE NORTH',
     summary: 'Three mossy basalt towers rising from the bogs of the Neck, commanding the sole causeway into the North.',
@@ -238,26 +337,49 @@ export const KNOWN_WORLD_LOCATIONS = [
     name: "The God's Eye", region: 'The Riverlands', kingdom: 'The Riverlands',
     house: 'Sacred Lake', houseId: 'stark',
     type: 'Great Freshwater Lake', archetype: 'lake-landmark', detailTier: 'geographical-landmark',
-    lat: 18.6, lon: -39.0, weather: 'mist', biome: 'lush',
+    lat: 18.6, lon: -39.4, weather: 'mist', biome: 'lush',
     revealSubtitle: 'GREAT LAKE OF THE RIVERLANDS',
-    summary: 'Largest freshwater lake in Westeros south of Harrenhal, feeding the Blackwater Rush.',
+    summary: 'Largest freshwater lake in Westeros south of Harrenhal, enclosing the sacred Isle of Faces and feeding the Blackwater Rush.',
     significance: 'Skies above this lake witnessed the legendary dragon duel between Daemon on Caraxes and Aemond on Vhagar.',
     events: ['Battle Above the Gods Eye (130 AC)'], characters: ['Daemon Targaryen', 'Aemond Targaryen'],
     battles: ['Battle Above the Gods Eye'],
     canonNote: 'Book & HOTD Canon.',
   }),
   makeLoc({
-    id: 'isle-of-faces', chapter: 2, tourSeq: 18,
-    name: 'Isle of Faces', region: 'The Riverlands', kingdom: 'The Riverlands',
-    house: 'The Green Men', houseId: 'stark',
-    type: 'Sacred Hidden Island', archetype: 'isle-of-faces', detailTier: 'regional-detailed', secret: true,
-    lat: 18.0, lon: -40.2, weather: 'mist', biome: 'lush',
-    discoveryHint: 'Inspect the wooded island at the center of the God’s Eye lake south of Harrenhal.',
-    revealSubtitle: 'SACRED WEIRWOOD HEART OF THE PACT',
-    summary: 'Wooded island dense with ancient carved weirwoods watched over by the mysterious Order of Green Men.',
-    significance: 'Site of the Pact ending the war between the First Men and the Children of the Forest.',
-    events: ['The Pact (10,000 BC)', 'Howland Reed’s Pilgrimage'], characters: ['Howland Reed'],
-    canonNote: 'Book Canon lore.',
+    id: 'seagard', chapter: 2, tourSeq: 18.2,
+    name: 'Seagard', region: 'The Riverlands', kingdom: 'The Riverlands',
+    house: 'House Mallister', houseId: 'tully',
+    type: 'Coastal Watch Fortress & Town', archetype: 'seagard', detailTier: 'regional-detailed',
+    lat: 26.8, lon: -49.2, weather: 'mist', biome: 'coastal',
+    revealSubtitle: 'WATCHTOWER OF IRONMAN’S BAY',
+    summary: 'Walled port town and bronze-belled coastal fortress built by House Mallister to guard the Riverlands against ironborn raids.',
+    significance: 'Where Lord Jason Mallister slew Rodrik Greyjoy during Greyjoy’s Rebellion.',
+    rulers: ['Lord Jason Mallister'], events: ['Battle of Seagard (289 AC)'], characters: ['Jason Mallister'],
+    canonNote: 'Book Canon.',
+  }),
+  makeLoc({
+    id: 'saltpans', chapter: 2, tourSeq: 18.5,
+    name: 'Saltpans', region: 'The Riverlands', kingdom: 'The Riverlands',
+    house: 'House Cox', houseId: 'tully',
+    type: 'Trident Mouth Fishing Port', archetype: 'settlement-keep', detailTier: 'settlement-modular',
+    lat: 20.6, lon: -34.2, weather: 'mist', biome: 'coastal',
+    revealSubtitle: 'SALT HARBOR AT THE MOUTH OF THE TRIDENT',
+    summary: 'Small walled port town at the estuary where the Trident empties into the Bay of Crabs.',
+    significance: 'Where Arya Stark boarded the Titan’s Daughter for Braavos and where outlaws raided during the War of the Five Kings.',
+    events: ['Sack of Saltpans (Books)'], characters: ['Arya Stark', 'Sandor Clegane'],
+    canonNote: 'Book Canon.',
+  }),
+  makeLoc({
+    id: 'maidenpool', chapter: 2, tourSeq: 18.8,
+    name: 'Maidenpool', region: 'The Riverlands', kingdom: 'The Riverlands',
+    house: 'House Mooton', houseId: 'tully',
+    type: 'Pink-Stone Walled Port Town', archetype: 'maidenpool', detailTier: 'regional-detailed',
+    lat: 18.8, lon: -33.2, weather: 'mist', biome: 'coastal',
+    revealSubtitle: 'PINK-WALLED PORT OF THE BAY OF CRABS',
+    summary: 'Prosperous pink-stone walled harbor town on the southern Bay of Crabs, famed for Jonquil’s Pool and bustling coastal markets.',
+    significance: 'Key Riverlands harbor garrisoned by Lord Randyll Tarly after the Red Wedding.',
+    rulers: ['Lord William Mooton'], characters: ['Brienne of Tarth', 'Randyll Tarly'],
+    canonNote: 'Book Canon.',
   }),
   makeLoc({
     id: 'the-trident', chapter: 2, tourSeq: 19,
@@ -273,29 +395,41 @@ export const KNOWN_WORLD_LOCATIONS = [
     canonNote: 'Shared Canon.',
   }),
   makeLoc({
-    id: 'gates-of-the-moon', chapter: 2, tourSeq: 20,
-    name: 'Gates of the Moon', region: 'The Vale of Arryn', kingdom: 'The Vale',
-    house: 'House Arryn / Royce', houseId: 'arryn',
-    type: 'Mountain Base Fortress', archetype: 'northern-keep', detailTier: 'regional-detailed',
-    lat: 23.8, lon: -36.8, weather: 'mist', biome: 'alpine',
-    revealSubtitle: 'WINTER SEAT AT THE FOOT OF GIANT’S LANCE',
-    summary: 'Fortified castle at the base of the Giant’s Lance guarding the steep mule track ascending through Stone, Snow, and Sky to the Eyrie.',
-    significance: 'Winter residence of House Arryn when snow seals the upper Eyrie.',
-    rulers: ['Nestor Royce', 'House Arryn'], events: ['Winter Descent from the Eyrie'], characters: ['Sansa Stark', 'Petyr Baelish'],
-    canonNote: 'Book Canon.',
-  }),
-  makeLoc({
     id: 'the-eyrie', chapter: 2, tourSeq: 21,
     name: 'The Eyrie', region: 'The Vale of Arryn', kingdom: 'The Vale',
     house: 'House Arryn', houseId: 'arryn',
     type: 'Alpine Peak Citadel', archetype: 'eyrie', detailTier: 'hero-detailed', featured: true,
     lat: 24.8, lon: -35.6, weather: 'snow', biome: 'alpine',
     revealSubtitle: 'HIGH AS HONOR ATOP THE GIANT’S LANCE',
-    summary: 'Seven slender pale-marble towers perched on the shoulder of the Giant’s Lance thousands of feet above the Vale.',
+    summary: 'Seven slender pale-marble towers perched on the shoulder of the Giant’s Lance above the Gates of the Moon and waycastles Stone, Snow, and Sky.',
     significance: 'Impregnable mountain seat of House Arryn, famed for the Moon Door and Sky Cells.',
     rulers: ['Jon Arryn', 'Robin Arryn'], events: ['Visenya’s Dragon Landing (1 AC)', 'Tyrion’s Trial by Combat'],
     characters: ['Jon Arryn', 'Lysa Arryn', 'Robin Arryn', 'Petyr Baelish', 'Sansa Stark'],
     canonNote: 'Shared Canon.',
+  }),
+  makeLoc({
+    id: 'runestone', chapter: 2, tourSeq: 21.4,
+    name: 'Runestone', region: 'The Vale of Arryn', kingdom: 'The Vale',
+    house: 'House Royce', houseId: 'royce',
+    type: 'Ancient Bronze-Age Coastal Castle', archetype: 'northern-keep', detailTier: 'regional-detailed',
+    lat: 24.2, lon: -29.2, weather: 'mist', biome: 'coastal',
+    revealSubtitle: 'WE REMEMBER · SEAT OF BRONZE YOHN ROYCE',
+    summary: 'Stout grey coastal castle north of Gulltown guarding the Vale’s eastern cliffs, seat of the First Men bloodline of House Royce.',
+    significance: 'Ancestral stronghold of Bronze Yohn Royce and Rhea Royce.',
+    rulers: ['Yohn Royce'], characters: ['Yohn Royce', 'Daemon Targaryen'],
+    canonNote: 'Shared Canon (featured in HBO GOT & HOTD).',
+  }),
+  makeLoc({
+    id: 'hearts-home', chapter: 2, tourSeq: 21.7,
+    name: "Heart's Home", region: 'The Vale of Arryn', kingdom: 'The Vale',
+    house: 'House Corbray', houseId: 'arryn',
+    type: 'Vale Mountain Castle', archetype: 'settlement-keep', detailTier: 'settlement-modular',
+    approxLocation: true,
+    lat: 27.6, lon: -34.2, weather: 'mist', biome: 'alpine',
+    revealSubtitle: 'SEAT OF HOUSE CORBRAY & LADY FORLORN',
+    summary: 'Mountain-ringed castle in the northern Vale held by House Corbray, bearers of the Valyrian steel blade Lady Forlorn.',
+    rulers: ['Lord Lyonel Corbray'], characters: ['Lyn Corbray'],
+    canonNote: 'Book Canon (exact valley coordinates approximate).',
   }),
   makeLoc({
     id: 'gulltown', chapter: 2, tourSeq: 22,
@@ -342,12 +476,35 @@ export const KNOWN_WORLD_LOCATIONS = [
     name: 'Lannisport', region: 'The Westerlands', kingdom: 'The Westerlands',
     house: 'House Lannister', houseId: 'lannister',
     type: 'Golden Harbor City', archetype: 'port-fortress', detailTier: 'regional-detailed',
-    lat: 14.3, lon: -55.4, weather: 'clear', biome: 'coastal',
+    lat: 14.5, lon: -55.4, weather: 'clear', biome: 'coastal',
     revealSubtitle: 'WEALTHIEST PORT OF THE SUNSET SEA',
     summary: 'Third-largest city in Westeros just south of Casterly Rock, famed for goldsmiths and the Lannister fleet.',
     significance: 'Fleet burned by Victarion Greyjoy during Greyjoy’s Rebellion.',
     events: ['Burning of the Lannister Fleet (289 AC)'], characters: ['Tywin Lannister', 'Victarion Greyjoy'],
     canonNote: 'Shared Canon.',
+  }),
+  makeLoc({
+    id: 'ashemark', chapter: 3, tourSeq: 25.3,
+    name: 'Ashemark', region: 'The Westerlands', kingdom: 'The Westerlands',
+    house: 'House Marbrand', houseId: 'lannister',
+    type: 'Westerlands Hill Fortress', archetype: 'northern-keep', detailTier: 'settlement-modular',
+    approxLocation: true,
+    lat: 18.2, lon: -54.8, weather: 'clear', biome: 'highland',
+    revealSubtitle: 'BURNING BRIGHT · SEAT OF HOUSE MARBRAND',
+    summary: 'Hilltop stone fortress guarding the northern passes between the Crag and the Golden Tooth.',
+    rulers: ['Lord Damon Marbrand', 'Ser Addam Marbrand'], characters: ['Addam Marbrand'],
+    canonNote: 'Book Canon (hill position approximate).',
+  }),
+  makeLoc({
+    id: 'deep-den', chapter: 3, tourSeq: 25.6,
+    name: 'Deep Den', region: 'The Westerlands', kingdom: 'The Westerlands',
+    house: 'House Lydden', houseId: 'lannister',
+    type: 'Goldroad Mountain Fortress', archetype: 'northern-keep', detailTier: 'settlement-modular',
+    lat: 14.8, lon: -50.4, weather: 'clear', biome: 'highland',
+    revealSubtitle: 'GUARDIAN OF THE GOLDROAD PASS',
+    summary: 'Fortified mountain stronghold overlooking the Goldroad pass between the Westerlands and the Crownlands.',
+    rulers: ['Lord Lewys Lydden'],
+    canonNote: 'Book Canon.',
   }),
   makeLoc({
     id: 'pyke', chapter: 3, tourSeq: 26,
@@ -405,38 +562,38 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'oldtown', chapter: 4, tourSeq: 30,
     name: 'Oldtown', region: 'The Reach', kingdom: 'The Reach',
     house: 'House Hightower', houseId: 'hightower',
-    type: 'Ancient Harbor City', archetype: 'oldtown', detailTier: 'hero-detailed', featured: true,
+    type: 'Ancient Harbor Metropolis', archetype: 'oldtown', detailTier: 'hero-detailed', featured: true,
+    tourGroup: 'oldtown-cluster',
     lat: -3.2, lon: -55.4, weather: 'clear', biome: 'lush',
-    revealSubtitle: 'OLDEST CITY IN WESTEROS',
-    summary: 'Sprawling stone harbor metropolis at the mouth of the Honeywine, crowned by the Starry Sept, Citadel, and Hightower.',
+    revealSubtitle: 'OLDEST CITY IN WESTEROS · HONEYWINE & WHISPERING SOUND',
+    summary: 'Sprawling stone harbor metropolis where the Honeywine enters Whispering Sound — unifying Battle Isle’s 800-foot Hightower, the river-spanning Citadel of the Maesters, the marble Starry Sept, Quill and Tankard river isle, guildhalls, and busy quays.',
     significance: 'Spiritual, scholarly, and maritime jewel of southern Westeros.',
     rulers: ['House Hightower'], events: ['Coronation of Aegon I (1 AC)', 'Euron’s Threat (Books)'],
     characters: ['Samwell Tarly', 'Leyton Hightower', 'Otto Hightower'],
     canonNote: 'Shared Canon.',
   }),
   makeLoc({
-    id: 'the-hightower', chapter: 4, tourSeq: 31,
-    name: 'The Hightower', region: 'The Reach', kingdom: 'The Reach',
-    house: 'House Hightower', houseId: 'hightower',
-    type: '800-Foot Stepped Lighthouse', archetype: 'hightower', detailTier: 'hero-detailed',
-    lat: -3.8, lon: -56.2, weather: 'clear', biome: 'lush',
-    revealSubtitle: 'BEACON OF BATTLE ISLE',
-    summary: 'Tallest structure in Westeros rising 800 feet from a mysterious labyrinthine fused black-stone fortress on Battle Isle.',
-    significance: 'Guides ships into Whispering Sound and signals war with a green flame.',
-    rulers: ['Lord Leyton Hightower'], characters: ['Leyton Hightower', 'Malora Hightower'],
-    canonNote: 'Shared Canon.',
+    id: 'honeyholt', chapter: 4, tourSeq: 32.2,
+    name: 'Honeyholt', region: 'The Reach', kingdom: 'The Reach',
+    house: 'House Beesbury', houseId: 'hightower',
+    type: 'Honeywine River Castle', archetype: 'settlement-keep', detailTier: 'settlement-modular',
+    approxLocation: true,
+    lat: -1.4, lon: -52.2, weather: 'clear', biome: 'lush',
+    revealSubtitle: 'BEWARE OUR STING · UPRIVER FROM OLDTOWN',
+    summary: 'Fertile stone river-castle along the upper Honeywine, vassal seat of House Beesbury sworn to Oldtown.',
+    rulers: ['Lord Lyman Beesbury (Historical)', 'House Beesbury'], characters: ['Lyman Beesbury'],
+    canonNote: 'Book & HOTD Canon (exact upriver position approximate).',
   }),
   makeLoc({
-    id: 'the-citadel', chapter: 4, tourSeq: 32,
-    name: 'The Citadel', region: 'The Reach', kingdom: 'The Reach',
-    house: 'Order of Maesters', houseId: 'hightower',
-    type: 'Grand Library & University', archetype: 'citadel', detailTier: 'regional-detailed',
-    lat: -2.6, lon: -54.8, weather: 'clear', biome: 'lush',
-    revealSubtitle: 'SEAT OF THE MAESTERS OF WESTEROS',
-    summary: 'Domed halls, ravenries, scribe vaults, and stone bridges flanking both banks of the Honeywine.',
-    significance: 'Keepers of Westerosi history, medicine, astronomy, and the Raven Network.',
-    rulers: ['The Conclave of Archmaesters'], events: ['Samwell Tarly’s Study'], characters: ['Samwell Tarly', 'Archmaester Marwyn'],
-    canonNote: 'Shared Canon.',
+    id: 'brightwater-keep', chapter: 4, tourSeq: 32.6,
+    name: 'Brightwater Keep', region: 'The Reach', kingdom: 'The Reach',
+    house: 'House Florent / Tyrell', houseId: 'tyrell',
+    type: 'Reach Noble Castle', archetype: 'settlement-keep', detailTier: 'settlement-modular',
+    lat: 1.0, lon: -54.0, weather: 'clear', biome: 'lush',
+    revealSubtitle: 'SEAT OF HOUSE FLORENT NORTH OF OLDTOWN',
+    summary: 'Stately pale-stone castle amid lush Reach orchards north of Oldtown, granted to Garlan Tyrell after the Battle of the Blackwater.',
+    rulers: ['Alester Florent', 'Garlan Tyrell (Books)'], characters: ['Selyse Florent', 'Garlan Tyrell'],
+    canonNote: 'Book Canon.',
   }),
   makeLoc({
     id: 'the-arbor', chapter: 4, tourSeq: 33,
@@ -451,14 +608,67 @@ export const KNOWN_WORLD_LOCATIONS = [
     canonNote: 'Shared Canon.',
   }),
   makeLoc({
+    id: 'horn-hill', chapter: 4, tourSeq: 33.2,
+    name: 'Horn Hill', region: 'The Reach', kingdom: 'The Reach',
+    house: 'House Tarly', houseId: 'tarly',
+    type: 'Huntsman Hill Castle', archetype: 'horn-hill', detailTier: 'regional-detailed',
+    lat: 1.6, lon: -46.8, weather: 'clear', biome: 'lush',
+    revealSubtitle: 'SEAT OF HOUSE TARLY & HEARTSBANE',
+    summary: 'Pale-and-red stone fortress rising amid wooded foothills of the Red Mountains, famed for hunting lodges and formal terraced gardens.',
+    significance: 'Ancestral seat of Lord Randyll Tarly and birthplace of Samwell Tarly.',
+    rulers: ['Randyll Tarly', 'Dickon Tarly'], characters: ['Samwell Tarly', 'Randyll Tarly'],
+    canonNote: 'Shared Canon.',
+  }),
+  makeLoc({
+    id: 'ashford', chapter: 4, tourSeq: 33.4,
+    name: 'Ashford', region: 'The Reach', kingdom: 'The Reach',
+    house: 'House Ashford', houseId: 'tyrell',
+    type: 'Tourney Meadow & Castle', archetype: 'ashford', detailTier: 'regional-detailed',
+    lat: 5.2, lon: -44.8, weather: 'clear', biome: 'lush',
+    revealSubtitle: 'MEADOW OF THE GREAT TOURNEY OF 209 AC',
+    summary: 'Triangular stone-and-timber market town beside the Cockleswent, famous for the broad meadows where Trial of Seven pavilions stood.',
+    significance: 'Site of the Tourney at Ashford Meadow (The Hedge Knight) and Battle of Ashford during Robert’s Rebellion.',
+    rulers: ['House Ashford'], events: ['Tourney at Ashford Meadow (209 AC)', 'Battle of Ashford (282 AC)'],
+    characters: ['Ser Duncan the Tall', 'Aegon V (Egg)', 'Baelor Breakspear'],
+    canonNote: 'Book Canon (Tales of Dunk and Egg).',
+  }),
+  makeLoc({
+    id: 'bitterbridge', chapter: 4, tourSeq: 33.6,
+    name: 'Bitterbridge', region: 'The Reach', kingdom: 'The Reach',
+    house: 'House Caswell', houseId: 'tyrell',
+    type: 'Fortified River Crossing', archetype: 'bitterbridge', detailTier: 'regional-detailed',
+    lat: 8.6, lon: -46.2, weather: 'clear', biome: 'lush',
+    revealSubtitle: 'STONE CROSSING OF THE UPPER MANDER',
+    summary: 'Walled castle and arched stone toll-bridge spanning the upper Mander along the Roseroad.',
+    significance: 'Site of Renly Baratheon’s grand host encampment and the Dance of the Dragons sack of Bitterbridge.',
+    rulers: ['House Caswell'], events: ['Renly’s War Host Assembly (299 AC)', 'Sack of Bitterbridge (130 AC)'],
+    characters: ['Renly Baratheon', 'Catelyn Stark', 'Brienne of Tarth'],
+    canonNote: 'Shared Canon.',
+  }),
+  makeLoc({
+    id: 'tumbleton', chapter: 4, tourSeq: 33.8,
+    name: 'Tumbleton', region: 'The Reach', kingdom: 'The Reach',
+    house: 'House Footly', houseId: 'tyrell',
+    type: 'Walled Market Town', archetype: 'tumbleton', detailTier: 'regional-detailed',
+    lat: 10.6, lon: -42.4, weather: 'clear', biome: 'lush',
+    revealSubtitle: 'THE BATTLEGROUND OF TWO BETRAYALS',
+    summary: 'Prosperous timber-and-stone walled market town commanding the upper Mander valley along the Roseroad.',
+    significance: 'Site of the First and Second Battles of Tumbleton during the Dance of the Dragons.',
+    events: ['First & Second Battles of Tumbleton (130 AC)'],
+    characters: ['Daeron Targaryen', 'Addam Velaryon', 'Hugh Hammer'],
+    battles: ['First Battle of Tumbleton', 'Second Battle of Tumbleton'],
+    canonNote: 'Book & Fire & Blood Canon.',
+  }),
+  makeLoc({
     id: 'kings-landing', chapter: 4, tourSeq: 34,
     name: "King's Landing", region: 'The Crownlands', kingdom: 'The Crownlands',
     house: 'The Iron Throne', houseId: 'targaryen',
     type: 'Royal Capital Metropolis', archetype: 'kings-landing', detailTier: 'hero-detailed', featured: true,
+    tourGroup: 'kings-landing-cluster',
     lat: 14.2, lon: -35.8, weather: 'mist', biome: 'coastal',
-    revealSubtitle: 'THE CAPITAL OF THE SEVEN KINGDOMS',
-    summary: 'Walled capital of half a million people across three hills: Flea Bottom, Street of Steel, Great Sept of Baelor, Dragonpit, harbor, and Red Keep.',
-    significance: 'Founded by Aegon the Conqueror at the mouth of the Blackwater Rush.',
+    revealSubtitle: 'THE THREE-HILL CAPITAL OF THE SEVEN KINGDOMS',
+    summary: 'Walled capital of half a million people at the mouth of the Blackwater Rush — crowned by the Red Keep on Aegon’s High Hill, Great Sept of Baelor on Visenya’s Hill, Dragonpit on Rhaenys’s Hill, Flea Bottom, Street of Steel, Street of Silk, and Blackwater Harbor.',
+    significance: 'Founded by Aegon the Conqueror where the Blackwater Rush meets Blackwater Bay.',
     rulers: ['Targaryen, Baratheon, Lannister & Bran I (TV)'],
     events: ["Aegon's Landing", 'Battle of the Blackwater', 'Destruction of the Great Sept (TV)'],
     characters: ['Tyrion Lannister', 'Cersei Lannister', 'Tywin Lannister', 'Varys', 'Petyr Baelish'],
@@ -466,17 +676,17 @@ export const KNOWN_WORLD_LOCATIONS = [
     canonNote: 'Books end after Kevan’s murder; TV sees destruction of Great Sept & sack by Daenerys.',
   }),
   makeLoc({
-    id: 'red-keep', chapter: 4, tourSeq: 35,
-    name: 'The Red Keep', region: 'The Crownlands', kingdom: 'The Crownlands',
-    house: 'The Iron Throne', houseId: 'lannister',
-    type: 'Royal Citadel', archetype: 'red-keep', detailTier: 'hero-detailed', featured: true,
-    lat: 14.6, lon: -34.7, weather: 'mist', biome: 'coastal',
-    revealSubtitle: 'FORTRESS OF THE IRON THRONE',
-    summary: 'Pale red-stone royal citadel crowning Aegon’s High Hill above Blackwater Bay, hiding Maegor’s secret tunnels.',
-    significance: 'Houses the Iron Throne, Small Council chamber, and Tower of the Hand.',
-    rulers: ['Aegon I through Bran I (TV)'], events: ['Death of Aerys II', 'Purple Wedding'],
-    characters: ['Aerys II', 'Jaime Lannister', 'Cersei Lannister', 'Tyrion Lannister'],
-    canonNote: 'Shared Canon.',
+    id: 'duskendale', chapter: 4, tourSeq: 35.5,
+    name: 'Duskendale', region: 'The Crownlands', kingdom: 'The Crownlands',
+    house: 'House Rykker / Darklyn (Historical)', houseId: 'targaryen',
+    type: 'Walled Royal Port Town', archetype: 'duskendale', detailTier: 'regional-detailed',
+    lat: 16.8, lon: -34.0, weather: 'mist', biome: 'coastal',
+    revealSubtitle: 'THE DUN FORT & DEFIANCE OF DUSKENDALE',
+    summary: 'Ancient walled seaport on Blackwater Bay crowned by the square cliffside Dun Fort, once the wealthiest port on the bay before King’s Landing rose.',
+    significance: 'Site of the Defiance of Duskendale (277 AC), where Ser Barristan Selmy rescued King Aerys II.',
+    rulers: ['House Darklyn (extinct)', 'House Rykker'], events: ['Defiance of Duskendale (277 AC)'],
+    characters: ['Aerys II', 'Barristan Selmy', 'Tywin Lannister'],
+    canonNote: 'Book Canon.',
   }),
   makeLoc({
     id: 'rosby', chapter: 4, tourSeq: 36,
@@ -551,12 +761,37 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'tarth', chapter: 5, tourSeq: 41,
     name: 'Tarth (Evenfall Hall)', region: 'The Stormlands', kingdom: 'The Stormlands',
     house: 'House Tarth', houseId: 'baratheon',
-    type: 'Sapphire Isle Castle', archetype: 'port-fortress', detailTier: 'regional-detailed',
+    type: 'Sapphire Isle Castle', archetype: 'tarth', detailTier: 'regional-detailed',
     lat: 8.2, lon: -28.2, weather: 'rain', biome: 'lush',
     revealSubtitle: 'THE SAPPHIRE ISLE',
     summary: 'Mountainous emerald island famed for sapphire-blue waters and the white coastal towers of Evenfall Hall.',
     significance: 'Ancestral home of Ser Brienne of Tarth.',
     rulers: ['Lord Selwyn Tarth'], characters: ['Brienne of Tarth'],
+    canonNote: 'Shared Canon.',
+  }),
+  makeLoc({
+    id: 'griffins-roost', chapter: 5, tourSeq: 41.5,
+    name: "Griffin's Roost", region: 'The Stormlands', kingdom: 'The Stormlands',
+    house: 'House Connington', houseId: 'baratheon',
+    type: 'Red-Cliff Coastal Fortress', archetype: 'griffins-roost', detailTier: 'regional-detailed',
+    lat: 5.8, lon: -33.6, weather: 'rain', biome: 'coastal',
+    revealSubtitle: 'RED-ROCK CITADEL ON SHIPBREAKER BAY',
+    summary: 'Sharp-spired fortress perched atop a narrow red-stone promontory jutting over stormy Shipbreaker Bay.',
+    significance: 'Ancestral seat of Jon Connington, retaken by the Golden Company in Book Canon.',
+    rulers: ['Jon Connington'], events: ['Landing of the Golden Company (Books)'],
+    characters: ['Jon Connington'],
+    canonNote: 'Book Canon (A Dance with Dragons).',
+  }),
+  makeLoc({
+    id: 'blackhaven', chapter: 5, tourSeq: 42.5,
+    name: 'Blackhaven', region: 'Dornish Marches', kingdom: 'The Stormlands',
+    house: 'House Dondarrion', houseId: 'baratheon',
+    type: 'Basalt Marcher Fortress', archetype: 'blackhaven', detailTier: 'regional-detailed',
+    lat: 1.8, lon: -38.8, weather: 'clear', biome: 'highland',
+    revealSubtitle: 'BLACK-STONE BASTION OF THE MARCHES',
+    summary: 'Formidable black-basalt marcher castle guarding the northern approach to the Boneway, encircled by a deep dry rock moat.',
+    significance: 'Ancestral seat of Lord Beric Dondarrion, founder of the Brotherhood Without Banners.',
+    rulers: ['Beric Dondarrion'], characters: ['Beric Dondarrion'],
     canonNote: 'Shared Canon.',
   }),
   makeLoc({
@@ -576,31 +811,20 @@ export const KNOWN_WORLD_LOCATIONS = [
     name: 'Sunspear', region: 'Dorne', kingdom: 'Dorne',
     house: 'House Martell', houseId: 'martell',
     type: 'Desert Palace & Walled City', archetype: 'sunspear', detailTier: 'hero-detailed', featured: true,
+    tourGroup: 'sunspear-cluster',
     lat: -5.8, lon: -31.8, weather: 'desert', biome: 'desert',
     revealSubtitle: 'UNBOWED, UNBENT, UNBROKEN',
-    summary: 'Golden mudbrick and sandstone palace crowned by the Spear Tower and gilded Tower of the Sun on eastern Dorne.',
+    summary: 'Golden mudbrick and sandstone palace crowned by the Spear Tower and gilded Tower of the Sun, ringed by the Threefold Winding Wall and the mudbrick bazaars of the Shadow City.',
     significance: 'Seat of House Martell, the only kingdom unconquered by Aegon’s dragons.',
     rulers: ['Princess Nymeria', 'Meria Martell', 'Doran Martell'], events: ['Union with Iron Throne (187 AC)'],
     characters: ['Doran Martell', 'Oberyn Martell', 'Ellaria Sand'], battles: ['First Dornish War'],
     canonNote: 'Shared Canon.',
   }),
   makeLoc({
-    id: 'shadow-city', chapter: 5, tourSeq: 44,
-    name: 'The Shadow City', region: 'Dorne', kingdom: 'Dorne',
-    house: 'House Martell', houseId: 'martell',
-    type: 'Mudbrick Bazaar Town', archetype: 'desert-town', detailTier: 'settlement-modular',
-    lat: -6.2, lon: -33.2, weather: 'desert', biome: 'desert',
-    revealSubtitle: 'SHADED BAZAARS OUTSIDE SUNSPEAR',
-    summary: 'Labyrinth of mudbrick alleys, spice bazaars, and sun-shaded awnings hugging the outer walls of Sunspear.',
-    significance: 'Largest urban settlement in Dorne.',
-    rulers: ['Under the Prince of Dorne'],
-    canonNote: 'Book Canon.',
-  }),
-  makeLoc({
     id: 'yronwood', chapter: 5, tourSeq: 45,
     name: 'Yronwood', region: 'Dorne', kingdom: 'Dorne',
     house: 'House Yronwood', houseId: 'martell',
-    type: 'Boneway Mountain Castle', archetype: 'desert-keep', detailTier: 'regional-detailed',
+    type: 'Boneway Mountain Castle', archetype: 'yronwood', detailTier: 'regional-detailed',
     lat: -2.4, lon: -38.0, weather: 'desert', biome: 'desert',
     revealSubtitle: 'WARDENS OF THE STONE WAY',
     summary: 'Sandstone fortress guarding the Boneway pass out of the Red Mountains into Dorne.',
@@ -612,7 +836,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'starfall', chapter: 5, tourSeq: 46,
     name: 'Starfall', region: 'Dorne', kingdom: 'Dorne',
     house: 'House Dayne', houseId: 'dayne',
-    type: 'Pale Stone Island Castle', archetype: 'desert-keep', detailTier: 'regional-detailed',
+    type: 'Pale Stone Island Castle', archetype: 'starfall', detailTier: 'regional-detailed',
     lat: -7.8, lon: -49.0, weather: 'desert', biome: 'desert',
     revealSubtitle: 'HOME OF THE SWORD OF THE MORNING',
     summary: 'White-stone fortress on an island at the mouth of the Torrentine, housing the ancestral star-forged greatsword Dawn.',
@@ -666,7 +890,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'lorath', chapter: 6, tourSeq: 50, continent: 'Essos',
     name: 'Lorath', region: 'The Free Cities', kingdom: 'Free City of Lorath',
     house: 'Lorathi Princes', houseId: 'targaryen',
-    type: 'Northern Labyrinth Island City', archetype: 'free-city', detailTier: 'regional-detailed',
+    type: 'Northern Labyrinth Island City', archetype: 'lorath', detailTier: 'regional-detailed',
     lat: 40.2, lon: 1.8, weather: 'mist', biome: 'coastal',
     revealSubtitle: 'ISLE OF THE ANCIENT MAZE MAKERS',
     summary: 'Mist-wrapped rocky archipelago built amid mysterious stone labyrinths in the Shivering Sea.',
@@ -674,10 +898,21 @@ export const KNOWN_WORLD_LOCATIONS = [
     canonNote: 'Book Canon.',
   }),
   makeLoc({
+    id: 'ibben', chapter: 6, tourSeq: 50.5, continent: 'Essos',
+    name: 'Port of Ibben', region: 'The Shivering Sea', kingdom: 'Kingdom of the Ibbenese',
+    house: 'Shadow Council of Ibben', houseId: 'targaryen',
+    type: 'Subarctic Whaling Port', archetype: 'ibben', detailTier: 'regional-detailed',
+    lat: 49.0, lon: 48.0, weather: 'snow', biome: 'coastal',
+    revealSubtitle: 'WHALING HARBOR OF THE SHIVERING SEA',
+    summary: 'Stone-and-timber subarctic port built around rocky harbors, whale-oil tryworks, and fog-shrouded shipyards on the Isle of Ib.',
+    significance: 'Principal trade hub of the stocky Ibbenese whalers across the Shivering Sea.',
+    canonNote: 'Book Canon (The World of Ice & Fire).',
+  }),
+  makeLoc({
     id: 'norvos', chapter: 6, tourSeq: 51, continent: 'Essos',
     name: 'Norvos', region: 'The Free Cities', kingdom: 'Free City of Norvos',
     house: 'Bearded Priests', houseId: 'targaryen',
-    type: 'Hilltop Bell-Tower City', archetype: 'free-city', detailTier: 'regional-detailed',
+    type: 'Hilltop Bell-Tower City', archetype: 'norvos', detailTier: 'regional-detailed',
     lat: 32.5, lon: 0.4, weather: 'mist', biome: 'highland',
     revealSubtitle: 'CITY OF THE THREE GREAT BELLS',
     summary: 'Two-tiered walled hillside city ruled by the Bearded Priests, governed by the tolling of three colossal bells.',
@@ -689,7 +924,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'qohor', chapter: 6, tourSeq: 52, continent: 'Essos',
     name: 'Qohor', region: 'The Free Cities', kingdom: 'Free City of Qohor',
     house: 'Black Goat & Smiths', houseId: 'targaryen',
-    type: 'Forest Forge City', archetype: 'free-city', detailTier: 'regional-detailed',
+    type: 'Forest Forge City', archetype: 'qohor', detailTier: 'regional-detailed',
     lat: 29.2, lon: 9.2, weather: 'mist', biome: 'temperate',
     revealSubtitle: 'CITY OF SORCERERS & VALYRIAN FORGES',
     summary: 'Walled city bordering the vast Forest of Qohor, famed for the only smiths able to rework Valyrian steel.',
@@ -714,7 +949,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'myr', chapter: 6, tourSeq: 54, continent: 'Essos',
     name: 'Myr', region: 'The Free Cities', kingdom: 'Free City of Myr',
     house: 'Myrish Magisters', houseId: 'targaryen',
-    type: 'Artisan Coastal City', archetype: 'free-city', detailTier: 'regional-detailed',
+    type: 'Artisan Coastal City', archetype: 'myr', detailTier: 'hero-detailed',
     lat: 6.4, lon: -13.2, weather: 'clear', biome: 'coastal',
     revealSubtitle: 'LENSES, LACE & GREEN FIRE',
     summary: 'Great walled port on the Sea of Myrth famed for glass lenses, crossbows, and merchant fleets.',
@@ -725,7 +960,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'tyrosh', chapter: 6, tourSeq: 55, continent: 'Essos',
     name: 'Tyrosh', region: 'The Free Cities', kingdom: 'Free City of Tyrosh',
     house: 'Archon of Tyrosh', houseId: 'targaryen',
-    type: 'Island Fortress City', archetype: 'free-city', detailTier: 'regional-detailed',
+    type: 'Island Fortress City', archetype: 'tyrosh', detailTier: 'hero-detailed',
     lat: 0.4, lon: -15.2, weather: 'clear', biome: 'coastal',
     revealSubtitle: 'BASTION OF THE STEPSTONES',
     summary: 'Black-walled island trade fortress guarding the northern Stepstones.',
@@ -736,7 +971,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'lys', chapter: 6, tourSeq: 56, continent: 'Essos',
     name: 'Lys', region: 'The Free Cities', kingdom: 'Free City of Lys',
     house: 'Lysene Magisters', houseId: 'targaryen',
-    type: 'Marble Island City', archetype: 'free-city', detailTier: 'regional-detailed',
+    type: 'Marble Island City', archetype: 'lys', detailTier: 'hero-detailed',
     lat: -6.8, lon: -8.6, weather: 'clear', biome: 'tropical',
     revealSubtitle: 'GARDEN ISLE OF OLD VALYRIAN BLOOD',
     summary: 'Lush island city of marble villas, perfumed gardens, and pirate captains.',
@@ -877,6 +1112,37 @@ export const KNOWN_WORLD_LOCATIONS = [
     canonNote: 'Shared Canon (Books end prior to the Battle of Fire).',
   }),
   makeLoc({
+    id: 'mantarys', chapter: 7, tourSeq: 67.3, continent: 'Essos',
+    name: 'Mantarys', region: 'North Valyria', kingdom: 'Demon Road City',
+    house: 'Remnant Valyrian Lords', houseId: 'targaryen',
+    type: 'Cursed Demon Road City', archetype: 'mantarys', detailTier: 'regional-detailed',
+    lat: -4.2, lon: 22.8, weather: 'ash', biome: 'volcanic',
+    revealSubtitle: 'CITY OF MONSTERS ON THE DEMON ROAD',
+    summary: 'Ominous dark-basalt walled city perched above the Demon Road north of the shattered Valyrian peninsula.',
+    significance: 'Surviving Valyrian outpost shunned by caravans after the Doom.',
+    canonNote: 'Book Canon.',
+  }),
+  makeLoc({
+    id: 'tolos', chapter: 7, tourSeq: 67.5, continent: 'Essos',
+    name: 'Tolos', region: 'North Valyria', kingdom: 'Gulf of Grief',
+    house: 'Tolosian Lords', houseId: 'targaryen',
+    type: 'Cliffside Coastal City', archetype: 'tolos', detailTier: 'regional-detailed',
+    lat: -6.8, lon: 31.6, weather: 'ash', biome: 'coastal',
+    revealSubtitle: 'CLIFF-FORTIFIED PORT OF THE SLINGERS',
+    summary: 'Fortified port overlooking the Gulf of Grief between Old Valyria and Slaver’s Bay, famed for its deadly slingers.',
+    canonNote: 'Book Canon.',
+  }),
+  makeLoc({
+    id: 'elyria', chapter: 7, tourSeq: 67.7, continent: 'Essos',
+    name: 'Elyria', region: 'Gulf of Grief', kingdom: 'North Valyrian Isles',
+    house: 'Elyrian Lords', houseId: 'targaryen',
+    type: 'Valyrian Island City', archetype: 'elyria', detailTier: 'regional-detailed',
+    lat: -8.6, lon: 28.4, weather: 'ash', biome: 'coastal',
+    revealSubtitle: 'ISLAND REMNANT OF THE FREEHOLD',
+    summary: 'Rocky island colony south of Mantarys that survived the Doom’s tidal waves along the edge of the Smoking Sea.',
+    canonNote: 'Book Canon.',
+  }),
+  makeLoc({
     id: 'valyria', chapter: 7, tourSeq: 68, continent: 'Essos',
     name: 'The Ruins of Old Valyria', region: 'The Smoking Sea', kingdom: 'Fallen Valyrian Freehold',
     house: 'Lost Dragonlords', houseId: 'targaryen',
@@ -996,7 +1262,7 @@ export const KNOWN_WORLD_LOCATIONS = [
     id: 'sothoryos', chapter: 9, tourSeq: 78, continent: 'Sothoryos',
     name: 'Sothoryos (Ruins of Yeen)', region: 'Sothoryos', kingdom: 'Uncharted Jungle Continent',
     house: 'Uncharted', houseId: 'targaryen',
-    type: 'Ancient Jungle Ruins', archetype: 'rhoynish-ruins', detailTier: 'regional-detailed', approxLocation: true,
+    type: 'Ancient Jungle Ruins', archetype: 'yeen-ruins', detailTier: 'regional-detailed', approxLocation: true,
     lat: -36.5, lon: 34.0, weather: 'rain', biome: 'jungle',
     revealSubtitle: 'THE GREEN HELL & BLACK RUINS OF YEEN',
     summary: 'Impenetrable southern jungle continent hiding the cursed oily black-stone ruins of Yeen that even the jungle refuses to reclaim.',
@@ -1014,6 +1280,80 @@ export const KNOWN_WORLD_LOCATIONS = [
     canonNote: 'Book Canon — edge of every known map.',
   }),
 ]
+
+// Hydrate Parent-Child Hierarchy, exact worldPosition & derived child lat/lon coordinates
+function hydrateGeographicalHierarchy() {
+  const byId = new Map()
+  const hydratedTop = RAW_TOP_LEVEL_LOCATIONS.map((loc) => {
+    const worldPosition = lonLatToXZ(loc.lon, loc.lat)
+    const entry = {
+      ...loc,
+      parentId: null,
+      children: [],
+      worldPosition,
+    }
+    byId.set(entry.id, entry)
+    return entry
+  })
+
+  const hydratedChildren = CITY_CHILD_LOCATIONS.map((rawChild) => {
+    const parent = byId.get(rawChild.parentId)
+    const scale = parent?.cityScale || 1.0
+    const local = rawChild.localPosition || { x: 0, y: 0, z: 0 }
+    const worldPosition = parent
+      ? {
+          x: parent.worldPosition.x + local.x * scale,
+          z: parent.worldPosition.z + local.z * scale,
+        }
+      : lonLatToXZ(rawChild.lon || 0, rawChild.lat || 0)
+    const derivedGeo = xzToLonLat(worldPosition.x, worldPosition.z)
+
+    const child = makeLoc({
+      ...rawChild,
+      continent: rawChild.continent || parent?.continent || 'Westeros',
+      region: rawChild.region || parent?.region || '',
+      kingdom: rawChild.kingdom || parent?.kingdom || '',
+      lat: Number(derivedGeo.lat.toFixed(4)),
+      lon: Number(derivedGeo.lon.toFixed(4)),
+      worldPosition,
+      localPosition: local,
+      parentId: rawChild.parentId,
+      children: [],
+    })
+
+    if (parent) {
+      parent.children.push(child.id)
+    }
+    byId.set(child.id, child)
+    return child
+  })
+
+  return {
+    all: [...hydratedTop, ...hydratedChildren],
+    topLevel: hydratedTop,
+    byId,
+  }
+}
+
+const HYDRATED = hydrateGeographicalHierarchy()
+
+export const KNOWN_WORLD_LOCATIONS = HYDRATED.all
+export const TOP_LEVEL_LOCATIONS = HYDRATED.topLevel
+
+export function getLocationById(id) {
+  return HYDRATED.byId.get(id) || null
+}
+
+export function getChildLocations(parentId) {
+  const parent = HYDRATED.byId.get(parentId)
+  if (!parent || !parent.children?.length) return []
+  return parent.children.map((cid) => HYDRATED.byId.get(cid)).filter(Boolean)
+}
+
+export function getParentLocation(loc) {
+  if (!loc?.parentId) return null
+  return HYDRATED.byId.get(loc.parentId) || null
+}
 
 export function getLocationRevealSubtitle(loc) {
   if (!loc) return ''

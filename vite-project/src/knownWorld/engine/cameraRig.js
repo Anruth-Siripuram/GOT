@@ -21,13 +21,14 @@ export function getZoomLevelMeta(distance) {
 
 const MAX_X = WORLD_WIDTH * 0.48
 const MAX_Z = WORLD_DEPTH * 0.48
-const MIN_DIST = 6.2
+const MIN_DIST = 4.6
 const MAX_DIST = 210
 
 export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
   const initial = lonLatToXZ(22, 10)
   const state = {
     x: initial.x,
+    y: 0.6,
     z: initial.z,
     distance: 186,
     tilt: 0.04,
@@ -37,6 +38,8 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
   const target = { ...state }
   let activeTween = null
   let historyStack = []
+  let architecturalOrbit = false
+  let explore360Mode = false
 
   // Multi-touch & pointer gesture state
   const pointers = new Map()
@@ -51,19 +54,52 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
 
   function clampState(s) {
     s.x = THREE.MathUtils.clamp(s.x, -MAX_X, MAX_X)
+    s.y = THREE.MathUtils.clamp(typeof s.y === 'number' ? s.y : 0.6, 0.1, 14.0)
     s.z = THREE.MathUtils.clamp(s.z, -MAX_Z, MAX_Z)
     s.distance = THREE.MathUtils.clamp(s.distance, MIN_DIST, MAX_DIST)
-    const maxAllowedTilt = s.distance > 110 ? 0.24 : s.distance > 45 ? 0.58 : 0.94
-    s.tilt = THREE.MathUtils.clamp(s.tilt, 0.02, maxAllowedTilt)
-    const maxAllowedYaw = s.distance > 45 ? 0.25 : 1.15
-    s.yaw = THREE.MathUtils.clamp(s.yaw, -maxAllowedYaw, maxAllowedYaw)
+    // Vertical orbit from aerial overview (0.04) down to dramatic low-angle architectural view (1.18)
+    const maxAllowedTilt = s.distance > 125 ? 0.32 : s.distance > 68 ? 0.78 : 1.18
+    s.tilt = THREE.MathUtils.clamp(s.tilt, 0.04, maxAllowedTilt)
+    // Full unrestricted 360-degree horizontal orbit anywhere below full-world altitude!
+    if (s.distance > 135) {
+      s.yaw = THREE.MathUtils.clamp(s.yaw, -0.35, 0.35)
+    }
+  }
+
+  function setExplore360Mode(active) {
+    explore360Mode = Boolean(active)
+    if (explore360Mode) {
+      if (target.distance > 42) target.distance = 14.5
+      if (target.tilt < 0.62) target.tilt = 0.84
+      clampState(target)
+    }
+  }
+
+  function isExplore360Mode() {
+    return explore360Mode
+  }
+
+  function setArchitecturalOrbit(active) {
+    architecturalOrbit = Boolean(active)
+    if (architecturalOrbit) {
+      explore360Mode = true
+      if (target.distance > 28) target.distance = 12.5
+      if (target.tilt < 0.68) target.tilt = 0.86
+      clampState(target)
+    }
+  }
+
+  function isArchitecturalOrbitActive() {
+    return architecturalOrbit
   }
 
   function cancelFlight(notify = true) {
+    if (notify) architecturalOrbit = false
     if (activeTween) {
       activeTween.kill()
       activeTween = null
       target.x = state.x
+      target.y = state.y
       target.z = state.z
       target.distance = state.distance
       target.tilt = state.tilt
@@ -91,11 +127,12 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
     }
 
     const endDist = THREE.MathUtils.clamp(dest.distance ?? target.distance, MIN_DIST, MAX_DIST)
+    const endY = typeof dest.y === 'number' ? dest.y : endDist > 60 ? 0.6 : target.y
     const defaultTilt = endDist < 16 ? 0.78 : endDist < 36 ? 0.54 : endDist < 85 ? 0.22 : 0.04
     const endTilt = dest.tilt ?? defaultTilt
     const endYaw = dest.yaw ?? (endDist > 45 ? 0 : state.yaw * 0.4)
 
-    const destClamped = { x: endX, z: endZ, distance: endDist, tilt: endTilt, yaw: endYaw }
+    const destClamped = { x: endX, y: endY, z: endZ, distance: endDist, tilt: endTilt, yaw: endYaw }
     clampState(destClamped)
 
     if (reducedMotion || duration <= 0.05) {
@@ -113,6 +150,7 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
       const tl = gsap.timeline({
         onUpdate: () => {
           target.x = state.x
+          target.y = state.y
           target.z = state.z
           target.distance = state.distance
           target.tilt = state.tilt
@@ -125,6 +163,7 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
       })
       tl.to(state, {
         x: destClamped.x,
+        y: destClamped.y,
         z: destClamped.z,
         tilt: destClamped.tilt,
         yaw: destClamped.yaw,
@@ -149,6 +188,7 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
         ease: 'power3.inOut',
         onUpdate: () => {
           target.x = state.x
+          target.y = state.y
           target.z = state.z
           target.distance = state.distance
           target.tilt = state.tilt
@@ -251,7 +291,11 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
     if (pointers.size === 1) {
       hadMultiTouch = false
       totalDragDist = 0
-      startSingleDrag(e.clientX, e.clientY, e.button === 2 || e.shiftKey)
+      // In 360° Explore Mode: Left-drag / 1-finger drag ORBITS 360°; Right-drag / Shift+drag PANS!
+      // In Atlas Pan Mode: Left-drag / 1-finger drag PANS; Right-drag / Shift+drag ORBITS 360°!
+      const isSecondaryPanOrOrbit = e.button === 2 || e.button === 1 || e.shiftKey
+      const shouldOrbit = explore360Mode ? !isSecondaryPanOrOrbit : isSecondaryPanOrOrbit
+      startSingleDrag(e.clientX, e.clientY, shouldOrbit)
     } else if (pointers.size === 2) {
       cancelFlight()
       startTwoFingerGesture()
@@ -307,8 +351,10 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
         cancelFlight()
         callbacks.onUserInteract?.()
         if (isTiltDrag) {
-          target.yaw = dragStart.yaw - dx * 0.0045
-          target.tilt = dragStart.tilt + dy * 0.0045
+          // Smooth 360-degree horizontal & vertical orbital rotation around focused landmark
+          const rotSpeed = e.pointerType === 'touch' ? 0.0068 : 0.0056
+          target.yaw = dragStart.yaw - dx * rotSpeed
+          target.tilt = dragStart.tilt + dy * (rotSpeed * 0.85)
           clampState(target)
         } else {
           const unitsPerPx = (target.distance * 0.68) / Math.max(360, domElement.clientHeight)
@@ -334,11 +380,11 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
 
     pointers.delete(e.pointerId)
 
-    // Smooth handoff: if 1 finger remains after a 2-finger pinch/drag, re-anchor single pan cleanly
+    // Smooth handoff: if 1 finger remains after a 2-finger pinch/drag, re-anchor cleanly
     if (pointers.size === 1) {
       twoFingerStart = null
       const rem = Array.from(pointers.values())[0]
-      startSingleDrag(rem.x, rem.y, false)
+      startSingleDrag(rem.x, rem.y, explore360Mode)
       return
     }
 
@@ -383,6 +429,79 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
     e.preventDefault()
   }
 
+  // Accessible Desktop Keyboard Controls (WASD / Arrows pan, Q/E 360° rotate, +/- zoom, R reset north)
+  function onKeyDown(e) {
+    const tag = e.target?.tagName
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+      return
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+
+    const step = Math.max(0.8, target.distance * 0.085)
+    const cosY = Math.cos(state.yaw)
+    const sinY = Math.sin(state.yaw)
+    let handled = true
+
+    switch (e.key) {
+      case 'ArrowUp':
+      case 'w':
+      case 'W':
+        cancelFlight()
+        target.x -= sinY * step
+        target.z -= cosY * step
+        break
+      case 'ArrowDown':
+      case 's':
+      case 'S':
+        cancelFlight()
+        target.x += sinY * step
+        target.z += cosY * step
+        break
+      case 'ArrowLeft':
+      case 'a':
+      case 'A':
+        cancelFlight()
+        target.x -= cosY * step
+        target.z += sinY * step
+        break
+      case 'ArrowRight':
+      case 'd':
+      case 'D':
+        cancelFlight()
+        target.x += cosY * step
+        target.z -= sinY * step
+        break
+      case 'q':
+      case 'Q':
+        adjustYaw(-0.18)
+        break
+      case 'e':
+      case 'E':
+        adjustYaw(0.18)
+        break
+      case '+':
+      case '=':
+        zoomBy(0.84)
+        break
+      case '-':
+      case '_':
+        zoomBy(1.18)
+        break
+      case 'r':
+      case 'R':
+        resetNorth()
+        break
+      default:
+        handled = false
+    }
+
+    if (handled) {
+      e.preventDefault()
+      clampState(target)
+      callbacks.onUserInteract?.()
+    }
+  }
+
   domElement.addEventListener('pointerdown', onPointerDown)
   domElement.addEventListener('pointermove', onPointerMove)
   domElement.addEventListener('pointerup', onPointerUp)
@@ -390,13 +509,23 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
   domElement.addEventListener('touchmove', onTouchMoveGuard, { passive: false })
   domElement.addEventListener('wheel', onWheel, { passive: false })
   domElement.addEventListener('contextmenu', onContextMenu)
+  window.addEventListener('keydown', onKeyDown)
 
   const focusPoint = new THREE.Vector3()
 
-  function update(dt, surfaceY = 0.6, reducedMotion = false) {
+  function update(dt, desiredFocusY = 0.6, reducedMotion = false, sampleGroundAtXZ = null) {
     if (!activeTween) {
+      if (architecturalOrbit) {
+        if (target.distance > 58 || reducedMotion) {
+          architecturalOrbit = false
+        } else {
+          target.yaw += dt * 0.24
+        }
+      }
+      target.y = THREE.MathUtils.clamp(desiredFocusY, 0.1, 14.0)
       const damp = reducedMotion ? 1 : 1 - Math.exp(-9.5 * dt)
       state.x += (target.x - state.x) * damp
+      state.y += (target.y - state.y) * damp
       state.z += (target.z - state.z) * damp
       state.distance += (target.distance - state.distance) * damp
       state.tilt += (target.tilt - state.tilt) * damp
@@ -404,14 +533,25 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
       clampState(state)
     }
 
-    focusPoint.set(state.x, surfaceY, state.z)
+    focusPoint.set(state.x, state.y, state.z)
 
     const camHeight = Math.cos(state.tilt) * state.distance
     const camBack = Math.sin(state.tilt) * state.distance
     const offsetX = Math.sin(state.yaw) * camBack
     const offsetZ = Math.cos(state.yaw) * camBack
 
-    camera.position.set(state.x + offsetX, surfaceY + camHeight, state.z + offsetZ)
+    const camX = state.x + offsetX
+    const camZ = state.z + offsetZ
+    let camY = state.y + camHeight
+
+    // Terrain & structure floor collision prevention so camera never clips underground or through cliffs
+    const groundAtCam = typeof sampleGroundAtXZ === 'function' ? sampleGroundAtXZ(camX, camZ) : 0.2
+    const safeMinY = Math.max(groundAtCam + 0.72, 0.85)
+    if (camY < safeMinY) {
+      camY = safeMinY
+    }
+
+    camera.position.set(camX, camY, camZ)
     camera.up.set(0, 1, 0)
     camera.lookAt(focusPoint)
 
@@ -428,6 +568,7 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
     domElement.removeEventListener('touchmove', onTouchMoveGuard)
     domElement.removeEventListener('wheel', onWheel)
     domElement.removeEventListener('contextmenu', onContextMenu)
+    window.removeEventListener('keydown', onKeyDown)
   }
 
   return {
@@ -440,6 +581,10 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
     resetCamera,
     resetNorth,
     cancelFlight,
+    setExplore360Mode,
+    isExplore360Mode,
+    setArchitecturalOrbit,
+    isArchitecturalOrbitActive,
     update,
     dispose,
   }

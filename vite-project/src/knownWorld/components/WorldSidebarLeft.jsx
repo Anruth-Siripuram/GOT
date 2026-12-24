@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Search, X, Globe, MapPin, Compass, Eye, Sparkles, Play, Waves, Route, ChevronUp, ChevronDown } from 'lucide-react'
+import { Search, X, Globe, MapPin, Compass, Eye, Sparkles, Play, Waves, Route, ChevronUp, ChevronDown, CornerDownRight } from 'lucide-react'
 import { WORLD_CONTINENTS, WORLD_REGIONS, WORLD_RIVERS, WORLD_ROADS } from '../data/knownWorldGeography'
-import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations'
+import { KNOWN_WORLD_LOCATIONS, TOP_LEVEL_LOCATIONS, getLocationById } from '../data/knownWorldLocations'
 
 export default function WorldSidebarLeft({
   open,
@@ -30,24 +30,41 @@ export default function WorldSidebarLeft({
 
   const filteredLocations = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return KNOWN_WORLD_LOCATIONS.filter((loc) => {
-      if (loc.secret && !discoveredIds.has(loc.id) && !q) return false
-      if (!q) return true
-      const hay = [
-        loc.name,
-        loc.continent,
-        loc.region,
-        loc.kingdom,
-        loc.house,
-        loc.type,
-        ...(loc.characters || []),
-        ...(loc.events || []),
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-      return hay.includes(q)
-    })
+    if (q) {
+      return KNOWN_WORLD_LOCATIONS.filter((loc) => {
+        const parent = loc.parentId ? getLocationById(loc.parentId) : null
+        const hay = [
+          loc.name,
+          parent?.name,
+          loc.continent,
+          loc.region,
+          loc.kingdom,
+          loc.house,
+          loc.type,
+          ...(loc.characters || []),
+          ...(loc.events || []),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+        return hay.includes(q)
+      })
+    }
+    // Hierarchical atlas listing: parent cities followed immediately by their nested landmarks
+    const ordered = []
+    for (const top of TOP_LEVEL_LOCATIONS) {
+      if (top.secret && !discoveredIds.has(top.id)) continue
+      ordered.push(top)
+      if (top.children?.length) {
+        for (const cid of top.children) {
+          const child = getLocationById(cid)
+          if (!child) continue
+          if (child.secret && !discoveredIds.has(child.id)) continue
+          ordered.push(child)
+        }
+      }
+    }
+    return ordered
   }, [query, discoveredIds])
 
   if (!open) return null
@@ -115,7 +132,7 @@ export default function WorldSidebarLeft({
             setQuery(e.target.value)
             if (e.target.value.trim()) setSection('landmarks')
           }}
-          placeholder="Search 79 sites: Winterfell, Starfall, Yi Ti..."
+          placeholder={`Search ${KNOWN_WORLD_LOCATIONS.length} sites: Winterfell, Starfall, Yi Ti...`}
           aria-label="Search Known World locations"
         />
         {query && (
@@ -271,24 +288,34 @@ export default function WorldSidebarLeft({
             {filteredLocations.length === 0 ? (
               <p className="kw-empty-msg">No strongholds match “{query}”.</p>
             ) : (
-              filteredLocations.map((loc) => (
+              filteredLocations.map((loc) => {
+                const parent = loc.parentId ? getLocationById(loc.parentId) : null
+                return (
                 <button
                   key={loc.id}
                   type="button"
-                  className={`kw-list-item ${selectedId === loc.id ? 'active' : ''}`}
+                  className={`kw-list-item ${loc.parentId ? 'kw-list-item--child' : ''} ${selectedId === loc.id ? 'active' : ''}`}
                   onClick={() => onSelectLocation(loc)}
                 >
-                  <MapPin size={14} className="kw-item-icon" />
+                  {loc.parentId ? (
+                    <CornerDownRight size={13} className="kw-item-icon" />
+                  ) : (
+                    <MapPin size={14} className="kw-item-icon" />
+                  )}
                   <div>
                     <strong>
                       {loc.name}
+                      {loc.children?.length > 0 && <em className="kw-cluster-tag">{loc.children.length} sites</em>}
                       {loc.secret && <em className="kw-secret-tag">Secret</em>}
                       {loc.approxLocation && <em className="kw-approx-tag">Approx.</em>}
                     </strong>
-                    <span>{loc.region} · {loc.type}</span>
+                    <span>
+                      {parent ? `Inside ${parent.name} · ${loc.type}` : `${loc.region} · ${loc.type}`}
+                    </span>
                   </div>
                 </button>
-              ))
+                )
+              })
             )}
           </div>
         )}

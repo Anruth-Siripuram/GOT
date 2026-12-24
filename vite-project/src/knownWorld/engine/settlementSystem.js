@@ -1,49 +1,55 @@
-// Secondary Countryside Settlements System (Villages, Farmsteads, Crossroads Inns,
-// Fishing Harbors & Watchtowers) distributed naturally across settled regions.
-// Strictly respects castle & river clearance zones and emerges smoothly at Zoom Levels 3-5.
+// Expanded Countryside Architecture Beyond Castles (GPU-Instanced for High Performance)
+// Renders varied medieval villages, tilled farmland plots, roadside inns, watchtowers,
+// domed septs/temples, coastal lighthouses with warm beacons, and Westerlands mines —
+// emerging smoothly at Zoom Levels 3–5 while strictly avoiding castles, rivers & marshes.
 
 import * as THREE from 'three'
 import { lonLatToXZ } from '../data/knownWorldGeography'
 import { sampleKnownWorldTerrain, sampleSurfaceY } from './heightmapGenerator'
 
 const SETTLEMENT_CLUSTERS = [
-  // The North (Winter Town hamlets, Barrowlands farmsteads, White Knife villages)
   { lat: 41.2, lon: -44.6, spreadLon: 6.5, spreadLat: 4.5, count: 14, style: 'northern' },
   { lat: 37.8, lon: -42.5, spreadLon: 5.0, spreadLat: 3.5, count: 10, style: 'northern' },
-  // The Riverlands (Trident villages, crossroads inns, market hamlets)
-  { lat: 22.8, lon: -43.5, spreadLon: 7.5, spreadLat: 5.5, count: 22, style: 'temperate' },
-  // The Vale (fertile valley villages & coastal Gulltown fishing hamlets)
+  { lat: 22.8, lon: -43.5, spreadLon: 7.5, spreadLat: 5.5, count: 22, style: 'temperate', hasFarms: true },
   { lat: 25.4, lon: -33.2, spreadLon: 4.8, spreadLat: 3.4, count: 12, style: 'temperate' },
-  // The Westerlands (gold-road mining villages & coastal hamlets)
-  { lat: 15.8, lon: -51.5, spreadLon: 5.5, spreadLat: 5.2, count: 14, style: 'temperate' },
-  // Crownlands & Stormlands (Kingsroad inns, fishing ports, Duskendale coast)
-  { lat: 15.2, lon: -37.2, spreadLon: 5.2, spreadLat: 4.4, count: 16, style: 'temperate' },
+  { lat: 15.8, lon: -51.5, spreadLon: 5.5, spreadLat: 5.2, count: 14, style: 'temperate', hasMines: true },
+  { lat: 15.2, lon: -37.2, spreadLon: 5.2, spreadLat: 4.4, count: 16, style: 'temperate', hasFarms: true },
   { lat: 8.0, lon: -36.0, spreadLon: 5.5, spreadLat: 4.5, count: 12, style: 'temperate' },
-  // The Reach (dense fertile breadbasket farmsteads & vineyard hamlets)
-  { lat: 4.2, lon: -50.2, spreadLon: 8.5, spreadLat: 6.5, count: 28, style: 'reach' },
-  // Dorne (oasis towns & sandstone fishing villages)
+  { lat: 4.2, lon: -50.2, spreadLon: 8.5, spreadLat: 6.5, count: 28, style: 'reach', hasFarms: true },
   { lat: -5.4, lon: -39.5, spreadLon: 9.0, spreadLat: 3.2, count: 12, style: 'desert' },
-  // Free Cities Countryside (Pentos flatlands, Rhoyne river towns, Andalos)
-  { lat: 19.5, lon: -9.5, spreadLon: 12.0, spreadLat: 9.0, count: 22, style: 'essos' },
+  { lat: 19.5, lon: -9.5, spreadLon: 12.0, spreadLat: 9.0, count: 22, style: 'essos', hasFarms: true },
   { lat: 5.5, lon: 4.5, spreadLon: 10.0, spreadLat: 8.0, count: 16, style: 'essos' },
-  // Slaver's Bay & Yi Ti fertile coastal villages
   { lat: -4.2, lon: 45.2, spreadLon: 8.0, spreadLat: 5.5, count: 14, style: 'desert' },
   { lat: -1.5, lon: 86.0, spreadLon: 14.0, spreadLat: 10.0, count: 18, style: 'essos' },
 ]
 
+// Notable coastal lighthouses & harbor beacons along major sea lanes
+const COASTAL_LIGHTHOUSES = [
+  { lat: 33.8, lon: -38.4 }, // White Harbor Mouth
+  { lat: 13.8, lon: -34.2 }, // Blackwater Bay Headland
+  { lat: 26.8, lon: -29.8 }, // Gulltown Point
+  { lat: -6.8, lon: -55.8 }, // Redwyne Straits
+  { lat: 22.4, lon: -16.0 }, // Pentos Bay
+  { lat: 5.8, lon: -13.8 },  // Sea of Myrth
+  { lat: -7.6, lon: 7.4 },   // Volantis Harbor Mouth
+]
+
 const STYLE_COLORS = {
-  northern: { wall: '#7c7b78', roof: '#3b4248' },
-  temperate: { wall: '#a89a84', roof: '#6c4936' },
-  reach: { wall: '#c7b89c', roof: '#8c4b32' },
-  desert: { wall: '#caa87a', roof: '#9a7046' },
-  essos: { wall: '#cbb896', roof: '#9c4e36' },
+  northern: { wall: '#7c7b78', roof: '#3b4248', field: '#5b6642' },
+  temperate: { wall: '#a89a84', roof: '#6c4936', field: '#6d783d' },
+  reach: { wall: '#c7b89c', roof: '#8c4b32', field: '#879444' },
+  desert: { wall: '#caa87a', roof: '#9a7046', field: '#a88c52' },
+  essos: { wall: '#cbb896', roof: '#9c4e36', field: '#7c8244' },
 }
 
 export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') {
   const disposables = []
-  const density = quality === 'low' ? 0.35 : quality === 'medium' ? 0.65 : 1.0
+  const density = quality === 'low' ? 0.34 : quality === 'medium' ? 0.64 : 1.0
   const cottages = []
   const towers = []
+  const farmPlots = []
+  const septDomes = []
+  const lighthouses = []
 
   for (let c = 0; c < SETTLEMENT_CLUSTERS.length; c++) {
     const cl = SETTLEMENT_CLUSTERS[c]
@@ -59,13 +65,12 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
       const lat = cl.lat + (r1 - 0.5) * cl.spreadLat
       const lon = cl.lon + (r2 - 0.5) * cl.spreadLon
       const sample = sampleKnownWorldTerrain(lat, lon)
-      if (!sample.isLand || sample.elevation > 0.58 || sample.riverFactor > 0.32 || sample.isMarsh) continue
+      if (!sample.isLand || sample.elevation > 0.58 || sample.riverFactor > 0.3 || sample.isMarsh) continue
 
       const xz = lonLatToXZ(lon, lat)
       if (!isClearFn(xz.x, xz.z, 'tree')) continue
 
       const rot = r1 * Math.PI * 2
-      // Small hamlet cluster of 2-3 tiny stone/timber houses + occasional roadside watchtower
       const clusterSize = i % 3 === 0 ? 3 : 2
       for (let k = 0; k < clusterSize; k++) {
         const ang = rot + k * 2.15
@@ -81,18 +86,49 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
           roofColor: palette.roof,
         })
       }
-      if (i % 5 === 0) {
-        towers.push({
-          x: xz.x + Math.cos(rot + 1.1) * 0.32,
-          z: xz.z + Math.sin(rot + 1.1) * 0.32,
+
+      if (cl.hasFarms && i % 2 === 0) {
+        farmPlots.push({
+          x: xz.x + Math.cos(rot + 2.6) * 0.46,
+          z: xz.z + Math.sin(rot + 2.6) * 0.46,
           lat,
           lon,
-          scale: 0.16,
+          scale: 0.34 + r2 * 0.16,
           rot,
-          wallColor: palette.wall,
+          color: palette.field,
+        })
+      }
+
+      if (i % 5 === 0) {
+        towers.push({
+          x: xz.x + Math.cos(rot + 1.1) * 0.34,
+          z: xz.z + Math.sin(rot + 1.1) * 0.34,
+          lat,
+          lon,
+          scale: 0.17,
+          rot,
+          wallColor: cl.hasMines ? '#4a4540' : palette.wall,
+        })
+      }
+
+      // Village sept / temple dome in larger settled hamlets
+      if (i % 7 === 0) {
+        septDomes.push({
+          x: xz.x + Math.cos(rot - 1.2) * 0.3,
+          z: xz.z + Math.sin(rot - 1.2) * 0.3,
+          lat,
+          lon,
+          scale: 0.2,
+          color: palette.wall,
         })
       }
     }
+  }
+
+  for (const lh of COASTAL_LIGHTHOUSES) {
+    const xz = lonLatToXZ(lh.lon, lh.lat)
+    if (!isClearFn(xz.x, xz.z, 'tree')) continue
+    lighthouses.push({ x: xz.x, z: xz.z, lat: lh.lat, lon: lh.lon })
   }
 
   const wallGeo = new THREE.BoxGeometry(0.95, 0.65, 0.72)
@@ -100,17 +136,33 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
   const roofGeo = new THREE.ConeGeometry(0.74, 0.52, 4)
   roofGeo.rotateY(Math.PI / 4)
   roofGeo.translate(0, 0.9, 0)
-  const towerGeo = new THREE.CylinderGeometry(0.32, 0.4, 1.55, 6)
-  towerGeo.translate(0, 0.78, 0)
+  const towerGeo = new THREE.CylinderGeometry(0.32, 0.42, 1.65, 6)
+  towerGeo.translate(0, 0.82, 0)
+  const farmGeo = new THREE.BoxGeometry(1.4, 0.05, 0.95)
+  farmGeo.translate(0, 0.04, 0)
+  const septGeo = new THREE.SphereGeometry(0.62, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58)
+  septGeo.translate(0, 0.48, 0)
+  const lhGeo = new THREE.CylinderGeometry(0.08, 0.13, 0.72, 7)
+  lhGeo.translate(0, 0.36, 0)
+  const beaconGeo = new THREE.SphereGeometry(0.075, 6, 6)
+  beaconGeo.translate(0, 0.78, 0)
 
   const wallMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92, flatShading: true })
   const roofMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88, flatShading: true })
+  const farmMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.96 })
+  const lhMat = new THREE.MeshStandardMaterial({ color: '#dcd7c9', roughness: 0.76 })
+  const beaconMat = new THREE.MeshBasicMaterial({ color: '#ffd978' })
 
   const wallMesh = new THREE.InstancedMesh(wallGeo, wallMat, Math.max(1, cottages.length))
   const roofMesh = new THREE.InstancedMesh(roofGeo, roofMat, Math.max(1, cottages.length))
   const towerMesh = new THREE.InstancedMesh(towerGeo, wallMat, Math.max(1, towers.length))
+  const farmMesh = new THREE.InstancedMesh(farmGeo, farmMat, Math.max(1, farmPlots.length))
+  const septMesh = new THREE.InstancedMesh(septGeo, wallMat, Math.max(1, septDomes.length))
+  const lhMesh = new THREE.InstancedMesh(lhGeo, lhMat, Math.max(1, lighthouses.length))
+  const lhBeaconMesh = new THREE.InstancedMesh(beaconGeo, beaconMat, Math.max(1, lighthouses.length))
 
   wallMesh.receiveShadow = true
+  farmMesh.receiveShadow = true
   roofMesh.castShadow = quality === 'ultra' || quality === 'high'
   towerMesh.castShadow = quality === 'ultra' || quality === 'high'
 
@@ -130,8 +182,33 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
   }
   if (towerMesh.instanceColor) towerMesh.instanceColor.needsUpdate = true
 
-  worldGroup.add(wallMesh, roofMesh, towerMesh)
-  disposables.push(wallGeo, roofGeo, towerGeo, wallMat, roofMat)
+  for (let i = 0; i < farmPlots.length; i++) {
+    col.set(farmPlots[i].color)
+    farmMesh.setColorAt(i, col)
+  }
+  if (farmMesh.instanceColor) farmMesh.instanceColor.needsUpdate = true
+
+  for (let i = 0; i < septDomes.length; i++) {
+    col.set(septDomes[i].color)
+    septMesh.setColorAt(i, col)
+  }
+  if (septMesh.instanceColor) septMesh.instanceColor.needsUpdate = true
+
+  worldGroup.add(wallMesh, roofMesh, towerMesh, farmMesh, septMesh, lhMesh, lhBeaconMesh)
+  disposables.push(
+    wallGeo,
+    roofGeo,
+    towerGeo,
+    farmGeo,
+    septGeo,
+    lhGeo,
+    beaconGeo,
+    wallMat,
+    roofMat,
+    farmMat,
+    lhMat,
+    beaconMat
+  )
 
   const dummy = new THREE.Object3D()
   let lastLift = -1
@@ -143,6 +220,10 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
     wallMesh.visible = visible
     roofMesh.visible = visible
     towerMesh.visible = visible
+    farmMesh.visible = visible && farmPlots.length > 0
+    septMesh.visible = visible && septDomes.length > 0
+    lhMesh.visible = visible && lighthouses.length > 0
+    lhBeaconMesh.visible = visible && lighthouses.length > 0
     if (!visible) return
 
     if (Math.abs(lift - lastLift) > 0.018 || Math.abs(dispScale - lastDisp) > 0.06) {
@@ -174,6 +255,43 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
         towerMesh.setMatrixAt(i, dummy.matrix)
       }
       towerMesh.instanceMatrix.needsUpdate = true
+
+      for (let i = 0; i < farmPlots.length; i++) {
+        const f = farmPlots[i]
+        const y = sampleSurfaceY(f.lat, f.lon, dispScale) + 0.01
+        const s = f.scale * lift
+        dummy.position.set(f.x, y, f.z)
+        dummy.rotation.set(0, f.rot, 0)
+        dummy.scale.set(s, 1, s)
+        dummy.updateMatrix()
+        farmMesh.setMatrixAt(i, dummy.matrix)
+      }
+      farmMesh.instanceMatrix.needsUpdate = true
+
+      for (let i = 0; i < septDomes.length; i++) {
+        const sp = septDomes[i]
+        const y = sampleSurfaceY(sp.lat, sp.lon, dispScale) - 0.02
+        const s = sp.scale * lift
+        dummy.position.set(sp.x, y, sp.z)
+        dummy.rotation.set(0, 0, 0)
+        dummy.scale.set(s, s, s)
+        dummy.updateMatrix()
+        septMesh.setMatrixAt(i, dummy.matrix)
+      }
+      septMesh.instanceMatrix.needsUpdate = true
+
+      for (let i = 0; i < lighthouses.length; i++) {
+        const lh = lighthouses[i]
+        const y = Math.max(0.18, sampleSurfaceY(lh.lat, lh.lon, dispScale))
+        dummy.position.set(lh.x, y, lh.z)
+        dummy.rotation.set(0, 0, 0)
+        dummy.scale.setScalar(lift)
+        dummy.updateMatrix()
+        lhMesh.setMatrixAt(i, dummy.matrix)
+        lhBeaconMesh.setMatrixAt(i, dummy.matrix)
+      }
+      lhMesh.instanceMatrix.needsUpdate = true
+      lhBeaconMesh.instanceMatrix.needsUpdate = true
     }
   }
 
@@ -182,7 +300,7 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
   }
 
   return {
-    count: cottages.length + towers.length,
+    count: cottages.length + towers.length + farmPlots.length + septDomes.length + lighthouses.length,
     update,
     dispose,
   }

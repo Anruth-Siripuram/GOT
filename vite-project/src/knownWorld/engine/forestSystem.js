@@ -1,35 +1,121 @@
-// Multi-Species Instanced Forest & Vegetation System with Gentle Wind Sway
-// 4 Distinct Biome Archetypes: Northern Pines, Temperate Broadleaf Woodlands,
-// Sacred Weirwood Groves, and Tropical Sothoryos Canopy — strictly avoiding castles, rivers & roads.
+// Compound Multi-Species Forest & Vegetation System with Gentle Wind Sway
+// 5 Distinct Silhouetted Tree Species (NOT simple triangles!):
+// - 3-Tiered Northern Pines (Haunted Forest, Wolfswood, North)
+// - Multi-Clustered Broadleaf Oak Woodlands (Kingswood, Rainwood, Reach, Riverlands, Qohor)
+// - Gnarled Sacred Weirwoods (white trunks + layered crimson boughs)
+// - Layered Umbrella Rainforest Canopy (Sothoryos, Summer Islands, Naath, Basilisk Isles)
+// - Cypress & Dry Scrub Trees (Dorne, Reach foothills & Free Cities coasts)
 
 import * as THREE from 'three'
 import { lonLatToXZ } from '../data/knownWorldGeography'
 import { sampleKnownWorldTerrain, sampleSurfaceY } from './heightmapGenerator'
 
 const FOREST_REGIONS = [
-  // Tall Northern Pines (Wolfswood, Haunted Forest, Winterfell Woods)
-  { species: 'pine', lat: 56.5, lon: -43.5, spreadLon: 8.5, spreadLat: 4.5, count: 90, colors: ['#1f3626', '#29442e', '#354f38'] },
-  { species: 'pine', lat: 44.5, lon: -48.5, spreadLon: 7.5, spreadLat: 6.0, count: 110, colors: ['#223a27', '#2b472f', '#355436'] },
-  { species: 'pine', lat: 41.2, lon: -42.0, spreadLon: 6.5, spreadLat: 5.0, count: 80, colors: ['#263e2a', '#314c33'] },
-  // Broadleaf Temperate Woodlands (Kingswood, Rainwood, Riverlands, Reach, Forest of Qohor)
-  { species: 'broadleaf', lat: 12.2, lon: -36.5, spreadLon: 4.2, spreadLat: 3.4, count: 65, colors: ['#2f522a', '#3e6632', '#4c733a'] },
-  { species: 'broadleaf', lat: 4.2, lon: -32.0, spreadLon: 4.0, spreadLat: 3.5, count: 55, colors: ['#284b28', '#355e31'] },
-  { species: 'broadleaf', lat: 21.5, lon: -43.8, spreadLon: 6.0, spreadLat: 5.0, count: 75, colors: ['#33562d', '#446a36', '#51783c'] },
-  { species: 'broadleaf', lat: 5.8, lon: -50.8, spreadLon: 6.8, spreadLat: 5.6, count: 90, colors: ['#3d6331', '#50783c', '#5e8543'] },
-  { species: 'broadleaf', lat: 29.0, lon: 6.0, spreadLon: 9.0, spreadLat: 6.0, count: 85, colors: ['#304e2a', '#3f5f32'] },
-  // Sacred Ancient Weirwoods (scattered quietly in northern groves & Riverlands)
-  { species: 'weirwood', lat: 43.8, lon: -46.8, spreadLon: 5.5, spreadLat: 4.0, count: 16, colors: ['#8f1b1b', '#a62424'] },
-  { species: 'weirwood', lat: 18.2, lon: -40.2, spreadLon: 2.2, spreadLat: 1.8, count: 10, colors: ['#941b1b'] },
-  // Tropical Rainforest Canopy (Sothoryos, Summer Islands, Isle of Naath, Basilisk Isles)
-  { species: 'jungle', lat: -36.0, lon: 34.0, spreadLon: 20.0, spreadLat: 16.0, count: 140, colors: ['#1b3f22', '#26522a', '#2f6132'] },
-  { species: 'jungle', lat: -31.5, lon: -24.0, spreadLon: 12.0, spreadLat: 6.0, count: 48, colors: ['#2a5c2f', '#386e39'] },
+  // Dark Haunted Forest Beyond the Wall (deep cold evergreens)
+  { species: 'pine', lat: 57.2, lon: -43.0, spreadLon: 9.5, spreadLat: 5.0, count: 105, colors: ['#162920', '#1d3427', '#274233'] },
+  // Wolfswood & Winterfell Timberlands
+  { species: 'pine', lat: 44.5, lon: -48.5, spreadLon: 8.2, spreadLat: 6.2, count: 120, colors: ['#1f3825', '#29452d', '#335235'] },
+  { species: 'pine', lat: 41.2, lon: -41.8, spreadLon: 6.8, spreadLat: 5.2, count: 85, colors: ['#243d29', '#2f4b32'] },
+  // Kingswood, Rainwood, Riverlands, Reach & Forest of Qohor
+  { species: 'broadleaf', lat: 12.2, lon: -36.5, spreadLon: 4.4, spreadLat: 3.4, count: 72, colors: ['#2c4f28', '#3c6430', '#4c7339'] },
+  { species: 'broadleaf', lat: 4.0, lon: -32.2, spreadLon: 4.4, spreadLat: 3.8, count: 66, colors: ['#254726', '#335c2f'] },
+  { species: 'broadleaf', lat: 21.5, lon: -43.8, spreadLon: 6.5, spreadLat: 5.0, count: 82, colors: ['#32552c', '#456b36', '#567c3e'] },
+  { species: 'broadleaf', lat: 5.6, lon: -50.2, spreadLon: 8.0, spreadLat: 6.2, count: 96, colors: ['#3c6230', '#4f783b', '#628a45'] },
+  { species: 'broadleaf', lat: 29.0, lon: 6.5, spreadLon: 10.0, spreadLat: 6.5, count: 92, colors: ['#2c4a28', '#3c5d30'] },
+  // Ancient Sacred Weirwoods
+  { species: 'weirwood', lat: 44.0, lon: -46.8, spreadLon: 6.0, spreadLat: 4.2, count: 18, colors: ['#8e1a1a', '#a62323'] },
+  { species: 'weirwood', lat: 18.2, lon: -40.2, spreadLon: 2.5, spreadLat: 2.0, count: 12, colors: ['#961c1c'] },
+  // Mediterranean Cypress & Scrub (Dorne oases, Lys, Myr, Pentos coast, Reach south)
+  { species: 'cypress', lat: -4.8, lon: -37.5, spreadLon: 10.0, spreadLat: 3.2, count: 44, colors: ['#4a5e34', '#5c6e3b', '#6e7b44'] },
+  { species: 'cypress', lat: 14.0, lon: -12.0, spreadLon: 8.0, spreadLat: 12.0, count: 54, colors: ['#425a32', '#526b39'] },
+  // Tropical Rainforest Canopy (Sothoryos, Summer Islands, Naath, Basilisk Isles)
+  { species: 'jungle', lat: -36.0, lon: 34.0, spreadLon: 21.0, spreadLat: 16.0, count: 150, colors: ['#183c20', '#234f28', '#2e5f31'] },
+  { species: 'jungle', lat: -31.5, lon: -24.0, spreadLon: 12.0, spreadLat: 6.0, count: 52, colors: ['#285a2e', '#376c38'] },
 ]
+
+function mergeGeos(list) {
+  let count = 0
+  const ni = list.map((g) => {
+    const out = g.index ? g.toNonIndexed() : g
+    count += out.attributes.position.count
+    return out
+  })
+  const positions = new Float32Array(count * 3)
+  let offset = 0
+  for (const g of ni) {
+    positions.set(g.attributes.position.array, offset)
+    offset += g.attributes.position.array.length
+    g.dispose()
+  }
+  const merged = new THREE.BufferGeometry()
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  merged.computeVertexNormals()
+  return merged
+}
+
+// 3-Tiered Stacked Conifer Silhouette (realistic northern spruce/pine boughs)
+function createLayeredPineGeometry() {
+  const b1 = new THREE.ConeGeometry(0.56, 0.72, 7)
+  b1.translate(0, 0.62, 0)
+  const b2 = new THREE.ConeGeometry(0.44, 0.66, 7)
+  b2.rotateY(0.45)
+  b2.translate(0, 1.06, 0)
+  const b3 = new THREE.ConeGeometry(0.28, 0.56, 6)
+  b3.rotateY(0.9)
+  b3.translate(0, 1.48, 0)
+  return mergeGeos([b1, b2, b3])
+}
+
+// Multi-Clustered Asymmetric Oak / Deciduous Crown
+function createClusteredBroadleafGeometry() {
+  const c1 = new THREE.DodecahedronGeometry(0.42, 0)
+  c1.translate(0, 0.88, 0)
+  const c2 = new THREE.DodecahedronGeometry(0.32, 0)
+  c2.translate(0.26, 0.74, 0.14)
+  const c3 = new THREE.DodecahedronGeometry(0.3, 0)
+  c3.translate(-0.24, 0.76, -0.14)
+  const c4 = new THREE.DodecahedronGeometry(0.28, 0)
+  c4.translate(-0.08, 1.08, 0.14)
+  return mergeGeos([c1, c2, c3, c4])
+}
+
+// Spreading Ancient Weirwood Crown
+function createWeirwoodCrownGeometry() {
+  const c1 = new THREE.DodecahedronGeometry(0.48, 1)
+  c1.scale(1.22, 0.82, 1.18)
+  c1.translate(0, 0.86, 0)
+  const c2 = new THREE.DodecahedronGeometry(0.32, 0)
+  c2.translate(0.34, 0.78, -0.14)
+  const c3 = new THREE.DodecahedronGeometry(0.3, 0)
+  c3.translate(-0.32, 0.76, 0.18)
+  return mergeGeos([c1, c2, c3])
+}
+
+// Broad Multi-Tiered Rainforest Canopy
+function createRainforestCanopyGeometry() {
+  const upper = new THREE.CylinderGeometry(0.76, 0.24, 0.42, 7)
+  upper.translate(0, 1.14, 0)
+  const lower = new THREE.CylinderGeometry(0.56, 0.18, 0.34, 7)
+  lower.rotateY(0.5)
+  lower.translate(0.14, 0.76, -0.1)
+  return mergeGeos([upper, lower])
+}
+
+// Slender Southern Cypress / Olive Silhouette
+function createCypressGeometry() {
+  const lower = new THREE.ConeGeometry(0.28, 1.18, 6)
+  lower.translate(0, 0.78, 0)
+  const upper = new THREE.DodecahedronGeometry(0.22, 0)
+  upper.scale(0.85, 1.45, 0.85)
+  upper.translate(0, 1.24, 0)
+  return mergeGeos([lower, upper])
+}
 
 export function createForestSystem(worldGroup, isClearFn, quality = 'high') {
   const disposables = []
-  const density = quality === 'low' ? 0.35 : quality === 'medium' ? 0.65 : quality === 'ultra' ? 1.15 : 0.9
+  const density = quality === 'low' ? 0.32 : quality === 'medium' ? 0.62 : quality === 'ultra' ? 1.15 : 0.88
 
-  const buckets = { pine: [], broadleaf: [], weirwood: [], jungle: [] }
+  const buckets = { pine: [], broadleaf: [], weirwood: [], cypress: [], jungle: [] }
 
   for (let r = 0; r < FOREST_REGIONS.length; r++) {
     const reg = FOREST_REGIONS[r]
@@ -45,7 +131,11 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high') {
       const lat = reg.lat + (r1 - 0.5) * reg.spreadLat
       const lon = reg.lon + (r2 - 0.5) * reg.spreadLon
       const sample = sampleKnownWorldTerrain(lat, lon)
-      if (!sample.isLand || sample.elevation > 0.72 || sample.riverFactor > 0.3) continue
+      if (!sample.isLand || sample.elevation > 0.72 || sample.riverFactor > 0.28) continue
+
+      // Natural subtle organic forest clearings so forests don't look like uniform grids
+      const clearingNoise = Math.sin(lon * 1.4 + lat * 1.1) * Math.cos(lon * 0.8 - lat * 1.3)
+      if (clearingNoise > 0.76 && reg.species !== 'weirwood') continue
 
       const xz = lonLatToXZ(lon, lat)
       if (!isClearFn(xz.x, xz.z, 'tree')) continue
@@ -55,36 +145,28 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high') {
         z: xz.z,
         lat,
         lon,
-        scale: 0.24 + r3 * 0.26,
+        scale: 0.23 + r3 * 0.27,
         rot: r1 * Math.PI * 2,
-        phase: r2 * Math.PI * 2,
         color: reg.colors[i % reg.colors.length],
       })
     }
   }
 
-  // Distinct geometries per vegetation archetype
-  const pineGeo = new THREE.ConeGeometry(0.42, 1.75, 6)
-  pineGeo.translate(0, 0.88, 0)
+  const geos = {
+    pine: createLayeredPineGeometry(),
+    broadleaf: createClusteredBroadleafGeometry(),
+    weirwood: createWeirwoodCrownGeometry(),
+    cypress: createCypressGeometry(),
+    jungle: createRainforestCanopyGeometry(),
+  }
 
-  const broadleafGeo = new THREE.DodecahedronGeometry(0.54, 0)
-  broadleafGeo.scale(1.0, 1.25, 1.0)
-  broadleafGeo.translate(0, 0.72, 0)
-
-  const weirwoodGeo = new THREE.DodecahedronGeometry(0.58, 1)
-  weirwoodGeo.translate(0, 0.78, 0)
-
-  const jungleGeo = new THREE.CylinderGeometry(0.68, 0.14, 1.35, 7)
-  jungleGeo.translate(0, 0.72, 0)
-
-  const trunkGeo = new THREE.CylinderGeometry(0.08, 0.13, 0.52, 5)
-  trunkGeo.translate(0, 0.26, 0)
+  const trunkGeo = new THREE.CylinderGeometry(0.075, 0.13, 0.58, 5)
+  trunkGeo.translate(0, 0.29, 0)
 
   const foliageMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.94, flatShading: true })
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#473322', roughness: 0.96 })
-  const paleTrunkMat = new THREE.MeshStandardMaterial({ color: '#dcd7cc', roughness: 0.88 })
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#453120', roughness: 0.96 })
+  const paleTrunkMat = new THREE.MeshStandardMaterial({ color: '#e2ddd2', roughness: 0.86 })
 
-  const geos = { pine: pineGeo, broadleaf: broadleafGeo, weirwood: weirwoodGeo, jungle: jungleGeo }
   const meshes = {}
   const col = new THREE.Color()
 
@@ -101,13 +183,12 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high') {
     meshes[key] = mesh
   }
 
-  // Instanced trunks for broadleaf, weirwood & jungle trees
-  const darkTrunkItems = [...buckets.broadleaf, ...buckets.jungle]
+  const darkTrunkItems = [...buckets.pine, ...buckets.broadleaf, ...buckets.cypress, ...buckets.jungle]
   const darkTrunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.max(1, darkTrunkItems.length))
   const paleTrunkMesh = new THREE.InstancedMesh(trunkGeo, paleTrunkMat, Math.max(1, buckets.weirwood.length))
   worldGroup.add(darkTrunkMesh, paleTrunkMesh)
 
-  disposables.push(pineGeo, broadleafGeo, weirwoodGeo, jungleGeo, trunkGeo, foliageMat, trunkMat, paleTrunkMat)
+  disposables.push(...Object.values(geos), trunkGeo, foliageMat, trunkMat, paleTrunkMat)
 
   const dummy = new THREE.Object3D()
   let lastLift = -1
@@ -130,7 +211,7 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high') {
           const s = t.scale * forestLift
           dummy.position.set(t.x, y, t.z)
           dummy.rotation.set(0, t.rot, 0)
-          dummy.scale.set(s, s * 1.38, s)
+          dummy.scale.set(s, s * 1.28, s)
           dummy.updateMatrix()
           mesh.setMatrixAt(i, dummy.matrix)
         }
@@ -162,11 +243,11 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high') {
       paleTrunkMesh.instanceMatrix.needsUpdate = true
     }
 
-    // Gentle collective forest canopy wind sway when zoomed into regions (zero heavy per-tree loops!)
     if (!reducedMotion && forestLift > 0.25) {
-      const sway = Math.sin(timeSec * 1.45) * 0.012
+      const sway = Math.sin(timeSec * 1.45) * 0.011
       meshes.pine.rotation.z = sway
       meshes.broadleaf.rotation.x = sway * 0.85
+      meshes.cypress.rotation.z = sway * 1.2
       meshes.jungle.rotation.z = -sway * 0.7
     }
   }

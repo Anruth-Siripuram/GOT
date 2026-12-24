@@ -17,6 +17,10 @@ import {
   Eye,
   EyeOff,
   Map,
+  Move3d,
+  Orbit,
+  RotateCcw,
+  RotateCw,
 } from 'lucide-react'
 import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations'
 
@@ -40,6 +44,12 @@ export default function MobileHud({
   onOpenDossier,
   onOpenLayers,
   onSelectSearchLocation,
+  explore360,
+  orbitActive,
+  onToggleExplore360,
+  onToggleOrbit,
+  onRotateLeft,
+  onRotateRight,
   onZoomIn,
   onZoomOut,
   onResetNorth,
@@ -186,15 +196,42 @@ export default function MobileHud({
         <div
           className={`kw-m-zoom-rail ${tourActive ? 'kw-m-zoom-rail--tour' : ''} ${dimmed ? 'kw-hud-dimmed' : ''}`}
           role="group"
-          aria-label="Mobile Zoom and Orientation Controls"
+          aria-label="Mobile Zoom and 360° Orientation Controls"
         >
+          <button
+            type="button"
+            className={`kw-m-rail-btn ${explore360 ? 'active' : ''}`}
+            onClick={onToggleExplore360}
+            aria-label={explore360 ? 'Disable 360° Explore Orbit' : 'Enable 360° Explore Orbit'}
+            title="360° Explore"
+          >
+            <Move3d size={16} />
+          </button>
+          {explore360 && (
+            <>
+              <button type="button" className="kw-m-rail-btn" onClick={onRotateLeft} aria-label="Rotate Left">
+                <RotateCcw size={15} />
+              </button>
+              <button type="button" className="kw-m-rail-btn" onClick={onRotateRight} aria-label="Rotate Right">
+                <RotateCw size={15} />
+              </button>
+              <button
+                type="button"
+                className={`kw-m-rail-btn ${orbitActive ? 'active' : ''}`}
+                onClick={onToggleOrbit}
+                aria-label="Toggle Auto-Orbit"
+              >
+                <Orbit size={15} />
+              </button>
+            </>
+          )}
           <button type="button" className="kw-m-rail-btn" onClick={onZoomIn} aria-label="Zoom In">
             <ZoomIn size={17} />
           </button>
           <button type="button" className="kw-m-rail-btn" onClick={onZoomOut} aria-label="Zoom Out">
             <ZoomOut size={17} />
           </button>
-          <button type="button" className="kw-m-rail-btn" onClick={onResetNorth} aria-label="Reset North">
+          <button type="button" className="kw-m-rail-btn" onClick={onResetNorth} aria-label="Reset Camera">
             <Compass size={16} />
           </button>
           <button type="button" className="kw-m-rail-btn" onClick={onReturnWorld} aria-label="World Overview">

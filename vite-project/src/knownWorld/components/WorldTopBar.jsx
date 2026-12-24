@@ -25,6 +25,7 @@ export default function WorldTopBar({
   tourActive,
   lightingMode,
   isFullscreen,
+  supportsFullscreen = true,
   onExit,
   onToggleLeft,
   onToggleRight,
@@ -109,15 +110,17 @@ export default function WorldTopBar({
           {cleanHud ? <Eye size={15} /> : <EyeOff size={15} />}
         </button>
 
-        <button
-          type="button"
-          className="kw-icon-btn"
-          onClick={onToggleFullscreen}
-          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-          title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-        >
-          {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-        </button>
+        {supportsFullscreen && (
+          <button
+            type="button"
+            className="kw-icon-btn"
+            onClick={onToggleFullscreen}
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+          >
+            {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+          </button>
+        )}
 
         {!cleanHud && (
           <button

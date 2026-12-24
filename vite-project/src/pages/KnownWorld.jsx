@@ -5,6 +5,7 @@ import { useRealm } from '../systems/RealmContext'
 import { soundEngine } from '../systems/sound'
 import { WORLD_CONTINENTS } from '../knownWorld/data/knownWorldGeography'
 import { KNOWN_WORLD_LOCATIONS, getLocationRevealSubtitle } from '../knownWorld/data/knownWorldLocations'
+import { DEFAULT_DISPLAY_SETTINGS } from '../knownWorld/engine/oceanAndAtmosphere'
 import { KnownWorldEngine } from '../knownWorld/engine/KnownWorldEngine'
 import { detectDeviceProfile } from '../knownWorld/engine/deviceCapabilities'
 import OpeningSequence from '../knownWorld/components/OpeningSequence'
@@ -30,7 +31,10 @@ export default function KnownWorld() {
 
   const [deviceProfile] = useState(() => detectDeviceProfile())
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  )
+  const [isTabletViewport, setIsTabletViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerWidth <= 1180 : false
   )
   const [webglReady, setWebglReady] = useState(() => deviceProfile.webglSupported)
   const [contextLost, setContextLost] = useState(false)
@@ -40,6 +44,8 @@ export default function KnownWorld() {
   const [showOpening, setShowOpening] = useState(() => !initialLocParam)
   const [quality, setQuality] = useState(() => deviceProfile.recommendedQuality)
   const [lightingMode, setLightingMode] = useState('day')
+  const [viewMode, setViewMode] = useState('explore')
+  const [displaySettings, setDisplaySettings] = useState(() => ({ ...DEFAULT_DISPLAY_SETTINGS }))
   const [overlayMode, setOverlayMode] = useState('physical')
   const [eraId, setEraId] = useState('five-kings')
   const [chronologyStep, setChronologyStep] = useState(5)
@@ -76,16 +82,74 @@ export default function KnownWorld() {
   )
 
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 768px)')
-    const onChange = (e) => {
-      setIsMobileViewport(e.matches)
-      if (e.matches) {
+    const mqMobile = window.matchMedia('(max-width: 767px)')
+    const mqTablet = window.matchMedia('(min-width: 768px) and (max-width: 1180px)')
+    const syncBreakpoints = () => {
+      const mobile = mqMobile.matches
+      const tablet = mqTablet.matches
+      setIsMobileViewport(mobile)
+      setIsTabletViewport(tablet)
+      if (mobile) {
         setSheetExpanded(false)
       }
+      // On narrow/tablet screens, never allow both sidebars open simultaneously
+      if (mobile || tablet) {
+        setLeftOpen((prevLeft) => {
+          if (prevLeft && rightOpen) return false
+          return prevLeft
+        })
+      }
     }
-    mq.addEventListener?.('change', onChange)
-    return () => mq.removeEventListener?.('change', onChange)
-  }, [])
+    mqMobile.addEventListener?.('change', syncBreakpoints)
+    mqTablet.addEventListener?.('change', syncBreakpoints)
+    return () => {
+      mqMobile.removeEventListener?.('change', syncBreakpoints)
+      mqTablet.removeEventListener?.('change', syncBreakpoints)
+    }
+  }, [rightOpen])
+
+  // Keep the 3D camera optical center aligned to the unobstructed map area when panels/sheets are open
+  useEffect(() => {
+    const engine = engineRef.current
+    if (!engine) return
+    if (cleanHud || showOpening) {
+      engine.setViewportInsets({ left: 0, right: 0, bottom: 0 })
+      return
+    }
+    if (isMobileViewport) {
+      const isShortLandscape = typeof window !== 'undefined' && window.innerHeight <= 520 && window.innerWidth > window.innerHeight
+      if (isShortLandscape) {
+        engine.setViewportInsets({
+          left: leftOpen ? 260 : 0,
+          right: rightOpen ? 260 : 0,
+          bottom: tourState?.active ? 68 : 0,
+        })
+      } else {
+        const sheetPx = leftOpen || rightOpen ? (sheetExpanded ? 340 : 220) : 0
+        const tourPx = tourState?.active ? 115 : 0
+        engine.setViewportInsets({ left: 0, right: 0, bottom: Math.max(sheetPx, tourPx) })
+      }
+    } else {
+      const drawerW = isTabletViewport ? 310 : 352
+      engine.setViewportInsets({
+        left: leftOpen ? drawerW : 0,
+        right: rightOpen ? drawerW : 0,
+        bottom: tourState?.active ? 72 : 0,
+      })
+    }
+  }, [leftOpen, rightOpen, cleanHud, showOpening, isMobileViewport, isTabletViewport, sheetExpanded, tourState?.active])
+
+  // Escape closes open drawers cleanly on desktop/tablet
+  useEffect(() => {
+    const onEsc = (e) => {
+      if (e.key === 'Escape') {
+        if (rightOpen) setRightOpen(false)
+        else if (leftOpen) setLeftOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [leftOpen, rightOpen])
 
   const handleLocationSelected = useCallback(
     (loc) => {
@@ -95,7 +159,7 @@ export default function KnownWorld() {
         setRightTab('dossier')
         setSheetExpanded(false)
         setRightOpen(true)
-        if (window.innerWidth <= 768) {
+        if (window.innerWidth <= 1180) {
           setLeftOpen(false)
         }
       }
@@ -146,6 +210,8 @@ export default function KnownWorld() {
         eraId,
         chronologyStep,
         lightingMode,
+        viewMode,
+        displaySettings,
         discoveredIds: Array.from(discoveredIds),
         callbacks: {
           onSelectLocation: handleLocationSelected,
@@ -235,21 +301,21 @@ export default function KnownWorld() {
   const handleSelectContinent = (c) => {
     soundEngine.playClick?.()
     engineRef.current?.flyToCoords({ lat: c.lat, lon: c.lon, distance: c.distance, tilt: c.tilt, yaw: 0 })
-    if (window.innerWidth <= 768) setLeftOpen(false)
+    if (window.innerWidth < 768) setLeftOpen(false)
   }
 
   const handleSelectRegion = (reg) => {
     soundEngine.playClick?.()
     engineRef.current?.flyToCoords({ lat: reg.lat, lon: reg.lon, distance: reg.distance, tilt: 0.42, yaw: 0 })
-    if (window.innerWidth <= 768) setLeftOpen(false)
+    if (window.innerWidth < 768) setLeftOpen(false)
   }
 
   const handleSelectLocationFromList = (loc) => {
     soundEngine.playClick?.()
     engineRef.current?.enterFreeExploration()
     handleLocationSelected(loc)
-    engineRef.current?.flyToLocation(loc.id, false)
-    if (window.innerWidth <= 768) setLeftOpen(false)
+    engineRef.current?.flyToLocation(loc.id, true)
+    if (window.innerWidth < 1180) setLeftOpen(false)
   }
 
   const handleFollowRiver = (riverId) => {
@@ -273,7 +339,7 @@ export default function KnownWorld() {
   const handleExploreLocation = (locId) => {
     soundEngine.playTransition?.()
     engineRef.current?.flyToLocation(locId, true)
-    if (window.innerWidth <= 768) setRightOpen(false)
+    if (window.innerWidth < 768) setRightOpen(false)
   }
 
   const handleReturnContinent = (continentName) => {
@@ -310,6 +376,27 @@ export default function KnownWorld() {
     soundEngine.playClick?.()
     setLightingMode(mode)
     engineRef.current?.setLightingMode(mode)
+  }
+
+  const handleChangeViewMode = (mode) => {
+    soundEngine.playClick?.()
+    setViewMode(mode)
+    engineRef.current?.setViewMode(mode)
+  }
+
+  const handleChangeDisplaySettings = (patch) => {
+    setDisplaySettings((prev) => {
+      const next = { ...prev, ...patch }
+      engineRef.current?.setDisplaySettings(next)
+      return next
+    })
+  }
+
+  const handleResetDisplaySettings = () => {
+    soundEngine.playClick?.()
+    const defaults = { ...DEFAULT_DISPLAY_SETTINGS }
+    setDisplaySettings(defaults)
+    engineRef.current?.setDisplaySettings(defaults)
   }
 
   const handleToggleTour = () => {
@@ -374,7 +461,10 @@ export default function KnownWorld() {
   }
 
   return (
-    <div ref={rootRef} className={`kw-root ${isMobileViewport ? 'kw-root--mobile' : ''}`}>
+    <div
+      ref={rootRef}
+      className={`kw-root ${isMobileViewport ? 'kw-root--mobile' : ''} ${isTabletViewport ? 'kw-root--tablet' : ''}`}
+    >
       {/* Live Full-Screen Flat 3D Geographical Map Canvas */}
       <div ref={canvasHostRef} className="kw-viewport" aria-label="Interactive Flat 3D Known World Geographical Map" />
 
@@ -415,7 +505,7 @@ export default function KnownWorld() {
               <button
                 key={lbl.id}
                 type="button"
-                className={`kw-label kw-label--landmark ${lbl.kind === 'secret' ? 'kw-label--secret' : ''} ${lbl.selected ? 'selected' : ''}`}
+                className={`kw-label kw-label--landmark ${lbl.kind === 'child' ? 'kw-label--child' : ''} ${lbl.kind === 'secret' ? 'kw-label--secret' : ''} ${lbl.selected ? 'selected' : ''}`}
                 style={{ left: `${lbl.x}px`, top: `${lbl.y}px` }}
                 onClick={() => {
                   soundEngine.playClick?.()
@@ -498,6 +588,18 @@ export default function KnownWorld() {
             setRightOpen((v) => (rightTab === 'layers' ? !v : true))
           }}
           onSelectSearchLocation={handleSelectLocationFromList}
+          explore360={Boolean(telemetry.explore360)}
+          orbitActive={Boolean(telemetry.orbitActive)}
+          onToggleExplore360={() => {
+            soundEngine.playClick?.()
+            engineRef.current?.toggleExplore360Mode()
+          }}
+          onToggleOrbit={() => {
+            soundEngine.playClick?.()
+            engineRef.current?.toggleArchitecturalOrbit()
+          }}
+          onRotateLeft={() => engineRef.current?.rotateLeft()}
+          onRotateRight={() => engineRef.current?.rotateRight()}
           onZoomIn={() => engineRef.current?.zoomIn()}
           onZoomOut={() => engineRef.current?.zoomOut()}
           onResetNorth={() => engineRef.current?.resetNorth()}
@@ -514,14 +616,23 @@ export default function KnownWorld() {
           tourActive={tourActive}
           lightingMode={lightingMode}
           isFullscreen={isFullscreen}
+          supportsFullscreen={deviceProfile.supportsFullscreen}
           onExit={() => navigateRealm('/map')}
           onToggleLeft={() => {
             soundEngine.playClick?.()
-            setLeftOpen((v) => !v)
+            setLeftOpen((v) => {
+              const next = !v
+              if (next && isTabletViewport) setRightOpen(false)
+              return next
+            })
           }}
           onToggleRight={() => {
             soundEngine.playClick?.()
-            setRightOpen((v) => !v)
+            setRightOpen((v) => {
+              const next = !v
+              if (next && isTabletViewport) setLeftOpen(false)
+              return next
+            })
           }}
           onToggleCleanHud={() => {
             soundEngine.playClick?.()
@@ -587,7 +698,10 @@ export default function KnownWorld() {
           chronologyStep={chronologyStep}
           quality={quality}
           lightingMode={lightingMode}
+          viewMode={viewMode}
+          displaySettings={displaySettings}
           onClose={() => setRightOpen(false)}
+          onSelectLocation={handleSelectLocationFromList}
           onExploreLocation={handleExploreLocation}
           onReturnPrevious={() => {
             soundEngine.playClick?.()
@@ -603,6 +717,9 @@ export default function KnownWorld() {
             setQuality(q)
           }}
           onChangeLighting={handleCycleLighting}
+          onChangeViewMode={handleChangeViewMode}
+          onChangeDisplaySettings={handleChangeDisplaySettings}
+          onResetDisplaySettings={handleResetDisplaySettings}
           onOpenClassicMap={() => navigateRealm('/map')}
           onOpenHouse={(houseId) => navigateRealm(`/houses/${houseId}`)}
         />
@@ -614,12 +731,22 @@ export default function KnownWorld() {
           telemetry={telemetry}
           cleanHud={cleanHud}
           dimmed={hudDimmed}
+          viewMode={viewMode}
+          onChangeViewMode={handleChangeViewMode}
+          onToggleExplore360={() => {
+            soundEngine.playClick?.()
+            engineRef.current?.toggleExplore360Mode()
+          }}
           onZoomIn={() => engineRef.current?.zoomIn()}
           onZoomOut={() => engineRef.current?.zoomOut()}
           onTiltUp={() => engineRef.current?.tiltUp()}
           onTiltDown={() => engineRef.current?.tiltDown()}
           onRotateLeft={() => engineRef.current?.rotateLeft()}
           onRotateRight={() => engineRef.current?.rotateRight()}
+          onToggleOrbit={() => {
+            soundEngine.playClick?.()
+            engineRef.current?.toggleArchitecturalOrbit()
+          }}
           onResetNorth={() => engineRef.current?.resetNorth()}
           onReturnWorld={handleReturnWorld}
         />

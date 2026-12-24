@@ -124,7 +124,7 @@ export default function Home() {
                 Dive Into the <em>Known World</em>
               </h2>
               <p style={{ color: 'var(--parchment)', fontSize: 16, fontStyle: 'italic', lineHeight: 1.7, marginBottom: 24 }}>
-                Explore the lands of ice and fire through an immersive three-dimensional geographical experience. Pan across a flat 3D relief map of Westeros, Essos, Sothoryos, and Ulthos as mountain ranges, flowing rivers, forests, and 79 legendary castles and landmarks physically rise from the terrain.
+                Explore the lands of ice and fire through an immersive three-dimensional geographical experience. Pan across a flat 3D relief map of Westeros, Essos, Sothoryos, and Ulthos as mountain ranges, flowing rivers, forests, and 90 uniquely modeled castles, cities, and landmarks physically rise from the terrain.
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                 <button type="button" className="btn-forged" onClick={() => navigateRealm('/known-world')}>

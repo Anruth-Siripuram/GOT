@@ -15,24 +15,32 @@ import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations'
 // never drown or spike through a castle's courtyard or rising emergence animation.
 // Open-water geographical sites (jade-sea, gods-eye) are excluded so they remain genuine water bodies.
 const LANDMARK_TERRACES = KNOWN_WORLD_LOCATIONS.filter(
-  (loc) => loc.id !== 'jade-sea' && loc.id !== 'gods-eye'
+  (loc) => !loc.parentId && loc.id !== 'jade-sea' && loc.id !== 'gods-eye'
 ).map((loc) => {
-  const isWide =
-    loc.id === 'the-wall' ||
+  const isMetropolis =
+    loc.id === 'oldtown' ||
     loc.id === 'kings-landing' ||
+    loc.id === 'braavos' ||
+    loc.id === 'vaes-dothrak'
+  const isWide =
+    isMetropolis ||
+    loc.id === 'the-wall' ||
     loc.id === 'harrenhal' ||
     loc.id === 'winterfell' ||
     loc.id === 'braavos' ||
     loc.id === 'valyria' ||
     loc.id === 'five-forts' ||
-    loc.id === 'oldtown' ||
-    loc.id === 'volantis'
+    loc.id === 'volantis' ||
+    loc.id === 'white-harbor' ||
+    loc.id === 'pentos' ||
+    loc.id === 'qarth' ||
+    loc.id === 'meereen'
   return {
     id: loc.id,
     lat: loc.lat,
     lon: loc.lon,
-    padDeg: isWide ? 1.05 : 0.78,
-    flattenDeg: isWide ? 1.85 : 1.35,
+    padDeg: isMetropolis ? 1.32 : isWide ? 1.05 : 0.78,
+    flattenDeg: isMetropolis ? 2.25 : isWide ? 1.85 : 1.35,
   }
 })
 
@@ -315,7 +323,7 @@ function computeNaturalAlbedo(lat, lon, sample) {
     }
     if (lat > 64) {
       const ice = Math.min(1, (lat - 64) / 14) * (0.45 + 0.55 * fbm(lon * 0.28, lat * 0.28, 3))
-      col = lerpColor(col, [188, 206, 220], ice * 0.65)
+      col = lerpColor(col, [158, 178, 194], ice * 0.6)
     }
     return col
   }
@@ -329,52 +337,55 @@ function computeNaturalAlbedo(lat, lon, sample) {
   let col
 
   if (sample.biomeBias === 'volcanic' || (sample.isSmokingSea && sample.isLand)) {
-    col = lerpColor([28, 26, 28], [58, 49, 46], micro)
-    if (sample.isSmokingSea && micro > 0.62) {
-      col = lerpColor(col, [178, 70, 26], (micro - 0.62) * 2.5)
+    col = lerpColor([40, 36, 39], [72, 62, 58], micro)
+    if (sample.isSmokingSea && micro > 0.64) {
+      col = lerpColor(col, [146, 54, 22], (micro - 0.64) * 2.2)
     }
   } else if (sample.biomeBias === 'shadow' || (lon > 102 && lat < -6)) {
-    col = lerpColor([26, 29, 32], [50, 54, 52], micro)
+    col = lerpColor([38, 42, 46], [64, 68, 66], micro)
   } else if (sample.isMarsh) {
     // The Neck marshlands: bog moss, dark peat & grey-green reeds
-    col = lerpColor([40, 52, 42], [66, 76, 56], micro)
+    col = lerpColor([42, 54, 44], [68, 78, 58], micro)
   } else if (sample.biomeBias === 'jungle') {
-    col = lerpColor([25, 54, 32], [48, 76, 42], micro)
+    col = lerpColor([28, 56, 34], [52, 78, 44], micro)
   } else if (sample.biomeBias === 'tropical') {
-    col = lerpColor([46, 80, 46], [78, 104, 58], micro)
+    col = lerpColor([48, 80, 48], [78, 104, 58], micro)
   } else if (sample.biomeBias === 'iron') {
-    col = lerpColor([52, 58, 60], [78, 82, 76], micro)
+    col = lerpColor([60, 66, 70], [88, 92, 88], micro)
   } else if (lat > 51 || sample.biomeBias === 'snow') {
-    const snowMix = Math.min(1, Math.max(0, (lat - 49) / 14 + micro * 0.35))
-    col = lerpColor([74, 84, 88], [218, 228, 236], snowMix)
+    // Preserves crisp rocky/frost grain in northern snowlands so snow never clips to flat white
+    const snowMix = Math.min(0.86, Math.max(0, (lat - 49) / 14 + micro * 0.3))
+    const snowShade = lerpColor([148, 162, 174], [186, 198, 208], micro)
+    col = lerpColor([76, 86, 92], snowShade, snowMix)
   } else if (lat > 34 && lon < -24) {
-    const pine = [38, 56, 42]
-    const tundra = [96, 106, 98]
-    const frost = [188, 200, 208]
+    const pine = [40, 58, 44]
+    const tundra = [94, 104, 96]
+    const frost = lerpColor([144, 158, 168], [174, 186, 196], micro)
     col = lerpColor(pine, tundra, micro)
     const northFrost = Math.max(0, (lat - 38.5) / 14)
-    col = lerpColor(col, frost, northFrost * (0.45 + 0.55 * elev))
+    col = lerpColor(col, frost, northFrost * (0.42 + 0.48 * elev))
   } else if ((lat < -1 && lon < -24) || (lon > 34 && lon < 68 && lat < 8)) {
-    const sand = [168, 138, 96]
-    const redRock = [128, 84, 56]
+    const sand = [154, 126, 88]
+    const redRock = [118, 78, 52]
     col = lerpColor(redRock, sand, micro)
   } else if (lon > 12 && lon < 68 && lat >= 8 && lat < 38) {
-    const steppeDark = [94, 88, 54]
-    const steppeGold = [142, 128, 80]
+    const steppeDark = [88, 82, 52]
+    const steppeGold = [132, 118, 76]
     col = lerpColor(steppeDark, steppeGold, micro)
   } else {
     const forest = [45, 68, 41]
-    const meadow = [88, 108, 63]
+    const meadow = [86, 106, 62]
     col = lerpColor(forest, meadow, micro)
   }
 
   if (elev > 0.5) {
     const rockT = Math.min(1, (elev - 0.5) / 0.32)
-    col = lerpColor(col, [106, 99, 90], rockT * 0.85)
+    col = lerpColor(col, [104, 98, 90], rockT * 0.82)
   }
   if (elev > 0.76) {
     const peakT = Math.min(1, (elev - 0.76) / 0.25)
-    col = lerpColor(col, [226, 234, 240], peakT * 0.92)
+    const peakSnow = lerpColor([164, 176, 186], [192, 204, 214], micro)
+    col = lerpColor(col, peakSnow, peakT * 0.85)
   }
 
   if (sample.coastDist < 0.75) {

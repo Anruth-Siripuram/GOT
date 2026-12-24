@@ -1,31 +1,37 @@
-// Complete 3D Geographical River Network & Bridges System
-// Builds actual terrain-hugging variable-width river ribbon meshes (narrow mountain source ->
-// broad coastal estuary) with animated flowing water highlights and arched stone bridges.
+// Complete 3D Geographical River Network, Deltas, Waterfalls & Arched Stone Bridges System
+// Renders variable-width flowing river ribbons with animated white-water rapids, estuary deltas,
+// multi-pier medieval stone bridges with glowing lanterns, and scrolling animated waterfall cascades.
 
 import * as THREE from 'three'
-import { WORLD_RIVERS, lonLatToXZ } from '../data/knownWorldGeography'
+import { WORLD_RIVERS, WORLD_WATERFALLS, lonLatToXZ } from '../data/knownWorldGeography'
 import { sampleSurfaceY } from './heightmapGenerator'
 
 function createRiverWaterTexture() {
   const c = document.createElement('canvas')
-  c.width = 128
+  c.width = 256
   c.height = 64
   const ctx = c.getContext('2d')
   const grad = ctx.createLinearGradient(0, 0, 0, 64)
-  grad.addColorStop(0, '#102d42')
-  grad.addColorStop(0.25, '#1e5070')
-  grad.addColorStop(0.5, '#2b6b8f')
-  grad.addColorStop(0.75, '#1e5070')
-  grad.addColorStop(1, '#102d42')
+  grad.addColorStop(0, '#0a2233')
+  grad.addColorStop(0.2, '#174868')
+  grad.addColorStop(0.5, '#2b6f94')
+  grad.addColorStop(0.8, '#174868')
+  grad.addColorStop(1, '#0a2233')
   ctx.fillStyle = grad
-  ctx.fillRect(0, 0, 128, 64)
+  ctx.fillRect(0, 0, 256, 64)
 
-  // Flowing sunlit shimmer streaks
-  for (let i = 0; i < 24; i++) {
-    const x = (i * 19) % 128
-    const y = 12 + ((i * 13) % 40)
-    ctx.fillStyle = 'rgba(182, 224, 245, 0.32)'
-    ctx.fillRect(x, y, 16, 2)
+  // Animated bright river currents & white-water rapids streaks
+  for (let i = 0; i < 64; i++) {
+    const x = (i * 23) % 256
+    const y = 7 + ((i * 17) % 50)
+    const w = 14 + (i % 4) * 8
+    ctx.fillStyle =
+      i % 5 === 0
+        ? 'rgba(225, 246, 255, 0.56)'
+        : i % 2 === 0
+          ? 'rgba(182, 228, 250, 0.36)'
+          : 'rgba(128, 196, 232, 0.24)'
+    ctx.fillRect(x, y, w, i % 5 === 0 ? 2.5 : 1.8)
   }
 
   const tex = new THREE.CanvasTexture(c)
@@ -35,19 +41,46 @@ function createRiverWaterTexture() {
   return tex
 }
 
+function createWaterfallTexture() {
+  const c = document.createElement('canvas')
+  c.width = 64
+  c.height = 128
+  const ctx = c.getContext('2d')
+  const grad = ctx.createLinearGradient(0, 0, 0, 128)
+  grad.addColorStop(0, '#eef8ff')
+  grad.addColorStop(0.5, '#b6dff7')
+  grad.addColorStop(1, '#ffffff')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 64, 128)
+  for (let i = 0; i < 36; i++) {
+    const x = (i * 11) % 64
+    const y = (i * 19) % 128
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)'
+    ctx.fillRect(x, y, 4, 24)
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  return tex
+}
+
 function buildRiverRibbonGeometry(river, dispScale) {
   const ctrl = river.path.map(([lon, lat]) => {
     const xz = lonLatToXZ(lon, lat)
-    const y = Math.max(0.14, sampleSurfaceY(lat, lon, dispScale) + 0.08)
+    const y = Math.max(0.15, sampleSurfaceY(lat, lon, dispScale) + 0.085)
     return new THREE.Vector3(xz.x, y, xz.z)
   })
   const curve = new THREE.CatmullRomCurve3(ctrl)
-  const steps = Math.max(24, river.path.length * 10)
+  const steps = Math.max(30, river.path.length * 12)
   const pts = curve.getPoints(steps)
 
   const positions = []
   const uvs = []
   const indices = []
+
+  const isDeltaRiver =
+    river.id === 'rhoyne' || river.id === 'mander' || river.id === 'trident-green' || river.id === 'greenblood'
 
   for (let i = 0; i < pts.length; i++) {
     const t = i / (pts.length - 1)
@@ -55,16 +88,15 @@ function buildRiverRibbonGeometry(river, dispScale) {
     const prev = pts[Math.max(0, i - 1)]
     const next = pts[Math.min(pts.length - 1, i + 1)]
     const tangent = next.clone().sub(prev).normalize()
-    // Perpendicular right vector on XZ plane
     const right = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize()
 
-    // Natural river widening from narrow source (0.45x) to wide estuary/delta (1.45x)
-    const halfW = (river.width || 0.4) * (0.45 + t * 1.0) * 0.5
+    const deltaFlare = isDeltaRiver && t > 0.78 ? 1 + (t - 0.78) * 3.4 : 1
+    const halfW = (river.width || 0.42) * (0.48 + t * 1.08) * deltaFlare * 0.5
     const leftPt = p.clone().addScaledVector(right, -halfW)
     const rightPt = p.clone().addScaledVector(right, halfW)
 
     positions.push(leftPt.x, leftPt.y, leftPt.z, rightPt.x, rightPt.y, rightPt.z)
-    uvs.push(t * 8, 0, t * 8, 1)
+    uvs.push(t * 10, 0, t * 10, 1)
 
     if (i < pts.length - 1) {
       const base = i * 2
@@ -85,31 +117,67 @@ export function createRiverSystem(worldGroup) {
   worldGroup.add(group)
 
   const waterTex = createRiverWaterTexture()
+  const waterfallTex = createWaterfallTexture()
   const riverMat = new THREE.MeshPhysicalMaterial({
     map: waterTex,
-    roughness: 0.18,
-    metalness: 0.16,
-    clearcoat: 0.65,
+    roughness: 0.26,
+    metalness: 0.14,
+    clearcoat: 0.34,
+    clearcoatRoughness: 0.24,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.9,
     side: THREE.DoubleSide,
   })
 
-  const bridgeMat = new THREE.MeshStandardMaterial({ color: '#75726b', roughness: 0.88 })
-  const bridgeGeo = new THREE.BoxGeometry(0.95, 0.16, 0.34)
+  const bridgeMat = new THREE.MeshStandardMaterial({ color: '#7d776d', roughness: 0.88 })
+  const bridgeLanternMat = new THREE.MeshStandardMaterial({
+    color: '#d99e44',
+    emissive: '#e09830',
+    emissiveIntensity: 0.72,
+    roughness: 0.4,
+  })
+  const bridgeDeckGeo = new THREE.BoxGeometry(1.12, 0.16, 0.36)
+  const bridgeParapetGeo = new THREE.BoxGeometry(1.12, 0.09, 0.055)
+  const bridgePierGeo = new THREE.CylinderGeometry(0.08, 0.11, 0.34, 6)
+  const bridgeLanternGeo = new THREE.SphereGeometry(0.036, 6, 5)
+
+  const waterfallMat = new THREE.MeshBasicMaterial({
+    map: waterfallTex,
+    color: '#bdd9eb',
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  })
+  const foamMat = new THREE.MeshBasicMaterial({
+    color: '#cce2ef',
+    transparent: true,
+    opacity: 0.38,
+    depthWrite: false,
+  })
+
   const riverGeos = []
   const bridgesGroup = new THREE.Group()
-  group.add(bridgesGroup)
+  const waterfallsGroup = new THREE.Group()
+  const waterfallPlumes = []
+  const waterfallGeos = []
+  group.add(bridgesGroup, waterfallsGroup)
 
   function rebuild(dispScale) {
-    while (group.children.length > 1) {
-      group.remove(group.children[1])
+    while (group.children.length > 2) {
+      group.remove(group.children[2])
     }
     while (bridgesGroup.children.length > 0) {
       bridgesGroup.remove(bridgesGroup.children[0])
     }
+    while (waterfallsGroup.children.length > 0) {
+      waterfallsGroup.remove(waterfallsGroup.children[0])
+    }
+    waterfallPlumes.length = 0
     for (const g of riverGeos) g.dispose()
+    for (const g of waterfallGeos) g.dispose()
     riverGeos.length = 0
+    waterfallGeos.length = 0
 
     for (const river of WORLD_RIVERS) {
       const geo = buildRiverRibbonGeometry(river, dispScale)
@@ -118,37 +186,89 @@ export function createRiverSystem(worldGroup) {
       mesh.receiveShadow = true
       group.add(mesh)
 
-      // Place arched stone bridges at documented river crossings
       for (const [bLon, bLat] of river.bridges || []) {
         const xz = lonLatToXZ(bLon, bLat)
-        const y = Math.max(0.24, sampleSurfaceY(bLat, bLon, dispScale) + 0.18)
-        const bMesh = new THREE.Mesh(bridgeGeo, bridgeMat)
-        bMesh.position.set(xz.x, y, xz.z)
-        bMesh.castShadow = true
-        bridgesGroup.add(bMesh)
+        const y = Math.max(0.26, sampleSurfaceY(bLat, bLon, dispScale) + 0.2)
+        const bg = new THREE.Group()
+        bg.position.set(xz.x, y, xz.z)
+
+        const deck = new THREE.Mesh(bridgeDeckGeo, bridgeMat)
+        deck.castShadow = true
+        const p1 = new THREE.Mesh(bridgeParapetGeo, bridgeMat)
+        p1.position.set(0, 0.11, 0.15)
+        const p2 = new THREE.Mesh(bridgeParapetGeo, bridgeMat)
+        p2.position.set(0, 0.11, -0.15)
+        const pierL = new THREE.Mesh(bridgePierGeo, bridgeMat)
+        pierL.position.set(-0.34, -0.16, 0)
+        const pierR = new THREE.Mesh(bridgePierGeo, bridgeMat)
+        pierR.position.set(0.34, -0.16, 0)
+        const lantL = new THREE.Mesh(bridgeLanternGeo, bridgeLanternMat)
+        lantL.position.set(-0.48, 0.18, 0.15)
+        const lantR = new THREE.Mesh(bridgeLanternGeo, bridgeLanternMat)
+        lantR.position.set(0.48, 0.18, -0.15)
+
+        bg.add(deck, p1, p2, pierL, pierR, lantL, lantR)
+        bridgesGroup.add(bg)
       }
+    }
+
+    // Animated multi-plane waterfalls with scrolling foam texture & spray plumes
+    for (const wf of WORLD_WATERFALLS || []) {
+      const xz = lonLatToXZ(wf.lon, wf.lat)
+      const baseY = sampleSurfaceY(wf.lat, wf.lon, dispScale)
+      const ribbonGeo = new THREE.PlaneGeometry(0.24, wf.height * 0.85)
+      const foamGeo = new THREE.SphereGeometry(0.28, 9, 7)
+      waterfallGeos.push(ribbonGeo, foamGeo)
+
+      const ribbonA = new THREE.Mesh(ribbonGeo, waterfallMat)
+      ribbonA.position.set(xz.x, baseY + wf.height * 0.42, xz.z)
+      const ribbonB = new THREE.Mesh(ribbonGeo, waterfallMat)
+      ribbonB.position.set(xz.x, baseY + wf.height * 0.42, xz.z)
+      ribbonB.rotation.y = Math.PI * 0.5
+
+      const foam = new THREE.Mesh(foamGeo, foamMat)
+      foam.scale.set(1.4, 0.5, 1.4)
+      foam.position.set(xz.x, baseY + 0.14, xz.z)
+      waterfallsGroup.add(ribbonA, ribbonB, foam)
+      waterfallPlumes.push(foam)
     }
   }
 
   let lastDisp = -1
+  let elapsed = 0
 
   function update(dt, dispScale, easedEmergence, reducedMotion) {
+    elapsed += dt
     if (!reducedMotion) {
-      waterTex.offset.x = (waterTex.offset.x - dt * 0.32) % 1
+      waterTex.offset.x = (waterTex.offset.x - dt * 0.4) % 1
+      waterfallTex.offset.y = (waterfallTex.offset.y + dt * 1.15) % 1
+      for (let i = 0; i < waterfallPlumes.length; i++) {
+        const pulse = 0.86 + Math.sin(elapsed * 4.8 + i * 1.7) * 0.18
+        waterfallPlumes[i].scale.set(1.4 * pulse, 0.5 * pulse, 1.4 * pulse)
+      }
     }
     if (Math.abs(dispScale - lastDisp) > 0.08) {
       lastDisp = dispScale
       rebuild(dispScale)
     }
-    bridgesGroup.visible = easedEmergence > 0.32
+    bridgesGroup.visible = easedEmergence > 0.28
+    waterfallsGroup.visible = easedEmergence > 0.36
   }
 
   function dispose() {
     for (const g of riverGeos) g.dispose()
+    for (const g of waterfallGeos) g.dispose()
     waterTex.dispose()
+    waterfallTex.dispose()
     riverMat.dispose()
-    bridgeGeo.dispose()
+    bridgeDeckGeo.dispose()
+    bridgeParapetGeo.dispose()
+    bridgePierGeo.dispose()
+    bridgeLanternGeo.dispose()
     bridgeMat.dispose()
+    bridgeLanternMat.dispose()
+    waterfallMat.dispose()
+    foamMat.dispose()
   }
 
   return {
