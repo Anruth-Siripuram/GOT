@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ArrowLeft, Swords, Users, BookOpen, Quote, Crown, ScrollText } from 'lucide-react'
 import { getCharacterById } from '../data/characters'
+import { getCharacterRepresentation } from '../data/characterRepresentations'
 import { BATTLES } from '../data/battles'
 import { useRealm } from '../systems/RealmContext'
 import { soundEngine } from '../systems/sound'
 import Sigil from '../components/Sigil/Sigil'
+import CharacterComparison from '../components/CharacterVisuals/CharacterComparison'
 
 const DOSSIER_TABS = [
   { id: 'overview', label: 'OVERVIEW', icon: ScrollText },
@@ -19,6 +21,7 @@ const DOSSIER_TABS = [
 export default function CharacterDetail() {
   const { id } = useParams()
   const character = getCharacterById(id)
+  const representation = getCharacterRepresentation(id)
   const { navigateRealm, chronicle } = useRealm()
   const [activeTab, setActiveTab] = useState('overview')
   const [introDone, setIntroDone] = useState(() => chronicle.settings.reducedMotion || chronicle.settings.animations === 'low')
@@ -107,8 +110,16 @@ export default function CharacterDetail() {
               <h1 className="chronicle-title" style={{ textAlign: 'left', marginBottom: 6 }}>
                 {character.name}
               </h1>
-              <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.3em', color: 'var(--gold)', margin: 0 }}>
+              {character.alternateNames?.length > 0 && (
+                <p style={{ fontSize: 13.5, fontStyle: 'italic', color: 'var(--ash-dim)', margin: '0 0 6px' }}>
+                  Also known as: {character.alternateNames.join(' · ')}
+                </p>
+              )}
+              <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.26em', color: 'var(--gold)', margin: '0 0 6px' }}>
                 {character.house.toUpperCase()} · {character.region.toUpperCase()}
+              </p>
+              <p style={{ fontSize: 14, color: 'var(--ash)', margin: 0 }}>
+                <strong style={{ color: 'var(--parchment)' }}>{character.titles[0]}</strong> · {character.allegiance} · {character.status}
               </p>
             </div>
           </div>
@@ -134,6 +145,9 @@ export default function CharacterDetail() {
             })}
           </div>
         </div>
+
+        {/* Prominent Dual Visual Identity Comparison: TV Series vs. Book Canon */}
+        <CharacterComparison key={character.id} character={character} representation={representation} />
 
         {/* Active Tab Body */}
         <section className="manuscript-panel" style={{ minHeight: 280 }}>

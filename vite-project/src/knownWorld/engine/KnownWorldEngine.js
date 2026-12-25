@@ -96,7 +96,7 @@ export class KnownWorldEngine {
     })
     this.currentDpr = Math.min(window.devicePixelRatio || 1, this.budgets.maxDpr)
     this.renderer.setPixelRatio(this.currentDpr)
-    this.renderer.setSize(width, height)
+    this.renderer.setSize(width, height, false)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.0
@@ -220,11 +220,17 @@ export class KnownWorldEngine {
     this.resizeObserver = new ResizeObserver(() => this.handleResize())
     this.resizeObserver.observe(this.container)
 
+    this.resizeTimer = null
     this.onOrientationOrViewportChange = () => {
       this.handleResize()
       // Delayed second pass for iOS Safari / Android Chrome dynamic address-bar settling
-      setTimeout(() => this.handleResize(), 180)
+      if (this.resizeTimer) clearTimeout(this.resizeTimer)
+      this.resizeTimer = setTimeout(() => {
+        this.resizeTimer = null
+        this.handleResize()
+      }, 180)
     }
+    window.addEventListener('resize', this.onOrientationOrViewportChange)
     window.addEventListener('orientationchange', this.onOrientationOrViewportChange)
     window.visualViewport?.addEventListener('resize', this.onOrientationOrViewportChange)
 
@@ -278,7 +284,7 @@ export class KnownWorldEngine {
     this.camera.fov = computeResponsiveFov(aspect)
     this.applyCameraViewOffset(w, h)
     this.camera.updateProjectionMatrix()
-    this.renderer.setSize(w, h)
+    this.renderer.setSize(w, h, false)
   }
 
   raycastLandmark(clientX, clientY) {
@@ -727,6 +733,15 @@ export class KnownWorldEngine {
     if (this.disposed || this.contextLost || this.pausedByVisibility) return
     this.rafId = requestAnimationFrame(this.loop)
 
+    // Guarantee drawing buffer & camera aspect always stay synced with container dimensions
+    if (this.container) {
+      const cw = Math.max(1, this.container.clientWidth)
+      const ch = Math.max(1, this.container.clientHeight)
+      if (cw !== this.lastWidth || ch !== this.lastHeight) {
+        this.handleResize()
+      }
+    }
+
     const now = performance.now()
     const rawDt = (now - this.lastTime) / 1000
     const dt = Math.min(0.05, Math.max(0.001, rawDt))
@@ -859,7 +874,9 @@ export class KnownWorldEngine {
   dispose() {
     this.disposed = true
     if (this.rafId) cancelAnimationFrame(this.rafId)
+    if (this.resizeTimer) clearTimeout(this.resizeTimer)
     document.removeEventListener('visibilitychange', this.onVisibilityChange)
+    window.removeEventListener('resize', this.onOrientationOrViewportChange)
     window.removeEventListener('orientationchange', this.onOrientationOrViewportChange)
     window.visualViewport?.removeEventListener('resize', this.onOrientationOrViewportChange)
     this.renderer?.domElement?.removeEventListener('webglcontextlost', this.onContextLost)

@@ -39,7 +39,8 @@ function buildIndex() {
     ...CHARACTERS.map((c) => ({
       id: `char-${c.id}`,
       label: c.name,
-      meta: `${c.title} · House ${c.house?.toUpperCase?.() || c.allegiance}`,
+      meta: `${c.titles?.[0] || c.category} · ${c.house || c.allegiance}`,
+      keywords: [c.region, c.category, ...(c.alternateNames || []), ...(c.titles || [])].filter(Boolean).join(' '),
       path: `/characters/${c.id}`,
       category: 'Characters',
     })),
