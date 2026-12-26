@@ -8,8 +8,8 @@ import {
   MAP_BOUNDS,
   MOUNTAIN_RANGES,
   WORLD_RIVERS,
-} from '../data/knownWorldGeography'
-import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations'
+} from '../data/knownWorldGeography.js'
+import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations.js'
 
 // Precompute landmark terrace footprints so mountains, lakes, rivers & coastline jitter
 // never drown or spike through a castle's courtyard or rising emergence animation.

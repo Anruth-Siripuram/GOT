@@ -143,6 +143,15 @@ export function createRoadSystem(worldGroup) {
   const roadGeos = []
   const roadMeshes = []
   let activeRoadId = null
+  let historicalRoadMask = null // null = Original Exploration Map (all roads visible!)
+
+  function setHistoricalRoadMask(mask) {
+    historicalRoadMask = mask || null
+    for (const mesh of roadMeshes) {
+      const rState = historicalRoadMask?.[mesh.userData.roadId]
+      mesh.visible = rState ? Boolean(rState.visible) : true
+    }
+  }
 
   function rebuild(dispScale) {
     while (group.children.length > 1) {
@@ -165,6 +174,10 @@ export function createRoadSystem(worldGroup) {
       mesh.userData.roadId = road.id
       mesh.userData.roadType = road.type
       mesh.receiveShadow = true
+      if (historicalRoadMask) {
+        const rState = historicalRoadMask[road.id]
+        mesh.visible = rState ? Boolean(rState.visible) : true
+      }
       group.add(mesh)
       roadMeshes.push(mesh)
 
@@ -226,6 +239,7 @@ export function createRoadSystem(worldGroup) {
   return {
     count: WORLD_ROADS.length,
     setHighlightedRoad,
+    setHistoricalRoadMask,
     update,
     dispose,
   }

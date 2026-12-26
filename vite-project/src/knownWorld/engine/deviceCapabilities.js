@@ -1,6 +1,37 @@
 // GPU-Aware & Memory-Conscious Device Capability Profiler for "DIVE INTO THE KNOWN WORLD"
 // Distinguishes entry-level phones, mid-range phones, flagship mobile GPUs, tablets & desktops
-// so high-end phones get crisp visuals while entry-level devices stay smooth and memory-safe.
+// and exposes 4 adaptive rendering profiles (Ultra, High, Balanced, Performance) + Auto mode.
+
+export const QUALITY_PROFILE_OPTIONS = [
+  { id: 'auto', label: 'Auto', shortLabel: 'Auto', desc: 'Adapts automatically to your GPU & screen' },
+  { id: 'ultra', label: 'Ultra', shortLabel: 'Ultra', desc: 'Max terrain mesh, 2K shadows & full FX' },
+  { id: 'high', label: 'High', shortLabel: 'High', desc: 'Detailed architecture, soft shadows & rich FX' },
+  { id: 'balanced', label: 'Balanced', shortLabel: 'Bal', desc: 'Optimized shadows & smooth historical animations' },
+  { id: 'performance', label: 'Performance', shortLabel: 'Perf', desc: 'Lightest GPU load for mobile & battery life' },
+]
+
+// Normalize legacy ('low' / 'medium') and new ('performance' / 'balanced' / 'auto') identifiers
+export function resolveEffectiveQuality(qualityMode, profile) {
+  if (!qualityMode || qualityMode === 'auto') {
+    return normalizeEngineQuality(profile?.recommendedQuality || 'high')
+  }
+  return normalizeEngineQuality(qualityMode)
+}
+
+export function normalizeEngineQuality(q) {
+  if (q === 'performance' || q === 'low') return 'low'
+  if (q === 'balanced' || q === 'medium') return 'medium'
+  if (q === 'ultra') return 'ultra'
+  return 'high'
+}
+
+export function qualityToDisplayLabel(q) {
+  const norm = normalizeEngineQuality(q)
+  if (norm === 'ultra') return 'Ultra'
+  if (norm === 'high') return 'High'
+  if (norm === 'medium') return 'Balanced'
+  return 'Performance'
+}
 
 export function detectDeviceProfile() {
   if (typeof window === 'undefined') {
@@ -10,6 +41,10 @@ export function detectDeviceProfile() {
       isTouch: false,
       isMobile: false,
       isTablet: false,
+      isFoldable: false,
+      isUltrawide: false,
+      isIOS: false,
+      isSafari: false,
       tier: 'desktop',
       recommendedQuality: 'high',
       maxDpr: 1.75,
@@ -31,7 +66,9 @@ export function detectDeviceProfile() {
     (navigator.maxTouchPoints || 0) > 0
 
   const ua = navigator.userAgent || ''
-  const isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1)
+  const isIOS =
+    /iPad|iPhone|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1)
   const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|Edg|FxiOS|Firefox/i.test(ua)
   const isMobileUA = /Android|iPhone|iPod|Mobile/i.test(ua)
   const isTabletUA = /iPad|Tablet/i.test(ua) || (isTouch && shortSide >= 680 && shortSide <= 1120)
@@ -146,8 +183,9 @@ export function detectDeviceProfile() {
 }
 
 // Compute adaptive rendering budgets for any (quality, deviceProfile) pair
-// Never removes geographical locations, monuments, buildings, or tour stops on any tier.
-export function resolveRenderBudgets(quality, profile) {
+// Preserves all 134 geographical locations, monuments, historical stages & storytelling on every tier.
+export function resolveRenderBudgets(qualityInput, profile) {
+  const quality = normalizeEngineQuality(qualityInput)
   const isMobile = Boolean(profile?.isMobile)
   const isTablet = Boolean(profile?.isTablet)
   const isLaptop = profile?.tier === 'laptop'
@@ -179,7 +217,33 @@ export function resolveRenderBudgets(quality, profile) {
             ? 1792
             : 1536
 
+  // Authoritative particle & historical FX scale consumed by DoomOfValyriaRenderer,
+  // HistoricalArmyRenderer, HistoricalSceneManager, HistoricalConstructionSystem & HistoricalDestructionSystem!
+  const maxParticleScale = isMobile
+    ? isLow
+      ? 0.4
+      : isMed
+        ? 0.56
+        : 0.78
+    : isTablet || isLaptop
+      ? isLow
+        ? 0.48
+        : isMed
+          ? 0.68
+          : isUltra
+            ? 1.0
+            : 0.86
+      : isLow
+        ? 0.52
+        : isMed
+          ? 0.74
+          : isUltra
+            ? 1.0
+            : 0.9
+
   return {
+    qualityProfileName: qualityToDisplayLabel(quality).toLowerCase(),
+    maxParticleScale,
     // Adaptive DPR: prevents GPU fill-rate stalls on 3x retina mobile or 4K/ultrawide displays
     maxDpr: isMobile
       ? isLow

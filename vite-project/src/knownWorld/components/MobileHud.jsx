@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   ArrowLeft,
+  Clock,
   Search,
   X,
   Play,
@@ -16,6 +17,7 @@ import {
   Minimize2,
   Eye,
   EyeOff,
+  Film,
   Map,
   Move3d,
   Orbit,
@@ -24,20 +26,30 @@ import {
 } from 'lucide-react'
 import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations'
 
+const MOBILE_HUD_TITLES = {
+  cinematic: 'Cinematic HUD — tap for Full Historical HUD',
+  full: 'Full Historical HUD — tap for Clean Cinematic View',
+  clean: 'Clean Cinematic View — tap to restore Cinematic HUD',
+}
+
 export default function MobileHud({
   zoomMeta,
   selectedLocation,
   discoveredIds,
   tourActive,
+  historyActive = false,
   leftOpen,
   rightOpen,
   rightTab,
+  hudMode = 'full',
   cleanHud,
   dimmed,
   isFullscreen,
   supportsFullscreen,
   onExit,
+  onCycleHudMode,
   onToggleCleanHud,
+  onToggleHistory,
   onToggleFullscreen,
   onToggleTour,
   onOpenAtlas,
@@ -58,6 +70,12 @@ export default function MobileHud({
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
 
+  const effectiveHudMode = hudMode || (cleanHud ? 'clean' : 'full')
+  const isClean = effectiveHudMode === 'clean'
+  const isCinematicHistory = Boolean(historyActive && effectiveHudMode === 'cinematic')
+  const handleEyeClick = onCycleHudMode || onToggleCleanHud
+  const EyeModeIcon = isClean ? Eye : isCinematicHistory ? Film : EyeOff
+
   const quickResults = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) {
@@ -74,7 +92,7 @@ export default function MobileHud({
   return (
     <>
       {/* Compact Mobile Top Bar */}
-      <header className={`kw-m-topbar ${cleanHud ? 'kw-topbar--minimal' : ''}`}>
+      <header className={`kw-m-topbar ${isClean ? 'kw-topbar--minimal' : ''}`}>
         <div className="kw-m-topbar-left">
           <button
             type="button"
@@ -84,34 +102,52 @@ export default function MobileHud({
           >
             <ArrowLeft size={16} />
           </button>
-          <div className="kw-m-brand">
-            <span className="kw-m-title">KNOWN WORLD</span>
-            {zoomMeta && <span className="kw-m-level">L{zoomMeta.level}</span>}
-          </div>
+          {!isClean && (
+            <div className="kw-m-brand">
+              <span className="kw-m-title">KNOWN WORLD</span>
+              {zoomMeta && <span className="kw-m-level">L{zoomMeta.level}</span>}
+            </div>
+          )}
         </div>
 
         <div className="kw-m-topbar-right">
-          {!cleanHud && (
+          {!isClean && (
             <>
               <button
                 type="button"
-                className={`kw-m-icon-btn ${searchOpen ? 'active' : ''}`}
-                onClick={() => setSearchOpen((v) => !v)}
-                aria-label={searchOpen ? 'Close search' : 'Search locations'}
-                aria-expanded={searchOpen}
+                className={`kw-m-icon-btn ${historyActive ? 'active' : ''}`}
+                onClick={onToggleHistory}
+                aria-label={historyActive ? 'Toggle Historical Timeline' : 'Open Historical Time Machine'}
+                title="Historical Time Machine"
               >
-                {searchOpen ? <X size={16} /> : <Search size={16} />}
+                <Clock size={15} />
               </button>
 
-              <button
-                type="button"
-                className={`kw-m-pill-btn ${tourActive ? 'active' : ''}`}
-                onClick={onToggleTour}
-                aria-label={tourActive ? 'Exit Cinematic Tour' : 'Start Complete World Tour'}
-              >
-                {tourActive ? <Square size={12} /> : <Play size={12} />}
-                <span>{tourActive ? 'Exit Tour' : 'Tour'}</span>
-              </button>
+              {!isCinematicHistory && (
+                <>
+                  <button
+                    type="button"
+                    className={`kw-m-icon-btn ${searchOpen ? 'active' : ''}`}
+                    onClick={() => setSearchOpen((v) => !v)}
+                    aria-label={searchOpen ? 'Close search' : 'Search locations'}
+                    aria-expanded={searchOpen}
+                  >
+                    {searchOpen ? <X size={16} /> : <Search size={16} />}
+                  </button>
+
+                  {tourActive && (
+                    <button
+                      type="button"
+                      className="kw-m-pill-btn active"
+                      onClick={onToggleTour}
+                      aria-label="Exit Cinematic Tour"
+                    >
+                      <Square size={12} />
+                      <span>Exit Tour</span>
+                    </button>
+                  )}
+                </>
+              )}
             </>
           )}
 
@@ -128,17 +164,20 @@ export default function MobileHud({
 
           <button
             type="button"
-            className={`kw-m-icon-btn ${cleanHud ? 'active' : ''}`}
-            onClick={onToggleCleanHud}
-            aria-label={cleanHud ? 'Show mobile controls' : 'Hide HUD for clean view'}
+            className={`kw-m-icon-btn ${isClean || isCinematicHistory ? 'active' : ''}`}
+            data-testid="kw-hud-mode-btn"
+            data-hud-mode={effectiveHudMode}
+            onClick={handleEyeClick}
+            aria-label={historyActive ? MOBILE_HUD_TITLES[effectiveHudMode] : isClean ? 'Show mobile controls' : 'Hide HUD for clean view'}
+            title={historyActive ? MOBILE_HUD_TITLES[effectiveHudMode] : isClean ? 'Show controls' : 'Clean view'}
           >
-            {cleanHud ? <Eye size={15} /> : <EyeOff size={15} />}
+            <EyeModeIcon size={15} />
           </button>
         </div>
       </header>
 
       {/* Collapsible Mobile Quick Search */}
-      {!cleanHud && searchOpen && (
+      {!isClean && !isCinematicHistory && searchOpen && (
         <div className="kw-m-search-drop" role="search" aria-label="Quick location search">
           <div className="kw-m-search-row">
             <Search size={14} className="kw-search-icon" aria-hidden="true" />
@@ -191,10 +230,10 @@ export default function MobileHud({
         </div>
       )}
 
-      {/* Right-Edge Thumb-Accessible Zoom Controls (hidden when a bottom sheet is open) */}
-      {!cleanHud && !sheetActive && (
+      {/* Right-Edge Thumb-Accessible Zoom Controls (hidden during clean view, open sheets, or Cinematic History) */}
+      {!isClean && !sheetActive && !isCinematicHistory && (
         <div
-          className={`kw-m-zoom-rail ${tourActive ? 'kw-m-zoom-rail--tour' : ''} ${dimmed ? 'kw-hud-dimmed' : ''}`}
+          className={`kw-m-zoom-rail ${tourActive || historyActive ? 'kw-m-zoom-rail--tour' : ''} ${dimmed ? 'kw-hud-dimmed' : ''}`}
           role="group"
           aria-label="Mobile Zoom and 360° Orientation Controls"
         >
@@ -240,8 +279,8 @@ export default function MobileHud({
         </div>
       )}
 
-      {/* Dedicated Bottom Mobile Exploration Dock (yields cleanly when Tour Bar is active) */}
-      {!cleanHud && !tourActive && (
+      {/* Dedicated Bottom Mobile Exploration Dock (yields cleanly when Tour Bar or Historical Mode is active) */}
+      {!isClean && !tourActive && !historyActive && (
         <nav className={`kw-m-dock ${dimmed ? 'kw-hud-dimmed' : ''}`} aria-label="Mobile Known World Navigation">
           <button
             type="button"

@@ -1,8 +1,10 @@
 import {
   ArrowLeft,
+  Clock,
   Compass,
   Eye,
   EyeOff,
+  Film,
   Maximize2,
   Minimize2,
   PanelLeft,
@@ -17,28 +19,57 @@ import {
 const LIGHT_ORDER = ['day', 'dusk', 'night']
 const LIGHT_LABELS = { day: 'Day', dusk: 'Dusk', night: 'Night' }
 
+const HUD_MODE_META = {
+  cinematic: {
+    label: 'Cinematic',
+    nextTitle: 'HUD Mode: Cinematic HUD — Click for Full Historical HUD',
+    aria: 'HUD Mode: Cinematic HUD. Switch to Full Historical HUD',
+  },
+  full: {
+    label: 'Full HUD',
+    nextTitle: 'HUD Mode: Full Historical HUD — Click for Clean Cinematic View',
+    aria: 'HUD Mode: Full Historical HUD. Switch to Clean Cinematic View',
+  },
+  clean: {
+    label: 'Restore HUD',
+    nextTitle: 'HUD Mode: Clean Cinematic View — Click to restore Cinematic HUD',
+    aria: 'HUD Mode: Clean Cinematic View. Restore HUD controls',
+  },
+}
+
 export default function WorldTopBar({
   zoomMeta,
   leftOpen,
   rightOpen,
+  hudMode = 'full',
   cleanHud,
   tourActive,
+  historyActive,
   lightingMode,
   isFullscreen,
   supportsFullscreen = true,
   onExit,
   onToggleLeft,
   onToggleRight,
+  onCycleHudMode,
   onToggleCleanHud,
   onToggleTour,
+  onToggleHistory,
   onCycleLighting,
   onToggleFullscreen,
 }) {
+  const effectiveHudMode = hudMode || (cleanHud ? 'clean' : 'full')
+  const isClean = effectiveHudMode === 'clean'
+  const isCinematicHistory = Boolean(historyActive && effectiveHudMode === 'cinematic')
   const LightIcon = lightingMode === 'night' ? Moon : lightingMode === 'dusk' ? Sunset : Sun
   const nextMode = LIGHT_ORDER[(LIGHT_ORDER.indexOf(lightingMode) + 1) % LIGHT_ORDER.length]
+  const hudMeta = HUD_MODE_META[effectiveHudMode] || HUD_MODE_META.full
+  const handleEyeClick = onCycleHudMode || onToggleCleanHud
+
+  const EyeModeIcon = isClean ? Eye : effectiveHudMode === 'cinematic' && historyActive ? Film : EyeOff
 
   return (
-    <header className={`kw-topbar ${cleanHud ? 'kw-topbar--minimal' : ''}`}>
+    <header className={`kw-topbar ${isClean ? 'kw-topbar--minimal' : ''} ${isCinematicHistory ? 'kw-topbar--cinematic' : ''}`}>
       <div className="kw-topbar-group">
         <button
           type="button"
@@ -50,7 +81,7 @@ export default function WorldTopBar({
           <span className="kw-btn-label">Exit</span>
         </button>
 
-        {!cleanHud && (
+        {!isClean && !isCinematicHistory && (
           <button
             type="button"
             className={`kw-icon-btn ${leftOpen ? 'active' : ''}`}
@@ -64,28 +95,43 @@ export default function WorldTopBar({
         )}
       </div>
 
-      <div className="kw-topbar-brand">
-        <span className="kw-brand-title">THE KNOWN WORLD</span>
-        {zoomMeta && (
-          <span className="kw-zoom-pill">
-            <Compass size={11} /> L{zoomMeta.level} · {zoomMeta.name}
-          </span>
-        )}
-      </div>
+      {!isClean && (
+        <div className="kw-topbar-brand">
+          <span className="kw-brand-title">THE KNOWN WORLD</span>
+          {zoomMeta && (
+            <span className="kw-zoom-pill">
+              <Compass size={11} /> L{zoomMeta.level} · {zoomMeta.name}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="kw-topbar-group kw-topbar-group--right">
-        {!cleanHud && (
+        {!isClean && (
           <>
             <button
               type="button"
-              className={`kw-icon-btn ${tourActive ? 'active' : ''}`}
-              onClick={onToggleTour}
-              aria-label={tourActive ? 'Stop Cinematic Tour' : 'Start Cinematic Tour'}
-              title={tourActive ? 'Stop Cinematic Flight Tour' : 'Start Cinematic Flight Tour'}
+              className={`kw-icon-btn ${historyActive ? 'active' : ''}`}
+              onClick={onToggleHistory}
+              aria-label={historyActive ? 'Toggle Historical Timeline expansion' : 'Open Historical Time Machine'}
+              title="Historical Time Machine (15 Eras)"
             >
-              {tourActive ? <Square size={14} /> : <Play size={14} />}
-              <span className="kw-btn-label">{tourActive ? 'Stop Tour' : 'Tour'}</span>
+              <Clock size={14} />
+              <span className="kw-btn-label">History</span>
             </button>
+
+            {!isCinematicHistory && (
+              <button
+                type="button"
+                className={`kw-icon-btn ${tourActive ? 'active' : ''}`}
+                onClick={onToggleTour}
+                aria-label={tourActive ? 'Stop Cinematic Tour' : 'Start Cinematic Tour'}
+                title={tourActive ? 'Stop Cinematic Flight Tour' : 'Start Cinematic Flight Tour'}
+              >
+                {tourActive ? <Square size={14} /> : <Play size={14} />}
+                <span className="kw-btn-label">{tourActive ? 'Stop Tour' : 'Tour'}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -102,12 +148,15 @@ export default function WorldTopBar({
 
         <button
           type="button"
-          className={`kw-icon-btn ${cleanHud ? 'active' : ''}`}
-          onClick={onToggleCleanHud}
-          aria-label={cleanHud ? 'Show HUD controls' : 'Hide HUD for clean view'}
-          title={cleanHud ? 'Show interface' : 'Clean cinematic view'}
+          className={`kw-icon-btn kw-hud-mode-btn ${isClean || isCinematicHistory ? 'active' : ''}`}
+          data-testid="kw-hud-mode-btn"
+          data-hud-mode={effectiveHudMode}
+          onClick={handleEyeClick}
+          aria-label={historyActive ? hudMeta.aria : isClean ? 'Show HUD controls' : 'Hide HUD for clean view'}
+          title={historyActive ? hudMeta.nextTitle : isClean ? 'Show interface' : 'Clean cinematic view'}
         >
-          {cleanHud ? <Eye size={15} /> : <EyeOff size={15} />}
+          <EyeModeIcon size={15} />
+          {historyActive && <span className="kw-btn-label">{hudMeta.label}</span>}
         </button>
 
         {supportsFullscreen && (
@@ -122,7 +171,7 @@ export default function WorldTopBar({
           </button>
         )}
 
-        {!cleanHud && (
+        {!isClean && !isCinematicHistory && (
           <button
             type="button"
             className={`kw-icon-btn ${rightOpen ? 'active' : ''}`}

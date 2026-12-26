@@ -8,7 +8,6 @@
 // - Zero accidental mobile page scroll or Safari rubber-banding
 
 import * as THREE from 'three'
-import gsap from 'gsap'
 import { WORLD_WIDTH, WORLD_DEPTH, lonLatToXZ, xzToLonLat } from '../data/knownWorldGeography'
 
 export function getZoomLevelMeta(distance) {
@@ -36,7 +35,7 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
   }
 
   const target = { ...state }
-  let activeTween = null
+  let activeFlight = null // { start, end, startTime, durationMs, midDist, shouldArc, onArrive }
   let historyStack = []
   let architecturalOrbit = false
   let explore360Mode = false
@@ -95,9 +94,8 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
 
   function cancelFlight(notify = true) {
     if (notify) architecturalOrbit = false
-    if (activeTween) {
-      activeTween.kill()
-      activeTween = null
+    if (activeFlight) {
+      activeFlight = null
       target.x = state.x
       target.y = state.y
       target.z = state.z
@@ -143,62 +141,19 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
     }
 
     const planarSpan = Math.hypot(destClamped.x - state.x, destClamped.z - state.z)
-    const shouldArc = planarSpan > 35 && Math.min(state.distance, destClamped.distance) < 70
+    const shouldArc = planarSpan > 26 && Math.min(state.distance, destClamped.distance) < 80
+    const midDist = shouldArc
+      ? Math.min(MAX_DIST, Math.max(state.distance, destClamped.distance) + planarSpan * 0.36)
+      : destClamped.distance
 
-    if (shouldArc) {
-      const midDist = Math.min(MAX_DIST, Math.max(state.distance, destClamped.distance) + planarSpan * 0.35)
-      const tl = gsap.timeline({
-        onUpdate: () => {
-          target.x = state.x
-          target.y = state.y
-          target.z = state.z
-          target.distance = state.distance
-          target.tilt = state.tilt
-          target.yaw = state.yaw
-        },
-        onComplete: () => {
-          activeTween = null
-          onArrive?.()
-        },
-      })
-      tl.to(state, {
-        x: destClamped.x,
-        y: destClamped.y,
-        z: destClamped.z,
-        tilt: destClamped.tilt,
-        yaw: destClamped.yaw,
-        duration,
-        ease: 'power2.inOut',
-      }, 0)
-      tl.to(state, {
-        distance: midDist,
-        duration: duration * 0.42,
-        ease: 'power2.out',
-      }, 0)
-      tl.to(state, {
-        distance: destClamped.distance,
-        duration: duration * 0.58,
-        ease: 'power3.inOut',
-      }, duration * 0.42)
-      activeTween = tl
-    } else {
-      activeTween = gsap.to(state, {
-        ...destClamped,
-        duration: Math.max(0.65, duration),
-        ease: 'power3.inOut',
-        onUpdate: () => {
-          target.x = state.x
-          target.y = state.y
-          target.z = state.z
-          target.distance = state.distance
-          target.tilt = state.tilt
-          target.yaw = state.yaw
-        },
-        onComplete: () => {
-          activeTween = null
-          onArrive?.()
-        },
-      })
+    activeFlight = {
+      start: { ...state },
+      end: destClamped,
+      startTime: performance.now(),
+      durationMs: Math.max(600, duration * 1000),
+      shouldArc,
+      midDist,
+      onArrive,
     }
   }
 
@@ -247,6 +202,21 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
     target.yaw = 0
     target.tilt = target.distance < 28 ? 0.52 : 0.04
     clampState(target)
+  }
+
+  function nudgeCinematicTarget(patch = {}) {
+    if (activeFlight) return
+    if (typeof patch.x === 'number') target.x = patch.x
+    if (typeof patch.y === 'number') target.y = patch.y
+    if (typeof patch.z === 'number') target.z = patch.z
+    if (typeof patch.distance === 'number') target.distance = patch.distance
+    if (typeof patch.tilt === 'number') target.tilt = patch.tilt
+    if (typeof patch.yaw === 'number') target.yaw = patch.yaw
+    clampState(target)
+  }
+
+  function isFlying() {
+    return Boolean(activeFlight)
   }
 
   // --- Full Desktop + Multi-Touch Controls ---
@@ -514,7 +484,36 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
   const focusPoint = new THREE.Vector3()
 
   function update(dt, desiredFocusY = 0.6, reducedMotion = false, sampleGroundAtXZ = null) {
-    if (!activeTween) {
+    if (activeFlight) {
+      const f = activeFlight
+      const rawT = Math.min(1, Math.max(0, (performance.now() - f.startTime) / f.durationMs))
+      // Smooth cubic ease-in-out with natural acceleration & deceleration
+      const ease = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2
+
+      state.x = THREE.MathUtils.lerp(f.start.x, f.end.x, ease)
+      state.y = THREE.MathUtils.lerp(f.start.y, f.end.y, ease)
+      state.z = THREE.MathUtils.lerp(f.start.z, f.end.z, ease)
+      state.tilt = THREE.MathUtils.lerp(f.start.tilt, f.end.tilt, ease)
+      state.yaw = THREE.MathUtils.lerp(f.start.yaw, f.end.yaw, ease)
+
+      if (f.shouldArc) {
+        // High-altitude parabolic travel arc across distant regions, then smooth descent
+        const baseD = THREE.MathUtils.lerp(f.start.distance, f.end.distance, ease)
+        const arcLift = Math.max(0, f.midDist - Math.max(f.start.distance, f.end.distance) * 0.85)
+        state.distance = Math.min(MAX_DIST, baseD + Math.sin(rawT * Math.PI) * arcLift)
+      } else {
+        state.distance = THREE.MathUtils.lerp(f.start.distance, f.end.distance, ease)
+      }
+
+      clampState(state)
+      Object.assign(target, state)
+
+      if (rawT >= 1) {
+        const arriveCb = f.onArrive
+        activeFlight = null
+        arriveCb?.()
+      }
+    } else {
       if (architecturalOrbit) {
         if (target.distance > 58 || reducedMotion) {
           architecturalOrbit = false
@@ -580,6 +579,8 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
     adjustYaw,
     resetCamera,
     resetNorth,
+    nudgeCinematicTarget,
+    isFlying,
     cancelFlight,
     setExplore360Mode,
     isExplore360Mode,

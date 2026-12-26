@@ -17,8 +17,10 @@ import {
 } from './architecturePrimitives'
 import { buildVaesDothrakArchitecture } from './vaesDothrakSculpture'
 import { buildBraavosArchitecture } from './braavosTitanSculpture'
+import { buildValyriaArchitecture } from './valyriaArchitecture'
+import { addBrokenTower, addCollapsedArch, addFallenStatue, addOvergrownVines, addRubbleField } from './ruinGenerator'
 
-export function buildEssosArchitecture(loc, m) {
+export function buildEssosArchitecture(loc, m, eraState = null) {
   const g = new THREE.Group()
   const type = loc.archetype
 
@@ -264,18 +266,7 @@ export function buildEssosArchitecture(loc, m) {
     }
 
     case 'valyria': {
-      addMechanicalBase(g, m, 1.62, m.obsidian)
-      // Shattered volcanic archipelago, cracked dragonlord spires, broken aqueduct & molten lava fissures
-      addPart(g, new THREE.CylinderGeometry(1.36, 1.5, 0.14, 10), m.obsidian, 0, 0.14, 0, 0.06)
-      addPart(g, new THREE.CylinderGeometry(0.42, 0.48, 0.09, 8), m.lava, 0, 0.22, 0, 0.16, { isTorch: true, noShadow: true })
-      addPart(g, new THREE.BoxGeometry(1.18, 0.12, 0.16), m.obsidian, -0.16, 0.44, 0.52, 0.28, { rz: 0.12 }) // Broken Valyrian bridge
-      ;[[-0.64, -0.38, 1.18, 0.18], [0.62, -0.32, 1.32, -0.16], [0.16, 0.56, 0.92, 0.22], [-0.46, 0.48, 0.98, -0.14], [0.02, -0.64, 1.06, 0.12]].forEach(([rx, rz, rh, tilt], idx) => {
-        addDetailedTower(g, m, rx, 0.14, rz, 0.16, rh, m.obsidian, 'valyrian-horn', 0.28 + idx * 0.08, { rx: tilt, rz: -tilt * 0.6, noWindows: true })
-      })
-      addPart(g, new THREE.SphereGeometry(0.16, 8, 6), m.lava, 0.36, 0.32, 0.2, 0.66, { isTorch: true, noShadow: true })
-      addSmokeColumn(g, m, 0.0, 0.42, 0.0)
-      addSmokeColumn(g, m, 0.5, 0.52, -0.26)
-      return g
+      return buildValyriaArchitecture(g, m, eraState || 'ruined')
     }
 
     case 'yiti-city': {
@@ -319,13 +310,26 @@ export function buildEssosArchitecture(loc, m) {
     }
 
     case 'rhoynish-ruins': {
-      addMechanicalBase(g, m, 1.24, m.paleMarble)
-      addPart(g, new THREE.CylinderGeometry(1.14, 1.2, 0.08, 14), m.water, 0, 0.14, 0, 0.06)
-      addPart(g, new THREE.BoxGeometry(1.12, 0.14, 0.24), m.paleMarble, 0, 0.24, 0, 0.22)
-      ;[[-0.44, -0.26, 0.8], [0.42, -0.2, 0.86], [-0.14, 0.38, 0.68]].forEach(([rx, rz, rh], idx) => {
-        addDetailedTower(g, m, rx, 0.16, rz, 0.14, rh, m.paleMarble, 'ruined', 0.32 + idx * 0.1, { rz: (idx - 1) * 0.1, noWindows: true })
-      })
-      addSmokeColumn(g, m, 0, 0.4, 0)
+      addMechanicalBase(g, m, 1.32, m.paleMarble)
+      addPart(g, new THREE.CylinderGeometry(1.2, 1.26, 0.08, 14), m.water, 0, 0.14, 0, 0.06)
+      if (eraState === 'pristine') {
+        // Pre-700 BC Chroyane / Rhoynish Festival City at its marble zenith
+        addPart(g, new THREE.BoxGeometry(1.24, 0.16, 0.28), m.paleMarble, 0, 0.26, 0, 0.2)
+        addDetailedTower(g, m, 0, 0.2, 0, 0.24, 0.92, m.paleMarble, 'gold-dome', 0.34)
+        ;[[-0.48, -0.28, 0.78], [0.46, -0.22, 0.84], [-0.22, 0.42, 0.7]].forEach(([rx, rz, rh], idx) => {
+          addDetailedTower(g, m, rx, 0.16, rz, 0.14, rh, m.paleMarble, 'copper-dome', 0.36 + idx * 0.06)
+        })
+      } else {
+        // Post-700 BC flooded Sorrows: submerged broken marble towers, fallen statues & overgrown colonnades
+        addCollapsedArch(g, m, 0, 0.16, 0.04, 1.18, 0.34, m.paleMarble, 0.22, { ry: 0.18 })
+        ;[[-0.46, -0.28, 0.86, 1], [0.44, -0.22, 0.92, -1], [-0.14, 0.4, 0.72, 1]].forEach(([rx, rz, rh, sign], idx) => {
+          addBrokenTower(g, m, rx, 0.14, rz, 0.14, rh, m.paleMarble, 0.3 + idx * 0.08, { damage: 0.62, tiltSign: sign })
+        })
+        addFallenStatue(g, m, 0.34, 0.16, 0.36, m.paleMarble, 0.42, -0.5)
+        addOvergrownVines(g, m, -0.34, 0.16, 0.26, 0.3, 0.46, 4)
+        addRubbleField(g, m, 0.06, 0.15, -0.18, 0.42, m.paleMarble, 0.44, 4)
+        addSmokeColumn(g, m, 0, 0.38, 0)
+      }
       return g
     }
 

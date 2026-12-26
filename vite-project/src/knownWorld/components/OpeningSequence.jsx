@@ -1,4 +1,4 @@
-import { Compass, Play, Sparkles } from 'lucide-react'
+import { Compass, Film, Play, Sparkles } from 'lucide-react'
 import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations'
 
 const QUICK_DIVES = [
@@ -10,7 +10,7 @@ const QUICK_DIVES = [
   { id: 'valyria', label: 'Old Valyria' },
 ]
 
-export default function OpeningSequence({ onEnter, onStartFullTour, onQuickDive }) {
+export default function OpeningSequence({ onEnter, onStartFullTour, onStartHistoricalTour, onQuickDive }) {
   return (
     <div className="kw-opening" role="dialog" aria-modal="true" aria-label="The Known World Introduction">
       <div className="kw-opening-backdrop" />
@@ -33,6 +33,11 @@ export default function OpeningSequence({ onEnter, onStartFullTour, onQuickDive 
           <button type="button" className="btn-oath kw-enter-btn" onClick={onStartFullTour}>
             <Play size={15} /> Complete World Tour ({KNOWN_WORLD_LOCATIONS.length} Sites)
           </button>
+          {onStartHistoricalTour && (
+            <button type="button" className="btn-oath kw-enter-btn" onClick={onStartHistoricalTour}>
+              <Film size={15} /> Cinematic Historical Tour (15 Eras)
+            </button>
+          )}
         </div>
 
         <div className="kw-opening-quick">

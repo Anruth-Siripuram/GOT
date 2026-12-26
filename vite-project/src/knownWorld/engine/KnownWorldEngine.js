@@ -23,6 +23,7 @@ import { createCreaturesAndEntities } from './creaturesAndEntities'
 import { createPlanarCameraRig, getZoomLevelMeta } from './cameraRig'
 import { createCinematicTour } from './cinematicTour'
 import { resolveRenderBudgets } from './deviceCapabilities'
+import { createHistoricalTimeMachineEngine } from '../history/engine/HistoricalTimeMachineEngine'
 
 function computeResponsiveFov(aspect) {
   // Desktop, laptop & ultrawide keep crisp 36° cinematic FOV;
@@ -61,6 +62,7 @@ export class KnownWorldEngine {
     this.chronologyStep = options.chronologyStep ?? 5
     this.lightingMode = options.lightingMode || 'day'
     this.viewMode = options.viewMode || 'explore'
+    this.hudMode = options.hudMode || 'full'
     this.displaySettings = { ...DEFAULT_DISPLAY_SETTINGS, ...(options.displaySettings || {}) }
     this.discoveredIds = new Set(options.discoveredIds || [])
 
@@ -71,6 +73,8 @@ export class KnownWorldEngine {
     this.lastTime = performance.now()
     this.telemetryAccum = 0
     this.slowFrameAccum = 0
+    this.fastFrameAccum = 0
+    this.smoothedFrameMs = 16.7
     this.currentDpr = Math.min(window.devicePixelRatio || 1, this.budgets.maxDpr)
     this.raycaster = new THREE.Raycaster()
     this.ndc = new THREE.Vector2()
@@ -174,14 +178,31 @@ export class KnownWorldEngine {
     this.weather = createPlanarWeatherSystem(this.scene, this.quality, this.budgets)
     this.weather.setAtmosphereScale(this.displaySettings.atmosphere)
     this.envAnimator = createEnvironmentAnimator(this.scene, this.quality, this.budgets)
+    this.envAnimator.setLightingMode(this.lightingMode)
     this.creatures = createCreaturesAndEntities(this.scene, this.quality, this.budgets)
-
     this.cameraRig = createPlanarCameraRig(this.camera, this.renderer.domElement, {
       onTap: (cx, cy) => this.handlePick(cx, cy, false),
       onDoubleTap: (cx, cy) => this.handleDoubleTap(cx, cy),
-      onUserInteract: () => this.callbacks.onUserInteract?.(),
+      onUserInteract: () => {
+        this.historyEngine?.handleManualCameraInterrupt()
+        this.callbacks.onUserInteract?.()
+      },
       onManualInterrupt: () => {
         this.tour?.handleManualInterrupt()
+        this.historyEngine?.handleManualCameraInterrupt()
+      },
+    })
+
+    this.historyEngine = createHistoricalTimeMachineEngine({
+      worldGroup: this.terrain.worldGroup,
+      budgets: this.budgets,
+      cameraRig: this.cameraRig,
+      landmarks: this.landmarks,
+      terrain: this.terrain,
+      camera: this.camera,
+      getReducedMotion: () => this.reducedMotion,
+      onStateChange: (histState) => {
+        this.callbacks.onHistoryStateChange?.(histState)
       },
     })
 
@@ -297,25 +318,30 @@ export class KnownWorldEngine {
     if (this.cameraRig.state.distance < 38 && this.landmarks.childPickMeshes?.length) {
       const childHits = this.raycaster.intersectObjects(this.landmarks.childPickMeshes, false)
       for (const hit of childHits) {
-        if (hit.object.parent?.visible && hit.object.userData.locationId) {
-          return hit.object.userData.locationId
+        const hitId = hit.object.userData.locationId
+        if (hit.object.parent?.visible && hitId && this.landmarks.isLocationVisibleInCurrentMap?.(hitId)) {
+          return hitId
         }
       }
     }
 
     const hits = this.raycaster.intersectObjects(this.landmarks.pickMeshes, false)
-    if (hits.length > 0) {
-      return hits[0].object.userData.locationId || null
+    for (const hit of hits) {
+      const hitId = hit.object.userData.locationId
+      if (hitId && this.landmarks.isLocationVisibleInCurrentMap?.(hitId)) {
+        return hitId
+      }
     }
 
     // Expanded screen-space touch proximity fallback for coarse fingers on mobile
     if (this.deviceProfile?.isTouch) {
       const tempV = new THREE.Vector3()
       let bestId = null
-      let bestPx = 34
+      let bestPx = 38
       const pool =
         this.cameraRig.state.distance < 34 ? this.landmarks.records : this.landmarks.topRecords
       for (const rec of pool) {
+        if (!this.landmarks.isLocationVisibleInCurrentMap?.(rec.loc.id)) continue
         if (rec.isChild && !rec.anchor.visible) continue
         tempV.copy(rec.worldPos).project(this.camera)
         if (tempV.z < -1 || tempV.z > 1) continue
@@ -336,6 +362,7 @@ export class KnownWorldEngine {
     const locId = this.raycastLandmark(clientX, clientY)
     if (locId) {
       this.tour?.handleManualInterrupt()
+      this.historyEngine?.handleManualCameraInterrupt()
       if (closeExplore) {
         this.flyToLocation(locId, true)
         const loc = KNOWN_WORLD_LOCATIONS.find((l) => l.id === locId)
@@ -470,43 +497,56 @@ export class KnownWorldEngine {
   }
 
   zoomIn() {
+    this.historyEngine?.handleManualCameraInterrupt()
     this.cameraRig.zoomBy(0.72)
   }
 
   zoomOut() {
+    this.historyEngine?.handleManualCameraInterrupt()
     this.cameraRig.zoomBy(1.38)
   }
 
   tiltUp() {
+    this.historyEngine?.handleManualCameraInterrupt()
     this.cameraRig.adjustTilt(0.16)
   }
 
   tiltDown() {
+    this.historyEngine?.handleManualCameraInterrupt()
     this.cameraRig.adjustTilt(-0.16)
   }
 
   rotateLeft() {
+    this.historyEngine?.handleManualCameraInterrupt()
     this.cameraRig.adjustYaw(-0.24)
   }
 
   rotateRight() {
+    this.historyEngine?.handleManualCameraInterrupt()
     this.cameraRig.adjustYaw(0.24)
   }
 
   resetNorth() {
+    this.historyEngine?.handleManualCameraInterrupt()
     this.cameraRig.resetNorth()
   }
 
   toggleExplore360Mode(explicitVal) {
     const next = typeof explicitVal === 'boolean' ? explicitVal : !this.cameraRig.isExplore360Mode()
-    if (next) this.tour?.handleManualInterrupt()
+    if (next) {
+      this.tour?.handleManualInterrupt()
+      this.historyEngine?.handleManualCameraInterrupt()
+    }
     this.cameraRig.setExplore360Mode(next)
     return next
   }
 
   toggleArchitecturalOrbit() {
     const next = !this.cameraRig.isArchitecturalOrbitActive()
-    if (next) this.tour?.handleManualInterrupt()
+    if (next) {
+      this.tour?.handleManualInterrupt()
+      this.historyEngine?.handleManualCameraInterrupt()
+    }
     this.cameraRig.setArchitecturalOrbit(next)
     return next
   }
@@ -542,6 +582,7 @@ export class KnownWorldEngine {
     this.lightingMode = mode
     this.atmosphere?.setLightingMode(mode, false)
     this.landmarks?.setLightingMode(mode)
+    this.envAnimator?.setLightingMode?.(mode)
   }
 
   setDisplaySettings(next = {}) {
@@ -641,17 +682,192 @@ export class KnownWorldEngine {
     }
   }
 
+  // Historical Time Machine Additive Layer API (supports Cinematic Historical Tour,
+  // Historical Free Exploration & Manual Scene Tour — never locks camera!)
+  enableHistory(initialIndex = null, options = {}) {
+    this.historyEngine?.enable(initialIndex, options)
+  }
+
+  startCinematicHistoryTour(startIndex = null) {
+    this.tour?.exitTour(false)
+    this.historyEngine?.startCinematicTour(startIndex)
+  }
+
+  resumeCinematicHistoryTour() {
+    this.tour?.exitTour(false)
+    this.historyEngine?.resumeCinematicTour()
+  }
+
+  disableHistory() {
+    this.historyEngine?.disable()
+  }
+
+  selectHistoryEventIndex(index, options = {}) {
+    this.historyEngine?.selectEventIndex(index, options)
+  }
+
+  selectHistoryEventById(eventId, options = {}) {
+    this.historyEngine?.selectEventById(eventId, options)
+  }
+
+  selectHistoryEra(eraId) {
+    this.historyEngine?.selectEra(eraId)
+  }
+
+  setHistoryMode(mode) {
+    if (mode === 'cinematic-tour') this.tour?.exitTour(false)
+    this.historyEngine?.setMode(mode)
+  }
+
+  toggleHistoryPlay() {
+    this.historyEngine?.togglePlay()
+  }
+
+  playHistory() {
+    this.historyEngine?.play()
+  }
+
+  pauseHistory() {
+    this.historyEngine?.pause()
+  }
+
+  nextHistoryEvent() {
+    this.historyEngine?.nextEvent()
+  }
+
+  prevHistoryEvent() {
+    this.historyEngine?.prevEvent()
+  }
+
+  setHistorySpeed(speed) {
+    this.historyEngine?.setSpeed(speed)
+  }
+
+  updateHistorySettings(patch) {
+    this.historyEngine?.updateSettings(patch)
+  }
+
+  flyToCurrentHistoryScene() {
+    this.historyEngine?.flyToCurrentScene()
+  }
+
+  getHistoryState() {
+    return this.historyEngine?.getState() || null
+  }
+
+  setHudMode(mode) {
+    if (mode === 'cinematic' || mode === 'full' || mode === 'clean') {
+      this.hudMode = mode
+    }
+  }
+
+  resolveHistoricalSublabel(loc, histState, isCompact = false) {
+    if (!histState?.active) return null
+    const worldSnap = histState.worldState || null
+    const year = worldSnap?.year ?? 300
+    const st = worldSnap?.structures?.[loc.id] || null
+    const activeConstruct = worldSnap?.activeConstructions?.find(
+      (c) => c.id === loc.id || c.parentId === loc.id
+    )
+
+    // Bespoke historically accurate structural state callouts (concise on narrow mobile!)
+    if (loc.id === 'kings-landing') {
+      const kl = worldSnap?.klSubstructures || {}
+      if (kl['kl-aegonfort']?.state === 'UNDER_CONSTRUCTION' || (year >= -2 && year <= 10)) {
+        return isCompact ? 'EARLY SETTLEMENT · BUILDING' : 'FOUNDATION / EARLY SETTLEMENT · UNDER CONSTRUCTION'
+      }
+      if (kl['kl-red-keep']?.state === 'UNDER_CONSTRUCTION') {
+        return isCompact ? 'RED KEEP UNDER CONSTRUCTION' : 'RED KEEP RISING · UNDER CONSTRUCTION'
+      }
+      if (kl['kl-dragonpit']?.state === 'UNDER_CONSTRUCTION') {
+        return isCompact ? 'DRAGONPIT RISING' : 'DRAGONPIT RISING · ROYAL CAPITAL'
+      }
+      if (kl['kl-great-sept']?.state === 'UNDER_CONSTRUCTION') {
+        return isCompact ? 'GREAT SEPT RISING' : 'GREAT SEPT RISING · ROYAL CAPITAL'
+      }
+      if (st?.state === 'DESTROYED' || st?.state === 'RUINED') {
+        return isCompact ? 'SCORCHED BY DRAGONFIRE' : 'SCORCHED BY DRAGONFIRE · RUINED CAPITAL'
+      }
+    }
+
+    if (loc.id === 'harrenhal') {
+      if (activeConstruct || st?.state === 'UNDER_CONSTRUCTION') {
+        return isCompact ? 'FORTRESS UNDER CONSTRUCTION' : 'MEGA-FORTRESS RISING · UNDER CONSTRUCTION'
+      }
+      if (st?.state === 'RUINED' || st?.state === 'DESTROYED' || year >= -1) {
+        return isCompact ? 'RUINED BY DRAGONFIRE' : 'RUINED BY DRAGONFIRE · POST-CONQUEST STATE'
+      }
+    }
+
+    if (loc.id === 'valyria' || loc.id === 'fourteen-flames') {
+      if (year <= -102.1) return 'VALYRIAN FREEHOLD · ZENITH'
+      if (year > -102.1 && year <= -101.5) return isCompact ? 'FOURTEEN FLAMES ERUPTING' : 'THE DOOM · FOURTEEN FLAMES ERUPTING'
+      return isCompact ? 'SHATTERED · SMOKING SEA' : 'SHATTERED BY THE DOOM · SMOKING SEA'
+    }
+
+    if (loc.id === 'the-wall' || loc.id === 'castle-black') {
+      if (activeConstruct || st?.state === 'UNDER_CONSTRUCTION') {
+        return isCompact ? 'ICE WALL UNDER CONSTRUCTION' : 'GREAT ICE WALL RISING · UNDER CONSTRUCTION'
+      }
+      if (year >= 304 && histState.currentEvent?.id?.startsWith('great-war-')) {
+        return isCompact ? 'BREACHED · TV CANON' : 'BREACHED AT EASTWATCH · TV CANON'
+      }
+    }
+
+    if (loc.id === 'dragonstone' && year >= -114 && year <= -100) {
+      return isCompact ? 'TARGARYEN EXILE SEAT' : 'TARGARYEN EXILE SEAT · VALYRIAN CITADEL'
+    }
+
+    if (loc.id === 'winterfell') {
+      if (activeConstruct || st?.state === 'UNDER_CONSTRUCTION') {
+        return isCompact ? 'WINTERFELL BUILDING' : 'FOUNDED BY BRAN THE BUILDER · UNDER CONSTRUCTION'
+      }
+      if (st?.state === 'DAMAGED') return 'SACKED & BURNED · REBUILDING'
+    }
+
+    if (activeConstruct) {
+      const pct = Math.round((activeConstruct.constructionProgress || 0.4) * 100)
+      return `UNDER CONSTRUCTION (${pct}%)`
+    }
+    if (st && st.state && st.state !== 'COMPLETED' && st.state !== 'NOT_YET_BUILT') {
+      return `${st.state.replace(/_/g, ' ')} STATE`
+    }
+
+    const cs = histState.currentEvent?.castleStates?.find((c) => c.locationId === loc.id)
+    if (cs?.label) return cs.label.toUpperCase()
+    return null
+  }
+
   projectVisibleLabels(camState) {
     const w = this.container.clientWidth
     const h = this.container.clientHeight
     if (w < 10 || h < 10) return []
 
-    const isCompact = w < 640
-    const labels = []
-    const tempV = new THREE.Vector3()
-    const maxLabels = isCompact ? 14 : 36
+    const histState = this.historyEngine?.getState?.() || null
+    const histActive = Boolean(histState?.active)
+    const hudMode = this.hudMode || 'full'
 
-    if (camState.distance > 42) {
+    // Clean Cinematic View hides floating map labels completely (minimal corner caption stays visible)
+    if (hudMode === 'clean') return []
+
+    const isCompact = w < 640
+    const isCinematicHist = histActive && hudMode === 'cinematic'
+    const activeSceneLocId = histActive ? histState.currentEvent?.locationId || null : null
+    const castleStateIds = new Set(
+      histActive ? (histState.currentEvent?.castleStates || []).map((c) => c.locationId) : []
+    )
+
+    const maxLabels = isCinematicHist
+      ? (isCompact ? 4 : 8)
+      : histActive
+        ? (isCompact ? 8 : 18)
+        : (isCompact ? 14 : 34)
+
+    const tempV = new THREE.Vector3()
+    const candidates = []
+
+    // Sea labels: suppressed during close-up Cinematic Historical shots so water & ships stay pristine
+    if (camState.distance > (isCinematicHist ? 74 : 42)) {
       for (const sea of WORLD_SEAS) {
         if (isCompact && sea.id !== 'narrow-sea' && sea.id !== 'sunset-sea' && sea.id !== 'jade-sea' && sea.id !== 'summer-sea') {
           continue
@@ -661,68 +877,172 @@ export class KnownWorldEngine {
         if (tempV.z > 1 || tempV.z < -1) continue
         const x = (tempV.x * 0.5 + 0.5) * w
         const y = (-tempV.y * 0.5 + 0.5) * h
-        if (x < 24 || x > w - 24 || y < 56 || y > h - 84) continue
-        labels.push({ id: `sea-${sea.id}`, kind: 'sea', name: sea.name, x, y })
+        if (x < 28 || x > w - 28 || y < 60 || y > h - 90) continue
+        candidates.push({
+          id: `sea-${sea.id}`,
+          kind: 'sea',
+          name: sea.name,
+          x,
+          y,
+          priority: 1,
+          dist: camState.distance,
+          opacity: isCinematicHist ? 0.55 : 0.78,
+          scale: 1,
+        })
       }
     }
 
-    let landmarkCount = 0
     const selRec = this.selectedId ? this.landmarks.recordsById?.get(this.selectedId) : null
     const activeParentId = selRec ? (selRec.isChild ? selRec.parentRec.loc.id : selRec.loc.id) : null
 
     for (const rec of this.landmarks.records) {
       const { loc, worldPos } = rec
+      if (!this.landmarks.isLocationVisibleInCurrentMap?.(loc.id)) continue
       const isSelected = loc.id === this.selectedId
+      const isSceneFocus = Boolean(activeSceneLocId && loc.id === activeSceneLocId)
+      const isEventHighlight = isSceneFocus || castleStateIds.has(loc.id)
       const isDiscovered = !loc.secret || this.discoveredIds.has(loc.id)
       const dist = this.camera.position.distanceTo(worldPos)
 
-      // Progressive L1-L5 label discovery:
-      // Nested child landmarks ONLY appear when zoomed into their parent city (L3-L5) or in Atlas View!
       if (rec.isChild) {
-        const parentClusterActive = rec.parentRec.loc.id === activeParentId
+        const parentClusterActive = rec.parentRec.loc.id === activeParentId || rec.parentRec.loc.id === activeSceneLocId
         const isAtlasActive = this.viewMode === 'atlas' && parentClusterActive
         const showChild =
           rec.anchor.visible &&
-          (isSelected || isAtlasActive || (dist < (isCompact ? 22 : 30) && isDiscovered) || (parentClusterActive && dist < 34))
+          (isSelected ||
+            isSceneFocus ||
+            isAtlasActive ||
+            (!isCinematicHist && dist < (isCompact ? 22 : 30) && isDiscovered) ||
+            (parentClusterActive && dist < (isCinematicHist ? 24 : 34)))
         if (!showChild) continue
       } else {
         const shouldShow =
           isSelected ||
-          (this.overlayMode === 'settlements' && isDiscovered && dist < 90) ||
-          (loc.featured && isDiscovered && (!isCompact || dist < 120 || loc.detailTier === 'hero-detailed')) ||
-          (dist < (isCompact ? 42 : 62) && isDiscovered) ||
-          (loc.secret && dist < 32)
+          isEventHighlight ||
+          (isCinematicHist
+            ? dist < (isCompact ? 46 : 68) && loc.featured && isDiscovered
+            : (this.overlayMode === 'settlements' && isDiscovered && dist < 90) ||
+              (loc.featured && isDiscovered && (!isCompact || dist < 120 || loc.detailTier === 'hero-detailed')) ||
+              (dist < (isCompact ? 42 : 62) && isDiscovered) ||
+              (loc.secret && dist < 32))
         if (!shouldShow) continue
       }
-
-      if (!isSelected && landmarkCount >= maxLabels) continue
 
       const pScale = rec.isChild
         ? rec.parentRec.currentScale || rec.parentRec.baseScale || 1
         : rec.currentScale || rec.baseScale || 1
       const bounds = rec.archBounds
+      // Float labels cleanly above architectural crowns so castles/dragons remain unobstructed
       let labelY
       if (bounds && rec.animState.progress > 0.35) {
         const baseY = rec.isChild ? rec.parentRec.worldPos.y : rec.worldPos.y
-        labelY = baseY + bounds.maxY * pScale + (rec.isChild ? 0.38 : 0.52)
+        labelY = baseY + bounds.maxY * pScale + (isSceneFocus ? 0.92 : rec.isChild ? 0.42 : 0.62)
       } else {
-        labelY = worldPos.y + (rec.isChild ? 0.72 : rec.animState.progress > 0.35 ? 2.4 : 1.25)
+        labelY = worldPos.y + (isSceneFocus ? 2.85 : rec.isChild ? 0.78 : rec.animState.progress > 0.35 ? 2.45 : 1.3)
       }
       tempV.set(worldPos.x, labelY, worldPos.z).project(this.camera)
       if (tempV.z > 1 || tempV.z < -1) continue
 
       const x = (tempV.x * 0.5 + 0.5) * w
       const y = (-tempV.y * 0.5 + 0.5) * h
-      if (x < 16 || x > w - 16 || y < 56 || y > h - 84) continue
+      if (x < 20 || x > w - 20 || y < 58 || y > h - 84) continue
 
-      landmarkCount += 1
-      labels.push({
+      const sublabel = isSceneFocus || isEventHighlight || dist < 44
+        ? this.resolveHistoricalSublabel(loc, histState, isCompact)
+        : null
+
+      // Smooth distance-based fade & scale so foreground stays crisp while distant sites recede gently
+      const normDist = THREE.MathUtils.clamp((dist - 16) / 96, 0, 1)
+      const opacity = isSceneFocus || isSelected
+        ? 1
+        : Number(THREE.MathUtils.lerp(0.94, isCinematicHist ? 0.52 : 0.66, normDist).toFixed(2))
+      const scale = isSceneFocus || isSelected
+        ? 1
+        : Number(THREE.MathUtils.lerp(0.98, 0.86, normDist).toFixed(2))
+
+      let priority = 10
+      if (isSceneFocus) priority = 100
+      else if (isSelected) priority = 95
+      else if (isEventHighlight) priority = 78
+      else if (sublabel) priority = 66
+      else if (loc.featured) priority = 40
+      else if (rec.isChild) priority = 34
+      priority -= normDist * 15
+
+      candidates.push({
         id: loc.id,
         kind: rec.isChild ? 'child' : loc.secret ? 'secret' : 'landmark',
         name: loc.name,
+        sublabel: sublabel || undefined,
         selected: isSelected,
+        sceneFocus: isSceneFocus,
         x,
         y,
+        opacity,
+        scale,
+        priority,
+        dist,
+      })
+    }
+
+    // Sort highest priority first, then run 2D screen-space overlap rejection + HUD zone avoidance
+    candidates.sort((a, b) => b.priority - a.priority || a.dist - b.dist)
+
+    const placedBoxes = []
+    // Reserve upper-left corner caption zone during Historical Mode so labels never bleed behind it
+    if (histActive) {
+      if (isCompact) {
+        placedBoxes.push({ x1: 0, y1: 0, x2: w, y2: 112 })
+      } else {
+        placedBoxes.push({ x1: 0, y1: 0, x2: Math.min(395, w * 0.42), y2: 235 })
+      }
+    }
+    // Reserve bottom bar zone
+    const bottomReserve = histActive ? (hudMode === 'full' ? 225 : 88) : 76
+    placedBoxes.push({ x1: 0, y1: h - bottomReserve, x2: w, y2: h })
+
+    const labels = []
+    let landmarkCount = 0
+
+    for (const item of candidates) {
+      if (item.kind !== 'sea' && !item.sceneFocus && !item.selected && landmarkCount >= maxLabels) {
+        continue
+      }
+
+      const textLen = Math.max(item.name.length, item.sublabel ? Math.min(34, item.sublabel.length * 0.72) : 0)
+      const estW = item.kind === 'sea'
+        ? Math.min(240, 24 + item.name.length * 8.2)
+        : Math.min(265, 34 + textLen * 6.9)
+      const estH = item.sublabel ? 44 : 26
+      const pad = item.sceneFocus ? 6 : 12
+
+      const box = {
+        x1: item.x - estW * 0.5 - pad,
+        y1: item.y - estH - pad,
+        x2: item.x + estW * 0.5 + pad,
+        y2: item.y + pad * 0.5,
+      }
+
+      const collides = placedBoxes.some(
+        (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
+      )
+
+      // Never drop the primary selected or active scene focus label unless completely off-screen
+      if (collides && !item.sceneFocus && !item.selected) continue
+
+      placedBoxes.push(box)
+      if (item.kind !== 'sea') landmarkCount += 1
+      labels.push({
+        id: item.id,
+        kind: item.kind,
+        name: item.name,
+        sublabel: item.sublabel,
+        selected: item.selected,
+        sceneFocus: item.sceneFocus,
+        x: item.x,
+        y: item.y,
+        opacity: item.opacity,
+        scale: item.scale,
       })
     }
 
@@ -745,15 +1065,28 @@ export class KnownWorldEngine {
     const now = performance.now()
     const rawDt = (now - this.lastTime) / 1000
     const dt = Math.min(0.05, Math.max(0.001, rawDt))
+    const clockDt = Math.min(0.65, Math.max(0.001, rawDt))
     this.lastTime = now
     const timeSec = now * 0.001
+    this.smoothedFrameMs = this.smoothedFrameMs * 0.92 + Math.min(250, rawDt * 1000) * 0.08
 
-    // Dynamic mobile resolution governor: step down DPR smoothly if sustained frames drop below ~18 FPS
-    if (rawDt > 0.056 && this.currentDpr > 0.85) {
+    // Dynamic GPU resolution governor: smoothly step down DPR on sustained slow frames
+    // and gently recover DPR if sustained headroom returns (zero scene reload!)
+    const targetMaxDpr = Math.min(window.devicePixelRatio || 1, this.budgets.maxDpr)
+    if (rawDt > 0.056 && this.currentDpr > 0.8) {
       this.slowFrameAccum += rawDt
-      if (this.slowFrameAccum > 3.2) {
+      this.fastFrameAccum = 0
+      if (this.slowFrameAccum > 3.0) {
         this.slowFrameAccum = 0
-        this.currentDpr = Math.max(0.85, Number((this.currentDpr - 0.2).toFixed(2)))
+        this.currentDpr = Math.max(0.8, Number((this.currentDpr - 0.18).toFixed(2)))
+        this.renderer.setPixelRatio(this.currentDpr)
+      }
+    } else if (rawDt < 0.022 && this.currentDpr < targetMaxDpr - 0.05) {
+      this.fastFrameAccum += rawDt
+      this.slowFrameAccum = Math.max(0, this.slowFrameAccum - rawDt * 0.5)
+      if (this.fastFrameAccum > 6.0) {
+        this.fastFrameAccum = 0
+        this.currentDpr = Math.min(targetMaxDpr, Number((this.currentDpr + 0.15).toFixed(2)))
         this.renderer.setPixelRatio(this.currentDpr)
       }
     } else if (this.slowFrameAccum > 0) {
@@ -825,7 +1158,9 @@ export class KnownWorldEngine {
       this.reducedMotion
     )
     this.envAnimator.update(dt, timeSec, focusGeo.x, focusGeo.z, focusGeo.distance, this.reducedMotion)
+    this.creatures?.setSuppressAmbientDragons?.(Boolean(this.historyEngine?.getState?.()?.active))
     this.creatures?.update(dt, timeSec, dispScale, focusGeo.distance, this.reducedMotion)
+    this.historyEngine?.update(clockDt, dispScale, timeSec, this.reducedMotion, dt)
 
     if (focusGeo.distance < 44) {
       for (const rec of this.landmarks.records) {
@@ -841,8 +1176,11 @@ export class KnownWorldEngine {
     const activeLoc = this.selectedId
       ? KNOWN_WORLD_LOCATIONS.find((l) => l.id === this.selectedId)
       : null
+    const histEnv = this.historyEngine?.getEnvironmentHint?.()
     const weatherType =
-      activeLoc && focusGeo.distance < 26
+      histEnv && histEnv.frost >= 0.55 && focusGeo.lat > 20
+        ? 'snow'
+        : activeLoc && focusGeo.distance < 26
         ? activeLoc.weather
         : nearestReg?.weather || 'clear'
 
@@ -866,6 +1204,9 @@ export class KnownWorldEngine {
         explore360: this.cameraRig.isExplore360Mode(),
         orbitActive: this.cameraRig.isArchitecturalOrbitActive(),
         viewMode: this.viewMode,
+        fps: Math.max(1, Math.min(120, Math.round(1000 / Math.max(8, this.smoothedFrameMs)))),
+        frameMs: Number(this.smoothedFrameMs.toFixed(1)),
+        dpr: this.currentDpr,
         labels,
       })
     }
@@ -883,6 +1224,7 @@ export class KnownWorldEngine {
     this.renderer?.domElement?.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.resizeObserver?.disconnect()
     this.tour?.exitTour(false)
+    this.historyEngine?.dispose()
     this.cameraRig?.dispose()
     this.creatures?.dispose()
     this.envAnimator?.dispose()

@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import {
   X,
   Compass,
@@ -19,13 +20,7 @@ import {
 } from 'lucide-react'
 import { MAP_OVERLAY_MODES, HISTORICAL_ERAS, CHRONOLOGY_STEPS, CHARACTER_JOURNEYS } from '../data/historicalOverlays'
 import { getChildLocations, getParentLocation } from '../data/knownWorldLocations'
-
-const QUALITY_OPTIONS = [
-  { id: 'low', label: 'Low', desc: 'Fastest for mobile & battery' },
-  { id: 'medium', label: 'Medium', desc: 'Balanced lighting & terrain' },
-  { id: 'high', label: 'High', desc: 'Crisp textures & soft shadows' },
-  { id: 'ultra', label: 'Ultra', desc: 'Max terrain detail & 2K shadows' },
-]
+import { QUALITY_PROFILE_OPTIONS, qualityToDisplayLabel } from '../engine/deviceCapabilities'
 
 const VISIBILITY_MODES = [
   { id: 'normal', label: 'Normal View', desc: 'All buildings & monuments shown naturally' },
@@ -54,6 +49,7 @@ export default function WorldDossierPanel({
   eraId,
   chronologyStep,
   quality,
+  effectiveQuality,
   lightingMode,
   viewMode = 'explore',
   displaySettings,
@@ -83,12 +79,32 @@ export default function WorldDossierPanel({
   const siblingLocations = parentLocation
     ? getChildLocations(parentLocation.id).filter((s) => s.id !== selectedLocation?.id)
     : []
+  const dragStartYRef = useRef(null)
 
   if (!open) return null
+
+  const handleSheetTouchStart = (e) => {
+    dragStartYRef.current = e.touches?.[0]?.clientY ?? null
+  }
+
+  const handleSheetTouchEnd = (e) => {
+    const startY = dragStartYRef.current
+    dragStartYRef.current = null
+    if (startY == null) return
+    const endY = e.changedTouches?.[0]?.clientY ?? startY
+    const dy = endY - startY
+    if (dy > 52) {
+      if (sheetExpanded) onToggleSheetExpand?.()
+      else onClose?.()
+    } else if (dy < -42 && !sheetExpanded) {
+      onToggleSheetExpand?.()
+    }
+  }
 
   return (
     <aside
       className={`kw-drawer kw-drawer--right ${isMobile ? 'kw-sheet' : ''} ${sheetExpanded ? 'kw-sheet--expanded' : ''}`}
+      data-testid="kw-citadel-dossier"
       aria-label="Location Dossier and Map Layers"
     >
       {isMobile && (
@@ -96,6 +112,8 @@ export default function WorldDossierPanel({
           type="button"
           className="kw-sheet-handle"
           onClick={onToggleSheetExpand}
+          onTouchStart={handleSheetTouchStart}
+          onTouchEnd={handleSheetTouchEnd}
           aria-label={sheetExpanded ? 'Shrink Dossier sheet' : 'Expand Dossier sheet'}
         >
           <span className="kw-sheet-bar" aria-hidden="true" />
@@ -412,14 +430,14 @@ export default function WorldDossierPanel({
         {tab === 'display' && (
           <div className="kw-layers">
             <div className="kw-layer-section">
-              <span className="kw-section-label">GRAPHICAL QUALITY</span>
+              <span className="kw-section-label">GRAPHICAL QUALITY PROFILE</span>
               {deviceProfile && (
                 <p className="kw-device-note">
-                  Auto-detected: <strong>{deviceProfile.tier.replace('-', ' ')}</strong> · WebGL{deviceProfile.webglVersion || 1} · Recommended: <strong>{deviceProfile.recommendedQuality}</strong>
+                  Device: <strong>{deviceProfile.tier.replace('-', ' ')}</strong> · WebGL{deviceProfile.webglVersion || 1} · Active: <strong>{qualityToDisplayLabel(effectiveQuality || quality)}</strong>
                 </p>
               )}
               <div className="kw-quality-grid">
-                {QUALITY_OPTIONS.map((q) => (
+                {QUALITY_PROFILE_OPTIONS.map((q) => (
                   <button
                     key={q.id}
                     type="button"

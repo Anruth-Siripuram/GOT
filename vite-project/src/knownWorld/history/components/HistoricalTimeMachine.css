@@ -1,0 +1,1830 @@
+/* ============================================================================
+   KNOWN WORLD — HISTORICAL TIME MACHINE UI (DESKTOP, TABLET & MOBILE)
+   Non-intrusive additive overlay preserving 100% of free 3D map interaction.
+   ============================================================================ */
+
+/* --- Compact Collapsible Bottom Launcher Pill --- */
+.kw-hist-launcher {
+  position: absolute;
+  left: 50%;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+}
+
+.kw-hist-launcher--mobile {
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+}
+
+.kw-hist-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  min-height: 36px;
+  max-width: min(440px, calc(100vw - 64px));
+  background: rgba(9, 10, 14, 0.9);
+  border: 1px solid rgba(201, 168, 76, 0.48);
+  color: var(--gold-bright);
+  font-family: var(--font-heading);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+}
+
+.kw-hist-pill:hover,
+.kw-hist-pill.is-active {
+  border-color: var(--gold-bright);
+  background: rgba(24, 19, 12, 0.95);
+}
+
+.kw-hist-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kw-hist-pill-reset {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 12, 12, 0.92);
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  color: #fca5a5;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.kw-hist-pill-reset:hover {
+  border-color: #f87171;
+  color: #ffffff;
+}
+
+/* --- Main Expanded Horizontal Timeline Dock --- */
+.kw-hist-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 24;
+  width: min(980px, calc(100vw - 24px));
+  padding: 11px 14px 10px;
+  background: linear-gradient(180deg, rgba(11, 12, 16, 0.94), rgba(7, 8, 11, 0.96));
+  border: 1px solid rgba(201, 168, 76, 0.46);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kw-hist-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.kw-hist-title-block {
+  min-width: 0;
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kw-hist-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kw-hist-era-tag {
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+}
+
+.kw-hist-date {
+  font-family: var(--font-heading);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--parchment);
+}
+
+.kw-hist-canon-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid;
+  font-family: var(--font-heading);
+  font-size: 8px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.kw-hist-event-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kw-hist-event-line strong {
+  font-family: var(--font-display);
+  font-size: clamp(14px, 1.5vw, 18px);
+  color: var(--parchment-light);
+  line-height: 1.2;
+}
+
+.kw-hist-loc-tag {
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 13px;
+  color: var(--gold-bright);
+}
+
+.kw-hist-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+/* --- 15-Era Horizontal Scroll Rail --- */
+.kw-hist-era-rail {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  padding-bottom: 3px;
+}
+
+.kw-hist-era-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  min-height: 28px;
+  background: rgba(16, 17, 22, 0.85);
+  border: 1px solid rgba(201, 168, 76, 0.2);
+  border-bottom: 2px solid transparent;
+  color: var(--ash);
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.kw-hist-era-chip:hover {
+  color: var(--parchment-light);
+  border-color: rgba(201, 168, 76, 0.45);
+}
+
+.kw-hist-era-chip.active {
+  color: var(--parchment-light);
+  background: rgba(201, 168, 76, 0.16);
+  border-color: rgba(201, 168, 76, 0.52);
+  border-bottom-color: var(--era-accent, var(--gold-bright));
+}
+
+.kw-hist-era-num {
+  color: var(--gold-dim);
+  font-size: 8px;
+}
+
+/* --- Scrubber & Playback Controls Row --- */
+.kw-hist-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kw-hist-transport,
+.kw-hist-right-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.kw-hist-scrubber-wrap {
+  flex: 1 1 180px;
+  min-width: 140px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kw-hist-scrubber {
+  width: 100%;
+  accent-color: #d4a84b;
+  cursor: pointer;
+  height: 6px;
+}
+
+.kw-hist-counter {
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+/* --- Buttons & Segmented Controls --- */
+.kw-hist-btn,
+.kw-hist-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 5px 9px;
+  background: rgba(16, 17, 22, 0.92);
+  border: 1px solid rgba(201, 168, 76, 0.28);
+  color: var(--parchment);
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.kw-hist-icon-btn {
+  width: 30px;
+  padding: 0;
+}
+
+.kw-hist-btn:hover,
+.kw-hist-icon-btn:hover,
+.kw-hist-btn.active {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  background: rgba(201, 168, 76, 0.16);
+}
+
+.kw-hist-btn--gold,
+.kw-hist-btn--play {
+  background: rgba(201, 168, 76, 0.2);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.kw-hist-btn--reset {
+  border-color: rgba(220, 38, 38, 0.42);
+  color: #fca5a5;
+}
+
+.kw-hist-btn--reset:hover {
+  border-color: #f87171;
+  background: rgba(220, 38, 38, 0.2);
+  color: #ffffff;
+}
+
+.kw-hist-seg {
+  display: inline-flex;
+  border: 1px solid rgba(201, 168, 76, 0.28);
+}
+
+.kw-hist-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 7px;
+  background: rgba(14, 15, 20, 0.9);
+  border: none;
+  border-right: 1px solid rgba(201, 168, 76, 0.18);
+  color: var(--ash);
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.kw-hist-seg-btn:last-child {
+  border-right: none;
+}
+
+.kw-hist-seg-btn.active,
+.kw-hist-seg-btn:hover {
+  background: rgba(201, 168, 76, 0.22);
+  color: var(--gold-bright);
+}
+
+/* --- Historical Scene List Drawer --- */
+.kw-hist-scenes {
+  position: absolute;
+  top: 66px;
+  left: 14px;
+  bottom: 268px;
+  width: min(370px, calc(100vw - 28px));
+  z-index: 26;
+  background: rgba(9, 10, 14, 0.95);
+  border: 1px solid rgba(201, 168, 76, 0.4);
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.kw-hist-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(201, 168, 76, 0.2);
+}
+
+.kw-hist-panel-eyebrow {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.24em;
+  color: var(--gold);
+  margin-bottom: 2px;
+}
+
+.kw-hist-panel-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  color: var(--parchment-light);
+}
+
+.kw-hist-scenes-tools {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-bottom: 1px solid rgba(201, 168, 76, 0.16);
+}
+
+.kw-hist-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  background: rgba(15, 16, 22, 0.95);
+  border: 1px solid rgba(201, 168, 76, 0.26);
+  color: var(--ash);
+}
+
+.kw-hist-search-wrap input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--parchment-light);
+  font-size: 13px;
+}
+
+.kw-hist-search-wrap button {
+  background: transparent;
+  border: none;
+  color: var(--ash);
+  cursor: pointer;
+  display: inline-flex;
+}
+
+.kw-hist-era-select {
+  width: 100%;
+  padding: 6px 8px;
+  background: rgba(15, 16, 22, 0.96);
+  border: 1px solid rgba(201, 168, 76, 0.28);
+  color: var(--parchment-light);
+  font-family: var(--font-heading);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+
+.kw-hist-scenes-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kw-hist-era-group-head {
+  padding: 4px 0 4px 9px;
+  border-left: 3px solid var(--gold);
+  margin-bottom: 7px;
+}
+
+.kw-hist-era-group-head span {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  color: var(--gold-dim);
+}
+
+.kw-hist-era-group-head strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  color: var(--parchment-light);
+}
+
+.kw-hist-scene-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kw-hist-scene-card {
+  display: flex;
+  align-items: stretch;
+  background: rgba(15, 16, 20, 0.85);
+  border: 1px solid rgba(201, 168, 76, 0.18);
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.kw-hist-scene-card:hover,
+.kw-hist-scene-card.active {
+  border-color: rgba(201, 168, 76, 0.6);
+  background: rgba(28, 22, 14, 0.9);
+}
+
+.kw-hist-scene-main {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 8px 10px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kw-hist-scene-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kw-hist-scene-date {
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+
+.kw-hist-canon-dot {
+  padding: 1px 5px;
+  border: 1px solid;
+  font-family: var(--font-heading);
+  font-size: 7.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.kw-hist-scene-main strong {
+  font-size: 13px;
+  color: var(--parchment-light);
+  line-height: 1.25;
+}
+
+.kw-hist-scene-main small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--ash);
+}
+
+.kw-hist-scene-fly {
+  width: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(201, 168, 76, 0.08);
+  border: none;
+  border-left: 1px solid rgba(201, 168, 76, 0.18);
+  color: var(--gold);
+  cursor: pointer;
+}
+
+.kw-hist-scene-fly:hover {
+  background: rgba(201, 168, 76, 0.24);
+  color: var(--gold-bright);
+}
+
+/* --- Historical Event Dossier Panel --- */
+.kw-hist-dossier {
+  position: absolute;
+  top: 66px;
+  right: 14px;
+  max-height: calc(100dvh - 285px);
+  width: min(370px, calc(100vw - 28px));
+  z-index: 26;
+  background: rgba(9, 10, 14, 0.95);
+  border: 1px solid rgba(201, 168, 76, 0.42);
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.kw-hist-dossier-body {
+  padding: 12px 14px 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kw-hist-dossier-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.kw-hist-loc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  background: rgba(201, 168, 76, 0.12);
+  border: 1px solid rgba(201, 168, 76, 0.3);
+  font-size: 11px;
+  color: var(--parchment);
+}
+
+.kw-hist-canon-note {
+  margin: 0;
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--ash);
+  line-height: 1.45;
+}
+
+.kw-hist-dossier-summary {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--parchment);
+}
+
+.kw-hist-dossier-box {
+  padding: 9px 11px;
+  background: rgba(18, 15, 10, 0.85);
+  border-left: 2px solid var(--gold);
+}
+
+.kw-hist-dossier-box span,
+.kw-hist-dossier-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+  margin-bottom: 5px;
+}
+
+.kw-hist-dossier-box p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--parchment-light);
+}
+
+.kw-hist-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.kw-hist-tags em {
+  font-style: normal;
+  font-size: 11.5px;
+  padding: 2px 7px;
+  background: rgba(20, 22, 28, 0.9);
+  border: 1px solid rgba(201, 168, 76, 0.22);
+  color: var(--parchment);
+}
+
+.kw-hist-changes-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.kw-hist-changes-list strong {
+  color: var(--parchment-light);
+}
+
+.kw-hist-fly-cta {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 14px;
+  min-height: 40px;
+  background: linear-gradient(180deg, rgba(201, 168, 76, 0.28), rgba(140, 106, 36, 0.25));
+  border: 1px solid var(--gold);
+  color: var(--gold-bright);
+  font-family: var(--font-heading);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.kw-hist-fly-cta:hover {
+  background: rgba(201, 168, 76, 0.36);
+}
+
+/* --- Historical Legend Overlay --- */
+.kw-hist-legend {
+  position: absolute;
+  top: 66px;
+  right: 14px;
+  width: min(275px, calc(100vw - 28px));
+  max-height: calc(100dvh - 285px);
+  z-index: 25;
+  background: rgba(9, 10, 14, 0.94);
+  border: 1px solid rgba(201, 168, 76, 0.38);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.kw-hist-legend-body {
+  padding: 10px 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kw-hist-legend-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kw-hist-legend-label {
+  font-family: var(--font-heading);
+  font-size: 8px;
+  letter-spacing: 0.22em;
+  color: var(--gold);
+}
+
+.kw-hist-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--parchment);
+}
+
+.kw-hist-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.kw-hist-line {
+  width: 18px;
+  height: 0;
+  flex-shrink: 0;
+}
+
+.kw-hist-line--solid {
+  border-top: 2px solid var(--gold-bright);
+}
+
+.kw-hist-line--dashed {
+  border-top: 2px dashed var(--gold-bright);
+}
+
+/* ============================================================================
+   RESPONSIVE TABLET & MOBILE ADAPTATIONS (320px – 1024px & Landscape)
+   ============================================================================ */
+
+@media (max-width: 900px) {
+  .kw-hist-hide-sm {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .kw-hist-bar--mobile {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 14px);
+    padding: 9px 10px;
+    gap: 7px;
+  }
+
+  .kw-hist-hide-xs {
+    display: none;
+  }
+
+  .kw-hist-event-line strong {
+    font-size: 14px;
+  }
+
+  .kw-hist-btn,
+  .kw-hist-icon-btn {
+    min-height: 34px;
+    padding: 5px 8px;
+  }
+
+  .kw-hist-icon-btn {
+    width: 34px;
+  }
+
+  /* Slide-up bottom sheets on mobile that never block map edges */
+  .kw-hist-scenes--mobile,
+  .kw-hist-dossier--mobile,
+  .kw-hist-legend--mobile {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: calc(214px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-height: 46dvh;
+  }
+}
+
+@media (max-width: 380px) {
+  .kw-hist-pill {
+    padding: 7px 10px;
+    font-size: 8.5px;
+    letter-spacing: 0.12em;
+  }
+
+  .kw-hist-meta-row {
+    gap: 5px;
+  }
+
+  .kw-hist-era-tag {
+    font-size: 8px;
+    letter-spacing: 0.12em;
+  }
+
+  .kw-hist-controls-row {
+    gap: 6px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .kw-hist-bar--mobile,
+  .kw-hist-bar {
+    bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 10px;
+    gap: 4px;
+  }
+
+  .kw-hist-era-rail {
+    display: none;
+  }
+
+  .kw-hist-scenes--mobile,
+  .kw-hist-dossier--mobile,
+  .kw-hist-legend--mobile {
+    top: 52px;
+    bottom: 120px;
+    max-height: none;
+    width: min(320px, 52vw);
+    left: 8px;
+    right: auto;
+  }
+}
+
+
+/* ============================================================================
+   NON-OBSTRUCTIVE CORNER STORYTELLING CAPTION, COMPACT PLAYBACK BAR & DETAILS
+   ============================================================================ */
+
+.kw-hist-pill--tour {
+  background: linear-gradient(180deg, rgba(164, 122, 42, 0.34), rgba(14, 12, 10, 0.92));
+  border-color: var(--gold-bright);
+  color: #fef3c7;
+}
+
+.kw-hist-pill--tour:hover {
+  background: linear-gradient(180deg, rgba(201, 168, 76, 0.44), rgba(22, 18, 12, 0.96));
+}
+
+.kw-hist-next-inline {
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  color: var(--ash);
+  margin-left: auto;
+  text-transform: uppercase;
+}
+
+/* Live Scene Choreography Progress Track */
+.kw-hist-scene-progress-track {
+  width: 100%;
+  height: 2px;
+  background: rgba(201, 168, 76, 0.16);
+  overflow: hidden;
+}
+
+.kw-hist-scene-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b48a34, #f5d07a);
+  transition: width 0.16s linear;
+}
+
+/* Inline Tour Settings Popover */
+.kw-hist-settings-pop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 9px 11px;
+  background: rgba(14, 15, 20, 0.96);
+  border: 1px solid rgba(201, 168, 76, 0.34);
+}
+
+.kw-hist-settings-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+/* --- Upper-Left Non-Obstructive Corner Caption Wrapper (NEVER covers center!) --- */
+.kw-hist-corner-wrap {
+  position: absolute;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  left: 14px;
+  z-index: 23;
+  width: min(358px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.kw-hist-corner-wrap > * {
+  pointer-events: auto;
+}
+
+.kw-hist-corner-wrap--clean {
+  top: calc(58px + env(safe-area-inset-top, 0px));
+  width: min(332px, calc(100vw - 28px));
+}
+
+.kw-hist-caption {
+  position: relative;
+  width: 100%;
+  padding: 10px 13px 10px;
+  background: linear-gradient(160deg, rgba(9, 10, 14, 0.84), rgba(6, 7, 10, 0.78));
+  border: 1px solid rgba(201, 168, 76, 0.42);
+  border-left: 2px solid var(--gold);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+  animation: kwHistCornerIn 0.34s ease-out both;
+}
+
+.kw-hist-caption--intro {
+  background: linear-gradient(160deg, rgba(12, 11, 10, 0.9), rgba(7, 8, 11, 0.84));
+  border-color: rgba(218, 182, 92, 0.62);
+  border-left: 3px solid var(--gold-bright);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.75);
+}
+
+.kw-hist-caption--clean {
+  padding: 8px 11px 9px;
+  background: rgba(8, 9, 13, 0.72);
+  border: 1px solid rgba(201, 168, 76, 0.32);
+  border-left: 2px solid rgba(201, 168, 76, 0.7);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes kwHistCornerIn {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.kw-hist-caption-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.kw-hist-caption-era {
+  font-family: var(--font-heading);
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  color: var(--gold);
+}
+
+.kw-hist-caption-sep {
+  color: var(--gold-dim);
+  font-size: 9px;
+}
+
+.kw-hist-caption-date {
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  color: var(--parchment-light);
+}
+
+.kw-hist-canon-mini {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid;
+  font-family: var(--font-heading);
+  font-size: 7px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.kw-hist-caption-title {
+  margin: 1px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(14px, 1.35vw, 16.5px);
+  letter-spacing: 0.04em;
+  color: var(--parchment-light);
+  line-height: 1.22;
+}
+
+.kw-hist-caption-subrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kw-hist-caption-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 12px;
+  color: var(--gold-bright);
+  line-height: 1.25;
+}
+
+.kw-hist-caption-phase-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.kw-hist-caption-phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-heading);
+  font-size: 7.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #d6c5a3;
+}
+
+.kw-hist-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-heading);
+  font-size: 7px;
+  letter-spacing: 0.18em;
+  color: #fde68a;
+}
+
+.kw-hist-live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.7);
+  flex-shrink: 0;
+}
+
+.kw-hist-live-dot.is-playing {
+  background: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.85);
+}
+
+.kw-hist-caption-state {
+  margin-top: 2px;
+  padding: 2px 7px;
+  background: rgba(217, 119, 6, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  font-family: var(--font-heading);
+  font-size: 7.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  align-self: flex-start;
+}
+
+.kw-hist-caption-hook {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: rgba(235, 224, 200, 0.86);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kw-hist-caption-actions {
+  margin-top: 5px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(201, 168, 76, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kw-hist-details-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  min-height: 26px;
+  background: rgba(201, 168, 76, 0.16);
+  border: 1px solid rgba(201, 168, 76, 0.5);
+  color: var(--gold-bright);
+  font-family: var(--font-heading);
+  font-size: 8px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.kw-hist-details-btn:hover,
+.kw-hist-details-btn.active {
+  background: rgba(201, 168, 76, 0.3);
+  border-color: var(--gold-bright);
+  color: #fef3c7;
+}
+
+.kw-hist-caption-next {
+  font-family: var(--font-heading);
+  font-size: 7.5px;
+  letter-spacing: 0.1em;
+  color: var(--ash);
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 195px;
+}
+
+.kw-hist-caption-clean-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.kw-hist-restore-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  min-height: 24px;
+  background: rgba(15, 16, 22, 0.85);
+  border: 1px solid rgba(201, 168, 76, 0.45);
+  color: var(--gold-bright);
+  font-family: var(--font-heading);
+  font-size: 7.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kw-hist-restore-pill:hover {
+  background: rgba(201, 168, 76, 0.24);
+  border-color: var(--gold-bright);
+}
+
+.kw-hist-caption-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(201, 168, 76, 0.14);
+}
+
+.kw-hist-caption-progress span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #b48a34, #f5d07a);
+  transition: width 0.16s linear;
+}
+
+/* Compact Corner Resume Tour Banner when user drags/orbits manually */
+.kw-hist-resume-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  background: rgba(10, 11, 15, 0.9);
+  border: 1px solid rgba(201, 168, 76, 0.56);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(10px);
+}
+
+.kw-hist-resume-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-heading);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--parchment);
+}
+
+.kw-hist-resume-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  min-height: 26px;
+  background: linear-gradient(180deg, rgba(201, 168, 76, 0.32), rgba(145, 108, 38, 0.28));
+  border: 1px solid var(--gold-bright);
+  color: #fef3c7;
+  font-family: var(--font-heading);
+  font-size: 8px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.kw-hist-resume-btn:hover {
+  background: rgba(201, 168, 76, 0.44);
+}
+
+/* --- Compact Collapsed Single-Row Bottom Playback Bar (Default in Cinematic HUD) --- */
+.kw-hist-compact-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 24;
+  width: min(680px, calc(100vw - 24px));
+  padding: 6px 10px;
+  background: linear-gradient(180deg, rgba(10, 11, 15, 0.88), rgba(7, 8, 11, 0.92));
+  border: 1px solid rgba(201, 168, 76, 0.42);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: bottom 0.2s ease, opacity 0.2s ease;
+}
+
+/* In Cinematic HUD on desktop, WorldBottomBar yields so compact bar sits sleekly near bottom edge */
+.kw-hist-compact-bar--cinematic {
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+.kw-hist-compact-transport,
+.kw-hist-compact-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.kw-hist-compact-mid {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kw-hist-compact-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.kw-hist-compact-date {
+  color: var(--gold-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kw-hist-compact-sep {
+  color: var(--gold-dim);
+}
+
+.kw-hist-compact-era-name {
+  color: var(--parchment);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kw-hist-compact-count {
+  margin-left: auto;
+  color: var(--ash);
+  white-space: nowrap;
+}
+
+.kw-hist-compact-scrub-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.kw-hist-compact-scene-fill {
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--gold-bright);
+  pointer-events: none;
+  opacity: 0.75;
+}
+
+/* --- Enriched Event Details Drawer Sections --- */
+.kw-hist-dossier-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  font-family: var(--font-heading);
+  font-size: 7.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+
+.kw-hist-dossier-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kw-hist-dossier-label {
+  font-family: var(--font-heading);
+  font-size: 8.5px;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+}
+
+.kw-hist-dossier-mapchanges {
+  padding: 9px 11px;
+  background: rgba(14, 16, 22, 0.85);
+  border: 1px solid rgba(201, 168, 76, 0.24);
+}
+
+.kw-hist-dossier-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.kw-hist-dossier-stats-row span {
+  padding: 2px 6px;
+  background: rgba(201, 168, 76, 0.12);
+  border: 1px solid rgba(201, 168, 76, 0.28);
+  font-family: var(--font-heading);
+  font-size: 7.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--parchment-light);
+}
+
+.kw-hist-inline-ic {
+  display: inline;
+  vertical-align: -1px;
+  color: var(--gold-bright);
+}
+
+.kw-hist-inline-ic--warn {
+  color: #f87171;
+}
+
+/* Live World State Documentary Badges */
+.kw-hist-world-stats {
+  font-family: var(--font-heading);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+  padding: 2px 7px;
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  white-space: nowrap;
+}
+
+/* --- Tablet Portrait & Landscape (600px - 1080px) --- */
+@media (max-width: 1080px) and (min-width: 768px) {
+  .kw-hist-corner-wrap {
+    width: min(330px, calc(100vw - 32px));
+  }
+
+  .kw-hist-bar {
+    width: calc(100vw - 20px);
+    padding: 9px 11px;
+  }
+
+  .kw-hist-compact-bar {
+    width: min(620px, calc(100vw - 24px));
+  }
+
+  .kw-hist-dossier,
+  .kw-hist-scenes {
+    width: min(330px, 44vw);
+    max-height: calc(100dvh - 235px);
+  }
+}
+
+/* --- Mobile-Specific Compact Floating Caption & Draggable Bottom Sheet Helpers --- */
+.kw-hist-m-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kw-hist-m-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kw-hist-m-meta,
+.kw-hist-m-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-family: var(--font-heading);
+  font-size: 7.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.kw-hist-m-sub {
+  color: var(--gold-bright);
+}
+
+.kw-hist-m-loc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--gold-bright);
+}
+
+.kw-hist-m-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-family: var(--font-heading);
+  font-size: 7px;
+  letter-spacing: 0.16em;
+  color: #fde68a;
+}
+
+.kw-hist-m-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 1.18;
+  letter-spacing: 0.03em;
+  color: var(--parchment-light);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kw-hist-m-title--single {
+  font-size: 12.5px;
+}
+
+.kw-hist-m-details-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 10px;
+  background: rgba(201, 168, 76, 0.18);
+  border: 1px solid rgba(201, 168, 76, 0.52);
+  border-radius: 6px;
+  color: var(--gold-bright);
+  font-family: var(--font-heading);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kw-hist-m-details-btn.active {
+  background: rgba(201, 168, 76, 0.34);
+  border-color: var(--gold-bright);
+  color: #fef3c7;
+}
+
+.kw-hist-compact-prog-rail {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(201, 168, 76, 0.18);
+  overflow: hidden;
+}
+
+.kw-hist-compact-prog-rail span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b48a34, #f5d07a);
+  transition: width 0.2s ease;
+}
+
+.kw-hist-sheet-handle {
+  width: 100%;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+.kw-hist-sheet-pill {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(201, 168, 76, 0.56);
+}
+
+.kw-hist-panel-head-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+/* --- Mobile & Small-Screen Corner Caption + Compact Playback Bar --- */
+@media (max-width: 767px) {
+  .kw-hist-corner-wrap--mobile {
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: min(440px, calc(100vw - 16px));
+  }
+
+  .kw-hist-caption--mobile {
+    padding: 7px 9px 8px;
+    border-radius: 10px;
+    background: linear-gradient(160deg, rgba(9, 10, 14, 0.78), rgba(6, 7, 10, 0.72));
+    border: 1px solid rgba(201, 168, 76, 0.42);
+    border-left: 2px solid var(--gold);
+    gap: 0;
+  }
+
+  /* During ANIMATION_RUNNING: collapses to whisper-thin ~46px floating pill! */
+  .kw-hist-caption--m-minimal {
+    padding: 5px 8px 6px;
+    background: rgba(8, 9, 13, 0.7);
+    border-color: rgba(201, 168, 76, 0.34);
+  }
+
+  .kw-hist-caption--m-minimal .kw-hist-m-details-btn {
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+
+  .kw-hist-caption--m-clean {
+    padding: 6px 9px 7px;
+    border-radius: 10px;
+  }
+
+  .kw-hist-restore-pill {
+    min-height: 34px;
+    padding: 4px 9px;
+    border-radius: 6px;
+  }
+
+  .kw-hist-resume-banner--mobile {
+    padding: 4px 8px;
+    border-radius: 8px;
+    gap: 6px;
+  }
+
+  /* Sleek 5-Control Mobile Floating Playback Dock */
+  .kw-hist-compact-bar--mobile {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: min(420px, calc(100vw - 16px));
+    padding: 5px 7px;
+    gap: 7px;
+    border-radius: 14px;
+    background: rgba(8, 9, 13, 0.84);
+    border: 1px solid rgba(201, 168, 76, 0.42);
+  }
+
+  .kw-hist-compact-bar--mobile .kw-hist-icon-btn,
+  .kw-hist-compact-bar--mobile .kw-hist-btn {
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 8px;
+  }
+
+  .kw-hist-bar--mobile {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    max-height: 46dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 14px 14px 6px 6px;
+  }
+
+  /* On mobile, the top floating caption already shows the title; hide duplicate heading in expanded dock */
+  .kw-hist-bar--mobile .kw-hist-title-block {
+    display: none;
+  }
+
+  .kw-hist-bar--mobile .kw-hist-head-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+
+  .kw-hist-bar--mobile .kw-hist-icon-btn,
+  .kw-hist-bar--mobile .kw-hist-btn {
+    min-height: 40px;
+    min-width: 40px;
+    flex-shrink: 0;
+  }
+
+  .kw-hist-bar--mobile .kw-hist-era-chip {
+    min-height: 36px;
+    padding: 6px 11px;
+  }
+
+  /* Expandable Rounded Mobile Bottom Sheet (default 52dvh, tall 62dvh, strictly <= 65%) */
+  .kw-hist-dossier--mobile,
+  .kw-hist-scenes--mobile,
+  .kw-hist-legend--mobile {
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    max-height: 52dvh;
+    border-radius: 16px 16px 6px 6px;
+    border-top: 1px solid rgba(201, 168, 76, 0.56);
+    overscroll-behavior: contain;
+    transition: max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .kw-hist-dossier--mobile.kw-hist-dossier--tall {
+    max-height: 62dvh;
+  }
+
+  .kw-hist-dossier--mobile .kw-hist-panel-head {
+    padding: 4px 12px 9px;
+  }
+
+  .kw-hist-dossier--mobile .kw-hist-icon-btn,
+  .kw-hist-scenes--mobile .kw-hist-icon-btn,
+  .kw-hist-legend--mobile .kw-hist-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* --- Ultra-Small Phones (320px - 360px, e.g., iPhone SE 320x568) --- */
+@media (max-width: 360px) {
+  .kw-hist-corner-wrap--mobile {
+    top: calc(46px + env(safe-area-inset-top, 0px));
+    left: 6px;
+    right: 6px;
+    max-width: calc(100vw - 12px);
+  }
+
+  .kw-hist-caption--mobile {
+    padding: 6px 8px 6px;
+  }
+
+  .kw-hist-m-title {
+    font-size: 12px;
+  }
+
+  .kw-hist-m-details-btn {
+    min-height: 32px;
+    padding: 4px 7px;
+    font-size: 7.5px;
+  }
+
+  .kw-hist-compact-bar--mobile {
+    width: calc(100vw - 12px);
+    padding: 4px 6px;
+    gap: 5px;
+  }
+
+  .kw-hist-compact-bar--mobile .kw-hist-icon-btn,
+  .kw-hist-compact-bar--mobile .kw-hist-btn {
+    min-height: 40px;
+    min-width: 38px;
+    padding: 4px 6px;
+  }
+
+  .kw-hist-compact-era-name {
+    display: none;
+  }
+}
+
+/* --- Short Landscape Mobile & Low-Height Screens (e.g., 844x390) --- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .kw-hist-corner-wrap--mobile,
+  .kw-hist-corner-wrap {
+    top: 48px;
+    left: 10px;
+    right: auto;
+    width: min(290px, 40vw);
+    max-width: 42vw;
+  }
+
+  .kw-hist-caption {
+    padding: 5px 8px 6px;
+    gap: 1px;
+  }
+
+  .kw-hist-caption-title {
+    font-size: 12.5px;
+  }
+
+  .kw-hist-caption-hook,
+  .kw-hist-caption-state,
+  .kw-hist-caption-next {
+    display: none;
+  }
+
+  .kw-hist-details-btn,
+  .kw-hist-restore-pill {
+    min-height: 30px;
+    padding: 3px 8px;
+  }
+
+  .kw-hist-compact-bar--mobile,
+  .kw-hist-compact-bar {
+    bottom: 6px;
+    width: min(490px, 64vw);
+    padding: 4px 7px;
+    gap: 6px;
+  }
+
+  .kw-hist-compact-bar--mobile .kw-hist-icon-btn,
+  .kw-hist-compact-bar--mobile .kw-hist-btn {
+    min-height: 34px;
+    min-width: 34px;
+  }
+
+  /* Side-docked right Event Details panel on ALL short landscape screens (mobile & desktop-width) */
+  .kw-hist-dossier,
+  .kw-hist-dossier--mobile,
+  .kw-hist-legend,
+  .kw-hist-legend--mobile {
+    top: 48px;
+    bottom: 52px;
+    left: auto;
+    right: 8px;
+    width: min(335px, 44vw);
+    max-height: none;
+  }
+
+  .kw-hist-dossier .kw-hist-panel-head h3 {
+    font-size: 14px;
+  }
+
+  .kw-hist-dossier .kw-hist-panel-head {
+    padding: 8px 10px;
+  }
+
+  .kw-hist-scenes,
+  .kw-hist-scenes--mobile {
+    top: 48px;
+    bottom: 52px;
+    left: 8px;
+    right: auto;
+    width: min(310px, 44vw);
+    max-height: none;
+  }
+}
+
+/* --- Ultrawide Monitors (2000px+) --- */
+@media (min-width: 2000px) {
+  .kw-hist-corner-wrap {
+    top: 72px;
+    left: 22px;
+    width: 374px;
+  }
+
+  .kw-hist-bar {
+    width: min(1060px, calc(100vw - 48px));
+  }
+}

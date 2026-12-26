@@ -17,8 +17,9 @@ import {
   addSmokeColumn,
   addClockworkArmillary,
 } from './architecturePrimitives'
+import { addBrokenTower, addCollapsedArch, addRubbleField, addOvergrownVines } from './ruinGenerator'
 
-export function buildWesterosArchitecture(loc, m, extraMaterials) {
+export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = null) {
   const g = new THREE.Group()
   const type = loc.archetype
 
@@ -73,18 +74,39 @@ export function buildWesterosArchitecture(loc, m, extraMaterials) {
     }
 
     case 'kings-landing': {
+      const tagAdded = (fromIdx, subId) => {
+        for (let idx = fromIdx; idx < g.children.length; idx++) {
+          g.children[idx].userData.histStructureId = subId
+        }
+      }
+
       addMechanicalBase(g, m, 2.08, m.sandstone)
-      // Blackwater Rush & Blackwater Bay Harbor, Mud Gate, River Row, Docks & Royal Fleet (local ~0.14, 1.34)
+
+      // 1. Blackwater Rush & Early Landing Settlement (2 BC - 10 AC)
+      let mark = g.children.length
       addHarborComplex(g, m, 0.14, 0.13, 1.34, 2.15, 0.54, 4)
-      // Extensive Walled Capital Perimeter & Main City Gates (Mud Gate, King's Gate, Lion Gate, Dragon Gate, Old Gate)
       addPart(g, new THREE.CylinderGeometry(1.78, 1.88, 0.26, 16), m.sandstone, 0, 0.2, -0.06, 0.1)
+      tagAdded(mark, 'kl-settlement')
+
+      // 2. The Aegonfort (Timber-and-earth palisade atop Aegon's High Hill, 2 BC - 34 AC only!)
+      mark = g.children.length
+      addPart(g, new THREE.CylinderGeometry(0.56, 0.72, 0.34, 9), m.sandstone, 0.96, 0.36, 0.14, 0.18)
+      addPart(g, new THREE.CylinderGeometry(0.46, 0.48, 0.24, 10), m.timber, 0.96, 0.58, 0.14, 0.28)
+      addMedievalHall(g, m, 0.96, 0.54, 0.14, 0.38, 0.32, 0.34, m.timber, m.roofSlate, 0.38)
+      addDetailedTower(g, m, 0.78, 0.52, 0.3, 0.08, 0.48, m.timber, 'slate', 0.44)
+      tagAdded(mark, 'kl-aegonfort')
+
+      // 3. City Walls & Seven Gates (19 - 26 AC)
+      mark = g.children.length
       addCrenellatedWall(g, m, -0.1, 0.34, 1.06, 1.95, 0.26, 0.12, m.sandstone, 0.14, 0)
       addCrenellatedWall(g, m, 0, 0.34, -1.52, 1.85, 0.26, 0.12, m.sandstone, 0.14, 0)
       addGatehouse(g, m, 0.14, 0.24, 1.08, m.sandstone, 0.22, { scale: 0.92 }) // Mud Gate
       addGatehouse(g, m, -1.42, 0.24, -0.1, m.sandstone, 0.24, { scale: 0.8, ry: Math.PI / 2 }) // Lion Gate
       addGatehouse(g, m, -0.18, 0.24, -1.54, m.sandstone, 0.24, { scale: 0.8, ry: Math.PI }) // Dragon Gate
+      tagAdded(mark, 'kl-walls')
 
-      // Urban Merchant Districts: Street of Steel, Street of Silk, Cobbler's Square & Fishmarket
+      // 4. Urban Merchant Districts, Street of Steel & Flea Bottom (12 - 85 AC)
+      mark = g.children.length
       addCityDistrict(
         g,
         m,
@@ -95,7 +117,7 @@ export function buildWesterosArchitecture(loc, m, extraMaterials) {
           [0.52, 0.32, 0.78, 0.36, 0.22, 0.28],
           [-1.18, 0.32, -0.44, 0.34, 0.24, 0.34],
           [-0.68, 0.32, -0.48, 0.34, 0.22, 0.32],
-          [-0.22, 0.32, 0.22, 0.32, 0.24, 0.3], // Cobbler's Square & Street of Steel
+          [-0.22, 0.32, 0.22, 0.32, 0.24, 0.3],
           [0.24, 0.32, 0.34, 0.3, 0.22, 0.28],
           [-0.84, 0.32, -0.96, 0.34, 0.2, 0.28],
         ],
@@ -104,11 +126,8 @@ export function buildWesterosArchitecture(loc, m, extraMaterials) {
         m.roofSlate,
         0.2
       )
-      // Guildhall of the Alchemists (subtle emerald wildfire lantern accent below Visenya's Hill)
       addPart(g, new THREE.BoxGeometry(0.24, 0.22, 0.22), m.obsidian, -0.42, 0.42, 0.56, 0.36, { detailLevel: 'fine' })
       addPart(g, new THREE.SphereGeometry(0.04, 6, 6), m.beacon, -0.42, 0.58, 0.56, 0.72, { isTorch: true, detailLevel: 'fine', noShadow: true })
-
-      // FLEA BOTTOM (local ~0.26, -0.34): Dense crooked alleys, tightly packed tenements & hearth smoke
       addCityDistrict(
         g,
         m,
@@ -127,41 +146,43 @@ export function buildWesterosArchitecture(loc, m, extraMaterials) {
       )
       addSmokeColumn(g, m, 0.26, 0.62, -0.34)
       addSmokeColumn(g, m, 0.12, 0.56, -0.52)
+      tagAdded(mark, 'kl-urban-expansion')
 
-      // HILL 2 — VISENYA'S HILL & GREAT SEPT OF BAELOR (local -0.84, 0.22)
+      // 5. VISENYA'S HILL & GREAT SEPT OF BAELOR (161 - 171 AC, destroyed 303 AC TV)
+      mark = g.children.length
       addPart(g, new THREE.CylinderGeometry(0.46, 0.6, 0.24, 12), m.sandstone, -0.84, 0.36, 0.22, 0.18)
       addPart(g, new THREE.CylinderGeometry(0.36, 0.42, 0.26, 7), m.paleMarble, -0.84, 0.58, 0.22, 0.38, { twist: 0.7 })
       addPart(g, new THREE.SphereGeometry(0.31, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), m.goldStone, -0.84, 0.72, 0.22, 0.52)
-      // All 7 Crystal Bell Towers encircling the Great Sept of Baelor
       for (let s = 0; s < 7; s++) {
         const a = (s / 7) * Math.PI * 2
         addDetailedTower(g, m, -0.84 + Math.cos(a) * 0.35, 0.48, 0.22 + Math.sin(a) * 0.35, 0.042, 0.5, m.paleMarble, 'gold-dome', 0.56, { noWindows: true })
       }
+      tagAdded(mark, 'kl-great-sept')
 
-      // HILL 3 — RHAENYS'S HILL & THE DRAGONPIT (local -0.18, -0.94)
+      // 6. RHAENYS'S HILL & THE DRAGONPIT (50 - 56 AC, shattered 130 AC)
+      mark = g.children.length
       addPart(g, new THREE.CylinderGeometry(0.48, 0.62, 0.24, 12), m.sandstone, -0.18, 0.36, -0.94, 0.18)
       addPart(g, new THREE.CylinderGeometry(0.36, 0.42, 0.28, 14), m.darkStone, -0.18, 0.58, -0.94, 0.38)
       addPart(g, new THREE.TorusGeometry(0.34, 0.06, 6, 18), m.obsidian, -0.18, 0.72, -0.94, 0.52, { rx: Math.PI / 2 })
       addPart(g, new THREE.ConeGeometry(0.28, 0.18, 10, 1, true), m.obsidian, -0.18, 0.78, -0.94, 0.58, { rz: 0.08, detailLevel: 'fine' })
+      tagAdded(mark, 'kl-dragonpit')
 
-      // HILL 1 — AEGON'S HIGH HILL & THE RED KEEP (local 0.96, 0.14)
+      // 7. AEGON'S HIGH HILL & THE RED KEEP (35 - 45 AC, replacing Aegonfort)
+      mark = g.children.length
       addPart(g, new THREE.CylinderGeometry(0.62, 0.8, 0.48, 10), m.redStone, 0.96, 0.42, 0.14, 0.22)
-      // Red Keep Fortress Curtain Walls & Gatehouse
       addCrenellatedWall(g, m, 0.96, 0.72, 0.56, 0.88, 0.22, 0.09, m.redStone, 0.34, 0)
       addCrenellatedWall(g, m, 0.96, 0.72, -0.28, 0.88, 0.22, 0.09, m.redStone, 0.34, 0)
       addGatehouse(g, m, 0.52, 0.68, 0.14, m.redStone, 0.38, { scale: 0.65, ry: -Math.PI / 2 })
-      // Maegor's Holdfast (inner moat-ringed square keep) + Great Hall of the Iron Throne
       addMedievalHall(g, m, 0.98, 0.64, 0.14, 0.44, 0.46, 0.42, m.redStone, m.roofSlate, 0.44, { chimney: true })
-      addPart(g, new THREE.BoxGeometry(0.26, 0.38, 0.26), m.redStone, 1.18, 0.84, -0.02, 0.5) // Maegor's Holdfast
-      // Tower of the Hand, White Sword Tower & Royal Drum Towers
+      addPart(g, new THREE.BoxGeometry(0.26, 0.38, 0.26), m.redStone, 1.18, 0.84, -0.02, 0.5)
       ;[[-0.28, -0.26, 0.78], [0.28, -0.26, 0.86], [-0.28, 0.26, 0.74], [0.28, 0.26, 0.72]].forEach(([tx, tz, th], idx) => {
-        const body = idx === 3 ? m.paleMarble : m.redStone // White Sword Tower in pale marble!
+        const body = idx === 3 ? m.paleMarble : m.redStone
         addDetailedTower(g, m, 0.96 + tx, 0.62, 0.14 + tz, 0.078, th, body, 'slate', 0.56 + idx * 0.03)
       })
-      // Royal Sept Dome & Red Keep Godswood Grove overlooking Blackwater Bay
       addPart(g, new THREE.SphereGeometry(0.11, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), m.goldStone, 0.76, 0.78, 0.34, 0.64, { detailLevel: 'fine' })
       addWeirwoodTree(g, m, 1.24, 0.64, 0.34, 0.55, 0.66)
       extraMaterials.push(addBannerAndTorch(g, m, 0.96, 1.38, 0.14, 'lannister'))
+      tagAdded(mark, 'kl-red-keep')
       return g
     }
 
@@ -180,8 +201,17 @@ export function buildWesterosArchitecture(loc, m, extraMaterials) {
 
     case 'dragonstone': {
       addMechanicalBase(g, m, 1.44, m.obsidian)
-      // Jagged volcanic basalt cliffs & harbor cove
+      // Jagged volcanic basalt cliffs & Dragonmont smoking caldera
       addPart(g, new THREE.ConeGeometry(1.28, 0.88, 7), m.obsidian, 0, 0.44, 0, 0.08)
+      addPart(g, new THREE.SphereGeometry(0.13, 8, 6), m.lava, 0.36, 0.48, 0.46, 0.72, { isTorch: true, noShadow: true })
+      addSmokeColumn(g, m, 0.36, 0.54, 0.46)
+      if (eraState === 'outpost') {
+        // Pre-114 BC western Valyrian Freehold outpost before House Targaryen's exodus
+        addHarborComplex(g, m, -0.82, 0.13, 0.82, 0.74, 0.28, 1)
+        addDetailedTower(g, m, 0, 0.46, 0, 0.26, 0.62, m.obsidian, 'valyrian-horn', 0.36)
+        addDetailedTower(g, m, -0.32, 0.44, -0.2, 0.09, 0.54, m.obsidian, 'valyrian-horn', 0.48)
+        return g
+      }
       addHarborComplex(g, m, -0.82, 0.13, 0.82, 0.96, 0.34, 2)
       // Iconic curved basalt stone bridge spanning the chasm
       addPart(g, new THREE.BoxGeometry(1.06, 0.12, 0.18), m.darkStone, -0.84, 0.42, 0.28, 0.24, { ry: 0.38, rz: 0.28 })
@@ -190,10 +220,7 @@ export function buildWesterosArchitecture(loc, m, extraMaterials) {
       ;[[-0.4, -0.24, 0.88], [0.42, -0.18, 0.96], [0.1, 0.38, 0.78], [-0.24, 0.32, 0.82]].forEach(([sx, sz, sh], idx) => {
         addDetailedTower(g, m, sx, 0.44, sz, 0.11, sh * 0.75, m.obsidian, 'valyrian-horn', 0.48 + idx * 0.06, { twist: -0.7 })
       })
-      // Glowing volcanic Dragonmont vent & ash column
-      addPart(g, new THREE.SphereGeometry(0.13, 8, 6), m.lava, 0.36, 0.48, 0.46, 0.72, { isTorch: true, noShadow: true })
       extraMaterials.push(addBannerAndTorch(g, m, 0, 1.24, 0, 'targaryen'))
-      addSmokeColumn(g, m, 0.36, 0.54, 0.46)
       return g
     }
 
@@ -223,27 +250,49 @@ export function buildWesterosArchitecture(loc, m, extraMaterials) {
     }
 
     case 'harrenhal': {
-      addMechanicalBase(g, m, 1.64, m.obsidian)
-      // Vast blackened curtain walls forming abandoned cursed courtyard
-      addCrenellatedWall(g, m, 0, 0.28, -0.94, 2.24, 0.38, 0.15, m.obsidian, 0.12, 0)
-      addCrenellatedWall(g, m, 0, 0.28, 0.94, 2.24, 0.38, 0.15, m.obsidian, 0.12, 0)
-      addCrenellatedWall(g, m, -1.06, 0.28, 0, 1.88, 0.38, 0.15, m.obsidian, 0.14, Math.PI / 2)
-      addCrenellatedWall(g, m, 1.06, 0.28, 0, 1.88, 0.38, 0.15, m.obsidian, 0.14, Math.PI / 2)
-      addGatehouse(g, m, 0, 0.28, 0.96, m.obsidian, 0.24)
-      // Hall of a Hundred Hearths (charred shell)
-      addPart(g, new THREE.BoxGeometry(0.68, 0.32, 0.34), m.darkStone, 0.28, 0.28, -0.18, 0.32)
-      // Five colossal melted leaning towers (Kingspyre, Wailing, Ghosts, Dread, Widow's)
-      ;[
-        [-0.68, -0.46, 1.38, 0.11, 0.15],
-        [0.66, -0.44, 1.16, -0.13, 0.09],
-        [-0.14, 0.18, 1.62, 0.08, -0.12],
-        [0.46, 0.48, 1.02, -0.09, -0.14],
-        [-0.72, 0.48, 0.92, 0.14, 0.08],
-      ].forEach(([tx, tz, th, rx, rz], idx) => {
-        addDetailedTower(g, m, tx, 0.14, tz, 0.16, th, m.obsidian, 'ruined', 0.28 + idx * 0.09, { rx, rz, noWindows: true })
-      })
-      addPart(g, new THREE.SphereGeometry(0.09, 6, 6), m.lava, -0.14, 0.32, 0.18, 0.72, { isTorch: true, noShadow: true })
-      addSmokeColumn(g, m, -0.14, 0.92, 0.18)
+      const isPristine = eraState === 'pristine'
+      const wallMat = isPristine ? m.darkStone : m.obsidian
+      addMechanicalBase(g, m, 1.64, wallMat)
+      // Vast monumental curtain walls enclosing Harrenhal's colossal courtyard
+      addCrenellatedWall(g, m, 0, 0.28, -0.94, 2.24, 0.38, 0.15, wallMat, 0.12, 0)
+      addCrenellatedWall(g, m, 0, 0.28, 0.94, 2.24, 0.38, 0.15, wallMat, 0.12, 0)
+      addCrenellatedWall(g, m, -1.06, 0.28, 0, 1.88, 0.38, 0.15, wallMat, 0.14, Math.PI / 2)
+      addCrenellatedWall(g, m, 1.06, 0.28, 0, 1.88, 0.38, 0.15, wallMat, 0.14, Math.PI / 2)
+      addGatehouse(g, m, 0, 0.28, 0.96, wallMat, 0.24)
+      if (isPristine) {
+        // Newly constructed pre-Conquest Harrenhal (before 2 BC Balerion's dragonfire!)
+        addMedievalHall(g, m, 0.28, 0.16, -0.18, 0.72, 0.42, 0.38, m.darkStone, m.roofSlate, 0.3, { chimney: true })
+        ;[
+          [-0.68, -0.46, 1.46],
+          [0.66, -0.44, 1.28],
+          [-0.14, 0.18, 1.72],
+          [0.46, 0.48, 1.16],
+          [-0.72, 0.48, 1.08],
+        ].forEach(([tx, tz, th], idx) => {
+          addDetailedTower(g, m, tx, 0.14, tz, 0.16, th, m.darkStone, 'slate', 0.28 + idx * 0.08)
+        })
+        extraMaterials.push(addBannerAndTorch(g, m, -0.14, 2.02, 0.18, 'greyjoy'))
+      } else {
+        // Post-Conquest cursed ruin: melted leaning towers, collapsed Hall of a Hundred Hearths & rubble
+        addCollapsedArch(g, m, 0.28, 0.18, -0.18, 0.74, 0.32, m.darkStone, 0.3, { ry: 0.06 })
+        ;[
+          [-0.68, -0.46, 1.42, 1],
+          [0.66, -0.44, 1.22, -1],
+          [-0.14, 0.18, 1.66, 1],
+          [0.46, 0.48, 1.08, -1],
+          [-0.72, 0.48, 0.98, 1],
+        ].forEach(([tx, tz, th, sign], idx) => {
+          addBrokenTower(g, m, tx, 0.14, tz, 0.16, th, m.obsidian, 0.28 + idx * 0.08, {
+            damage: 0.56,
+            tiltSign: sign,
+            seed: idx * 0.9,
+          })
+        })
+        addRubbleField(g, m, 0.18, 0.16, 0.22, 0.52, m.obsidian, 0.44, 5)
+        addOvergrownVines(g, m, -0.42, 0.16, -0.12, 0.36, 0.48, 3)
+        addPart(g, new THREE.SphereGeometry(0.09, 6, 6), m.lava, -0.14, 0.32, 0.18, 0.72, { isTorch: true, noShadow: true })
+        addSmokeColumn(g, m, -0.14, 0.92, 0.18)
+      }
       return g
     }
 

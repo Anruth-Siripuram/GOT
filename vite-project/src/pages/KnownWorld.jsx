@@ -7,7 +7,7 @@ import { WORLD_CONTINENTS } from '../knownWorld/data/knownWorldGeography'
 import { KNOWN_WORLD_LOCATIONS, getLocationRevealSubtitle } from '../knownWorld/data/knownWorldLocations'
 import { DEFAULT_DISPLAY_SETTINGS } from '../knownWorld/engine/oceanAndAtmosphere'
 import { KnownWorldEngine } from '../knownWorld/engine/KnownWorldEngine'
-import { detectDeviceProfile } from '../knownWorld/engine/deviceCapabilities'
+import { detectDeviceProfile, resolveEffectiveQuality } from '../knownWorld/engine/deviceCapabilities'
 import OpeningSequence from '../knownWorld/components/OpeningSequence'
 import WorldTopBar from '../knownWorld/components/WorldTopBar'
 import WorldSidebarLeft from '../knownWorld/components/WorldSidebarLeft'
@@ -15,7 +15,13 @@ import WorldDossierPanel from '../knownWorld/components/WorldDossierPanel'
 import WorldBottomBar from '../knownWorld/components/WorldBottomBar'
 import MobileHud from '../knownWorld/components/MobileHud'
 import TourControlBar from '../knownWorld/components/TourControlBar'
+import HistoricalTimeline from '../knownWorld/history/components/HistoricalTimeline'
+import HistoricalSceneList from '../knownWorld/history/components/HistoricalSceneList'
+import HistoricalEventDossier from '../knownWorld/history/components/HistoricalEventDossier'
+import HistoricalLegend from '../knownWorld/history/components/HistoricalLegend'
+import HistoricalTitleCard from '../knownWorld/history/components/HistoricalTitleCard'
 import '../knownWorld/KnownWorld.css'
+import '../knownWorld/history/components/HistoricalTimeMachine.css'
 
 export default function KnownWorld() {
   const { chronicle, navigateRealm, visitLocation } = useRealm()
@@ -42,7 +48,9 @@ export default function KnownWorld() {
   const [retryToken, setRetryToken] = useState(0)
 
   const [showOpening, setShowOpening] = useState(() => !initialLocParam)
-  const [quality, setQuality] = useState(() => deviceProfile.recommendedQuality)
+  const [qualityMode, setQualityMode] = useState('auto')
+  const quality = resolveEffectiveQuality(qualityMode, deviceProfile)
+  const historyRestoreRef = useRef(null)
   const [lightingMode, setLightingMode] = useState('day')
   const [viewMode, setViewMode] = useState('explore')
   const [displaySettings, setDisplaySettings] = useState(() => ({ ...DEFAULT_DISPLAY_SETTINGS }))
@@ -50,7 +58,13 @@ export default function KnownWorld() {
   const [eraId, setEraId] = useState('five-kings')
   const [chronologyStep, setChronologyStep] = useState(5)
   const [tourState, setTourState] = useState(null)
-  const [cleanHud, setCleanHud] = useState(false)
+  const [historyState, setHistoryState] = useState(null)
+  const [historyExpanded, setHistoryExpanded] = useState(false)
+  const [historyScenesOpen, setHistoryScenesOpen] = useState(false)
+  const [historyDossierOpen, setHistoryDossierOpen] = useState(false)
+  const [historyLegendOpen, setHistoryLegendOpen] = useState(false)
+  const [hudMode, setHudMode] = useState('full') // 'cinematic' | 'full' | 'clean'
+  const cleanHud = hudMode === 'clean'
   const [hudDimmed, setHudDimmed] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
@@ -108,6 +122,11 @@ export default function KnownWorld() {
     }
   }, [rightOpen])
 
+  // Sync HUD mode with 3D engine so map labels declutter cleanly per display mode
+  useEffect(() => {
+    engineRef.current?.setHudMode?.(hudMode)
+  }, [hudMode])
+
   // Keep the 3D camera optical center aligned to the unobstructed map area when panels/sheets are open
   useEffect(() => {
     const engine = engineRef.current
@@ -116,40 +135,95 @@ export default function KnownWorld() {
       engine.setViewportInsets({ left: 0, right: 0, bottom: 0 })
       return
     }
+    const histActive = Boolean(historyState?.active)
+    const histRightDrawer = histActive && (historyDossierOpen || historyLegendOpen)
+    const histLeftDrawer = histActive && historyScenesOpen
     if (isMobileViewport) {
       const isShortLandscape = typeof window !== 'undefined' && window.innerHeight <= 520 && window.innerWidth > window.innerHeight
       if (isShortLandscape) {
         engine.setViewportInsets({
-          left: leftOpen ? 260 : 0,
-          right: rightOpen ? 260 : 0,
-          bottom: tourState?.active ? 68 : 0,
+          left: leftOpen || histLeftDrawer ? 260 : 0,
+          right: rightOpen || histRightDrawer ? 260 : 0,
+          bottom: tourState?.active ? 68 : histActive ? 64 : 0,
         })
       } else {
-        const sheetPx = leftOpen || rightOpen ? (sheetExpanded ? 340 : 220) : 0
-        const tourPx = tourState?.active ? 115 : 0
+        const sheetPx = leftOpen || rightOpen ? (sheetExpanded ? 290 : 155) : histRightDrawer ? 210 : 0
+        const tourPx = tourState?.active ? 115 : histActive ? (historyExpanded ? 170 : 54) : 0
         engine.setViewportInsets({ left: 0, right: 0, bottom: Math.max(sheetPx, tourPx) })
       }
     } else {
       const drawerW = isTabletViewport ? 310 : 352
       engine.setViewportInsets({
-        left: leftOpen ? drawerW : 0,
-        right: rightOpen ? drawerW : 0,
-        bottom: tourState?.active ? 72 : 0,
+        left: leftOpen || histLeftDrawer ? drawerW : 0,
+        right: rightOpen || histRightDrawer ? drawerW : 0,
+        bottom: tourState?.active ? 72 : histActive ? (historyExpanded ? 175 : 52) : 0,
       })
     }
-  }, [leftOpen, rightOpen, cleanHud, showOpening, isMobileViewport, isTabletViewport, sheetExpanded, tourState?.active])
+  }, [
+    leftOpen,
+    rightOpen,
+    cleanHud,
+    showOpening,
+    isMobileViewport,
+    isTabletViewport,
+    sheetExpanded,
+    tourState?.active,
+    historyState?.active,
+    historyExpanded,
+    historyDossierOpen,
+    historyScenesOpen,
+    historyLegendOpen,
+  ])
 
-  // Escape closes open drawers cleanly on desktop/tablet
+  // Accessible keyboard shortcuts (Escape closes panels; in Historical Mode Space/[/]/H/I control tour)
   useEffect(() => {
-    const onEsc = (e) => {
+    const onKey = (e) => {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        return
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+
       if (e.key === 'Escape') {
-        if (rightOpen) setRightOpen(false)
+        if (historyDossierOpen) setHistoryDossierOpen(false)
+        else if (historyScenesOpen) setHistoryScenesOpen(false)
+        else if (historyLegendOpen) setHistoryLegendOpen(false)
+        else if (rightOpen) setRightOpen(false)
         else if (leftOpen) setLeftOpen(false)
+        return
+      }
+
+      if (showOpening || !historyState?.active) return
+
+      if (e.key === ' ') {
+        e.preventDefault()
+        engineRef.current?.toggleHistoryPlay()
+      } else if (e.key === '[') {
+        e.preventDefault()
+        engineRef.current?.prevHistoryEvent()
+      } else if (e.key === ']') {
+        e.preventDefault()
+        engineRef.current?.nextHistoryEvent()
+      } else if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault()
+        setHudMode((prev) => {
+          const next = prev === 'cinematic' ? 'full' : prev === 'full' ? 'clean' : 'cinematic'
+          setHistoryExpanded(next === 'full')
+          if (next === 'clean') {
+            setHistoryScenesOpen(false)
+            setHistoryDossierOpen(false)
+            setHistoryLegendOpen(false)
+          }
+          return next
+        })
+      } else if (e.key === 'i' || e.key === 'I') {
+        e.preventDefault()
+        setHistoryDossierOpen((v) => !v)
       }
     }
-    window.addEventListener('keydown', onEsc)
-    return () => window.removeEventListener('keydown', onEsc)
-  }, [leftOpen, rightOpen])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [leftOpen, rightOpen, historyDossierOpen, historyScenesOpen, historyLegendOpen, showOpening, historyState?.active])
 
   const handleLocationSelected = useCallback(
     (loc) => {
@@ -211,6 +285,7 @@ export default function KnownWorld() {
         chronologyStep,
         lightingMode,
         viewMode,
+        hudMode,
         displaySettings,
         discoveredIds: Array.from(discoveredIds),
         callbacks: {
@@ -219,6 +294,7 @@ export default function KnownWorld() {
           onLocationReveal: handleLocationReveal,
           onUserInteract: handleUserInteract,
           onTourStateChange: (nextTourState) => setTourState(nextTourState),
+          onHistoryStateChange: (nextHistState) => setHistoryState(nextHistState),
           onFrameUpdate: (frame) => setTelemetry(frame),
           onContextLost: () => setContextLost(true),
           onContextRestored: () => setContextLost(false),
@@ -229,11 +305,21 @@ export default function KnownWorld() {
       if (initialLocParam) {
         engine.flyToLocation(initialLocParam, true)
       }
+
+      // Preserve active Historical Time Machine state seamlessly when user switches Graphics Quality!
+      if (historyRestoreRef.current?.active) {
+        const snap = historyRestoreRef.current
+        historyRestoreRef.current = null
+        engine.enableHistory(snap.eventIndex || 0, {
+          mode: snap.mode || 'cinematic-tour',
+          autoPlay: Boolean(snap.playing),
+        })
+      }
     } catch {
-      // Graceful fallback: step down to low quality automatically before giving up
+      // Graceful fallback: step down to performance quality automatically before giving up
       queueMicrotask(() => {
         if (quality !== 'low') {
-          setQuality('low')
+          setQualityMode('performance')
         } else {
           setInitError(true)
           setWebglReady(false)
@@ -242,6 +328,15 @@ export default function KnownWorld() {
     }
 
     return () => {
+      const prevHist = engine?.getHistoryState?.()
+      if (prevHist?.active) {
+        historyRestoreRef.current = {
+          active: true,
+          eventIndex: prevHist.eventIndex,
+          mode: prevHist.mode,
+          playing: prevHist.playing,
+        }
+      }
       engine?.dispose()
       engineRef.current = null
     }
@@ -278,11 +373,96 @@ export default function KnownWorld() {
   const handleStartFullTour = () => {
     soundEngine.playTransition?.()
     setShowOpening(false)
+    setHistoryExpanded(false)
+    setHistoryScenesOpen(false)
+    setHistoryDossierOpen(false)
+    setHistoryLegendOpen(false)
     if (window.innerWidth < 1100) {
       setLeftOpen(false)
       setRightOpen(false)
     }
     engineRef.current?.startFullTour(0)
+  }
+
+  const handleEnableHistory = () => {
+    soundEngine.playClick?.()
+    if (tourActive) engineRef.current?.exitTour()
+    engineRef.current?.enableHistory()
+    setHudMode('full')
+    setHistoryExpanded(true)
+    setLeftOpen(false)
+    setRightOpen(false)
+  }
+
+  const handleStartCinematicHistoricalTour = () => {
+    soundEngine.playTransition?.()
+    setShowOpening(false)
+    if (tourActive) engineRef.current?.exitTour()
+    setLeftOpen(false)
+    setRightOpen(false)
+    // Default to non-obstructive Cinematic HUD & auto-collapse timeline into sleek compact playback bar!
+    setHudMode('cinematic')
+    setHistoryExpanded(false)
+    setHistoryScenesOpen(false)
+    setHistoryDossierOpen(false)
+    setHistoryLegendOpen(false)
+    engineRef.current?.startCinematicHistoryTour(0)
+  }
+
+  const handleResumeCinematicHistoricalTour = () => {
+    soundEngine.playTransition?.()
+    engineRef.current?.resumeCinematicHistoryTour()
+  }
+
+  const handleDisableHistory = () => {
+    soundEngine.playClick?.()
+    engineRef.current?.disableHistory()
+    setHudMode('full')
+    setHistoryExpanded(false)
+    setHistoryScenesOpen(false)
+    setHistoryDossierOpen(false)
+    setHistoryLegendOpen(false)
+  }
+
+  const handleCycleHudMode = () => {
+    soundEngine.playClick?.()
+    if (historyState?.active) {
+      setHudMode((prev) => {
+        const next = prev === 'cinematic' ? 'full' : prev === 'full' ? 'clean' : 'cinematic'
+        setHistoryExpanded(next === 'full')
+        if (next === 'clean') {
+          setHistoryScenesOpen(false)
+          setHistoryDossierOpen(false)
+          setHistoryLegendOpen(false)
+        }
+        return next
+      })
+    } else {
+      setHudMode((prev) => (prev === 'clean' ? 'full' : 'clean'))
+    }
+  }
+
+  const handleRestoreHudFromClean = () => {
+    soundEngine.playClick?.()
+    if (historyState?.active) {
+      setHudMode('cinematic')
+      setHistoryExpanded(false)
+    } else {
+      setHudMode('full')
+    }
+  }
+
+  const handleToggleHistoryTopBar = () => {
+    soundEngine.playClick?.()
+    if (!historyState?.active) {
+      handleEnableHistory()
+    } else {
+      setHistoryExpanded((v) => {
+        const next = !v
+        setHudMode(next ? 'full' : 'cinematic')
+        return next
+      })
+    }
   }
 
   const handleFreeExplore = () => {
@@ -427,7 +607,7 @@ export default function KnownWorld() {
   const handleRetrySafeLowMode = () => {
     setInitError(false)
     setContextLost(false)
-    setQuality('low')
+    setQualityMode('performance')
     setWebglReady(true)
     setRetryToken((n) => n + 1)
   }
@@ -489,7 +669,7 @@ export default function KnownWorld() {
         </div>
       )}
 
-      {/* Projected Screen-Space Geographical Labels */}
+      {/* Projected Screen-Space Geographical Labels (decluttered, distance-faded, contextual) */}
       {!showOpening && !cleanHud && (
         <div className="kw-labels-layer">
           {(telemetry.labels || []).map((lbl) =>
@@ -497,7 +677,11 @@ export default function KnownWorld() {
               <span
                 key={lbl.id}
                 className="kw-label kw-label--sea"
-                style={{ left: `${lbl.x}px`, top: `${lbl.y}px` }}
+                style={{
+                  left: `${lbl.x}px`,
+                  top: `${lbl.y}px`,
+                  opacity: lbl.opacity ?? 0.78,
+                }}
               >
                 {lbl.name}
               </span>
@@ -505,15 +689,23 @@ export default function KnownWorld() {
               <button
                 key={lbl.id}
                 type="button"
-                className={`kw-label kw-label--landmark ${lbl.kind === 'child' ? 'kw-label--child' : ''} ${lbl.kind === 'secret' ? 'kw-label--secret' : ''} ${lbl.selected ? 'selected' : ''}`}
-                style={{ left: `${lbl.x}px`, top: `${lbl.y}px` }}
+                className={`kw-label kw-label--landmark ${lbl.kind === 'child' ? 'kw-label--child' : ''} ${lbl.kind === 'secret' ? 'kw-label--secret' : ''} ${lbl.selected ? 'selected' : ''} ${lbl.sceneFocus ? 'kw-label--focus' : ''} ${lbl.sublabel ? 'kw-label--with-sub' : ''}`}
+                style={{
+                  left: `${lbl.x}px`,
+                  top: `${lbl.y}px`,
+                  opacity: lbl.opacity ?? 1,
+                  '--lbl-scale': lbl.scale ?? 1,
+                }}
                 onClick={() => {
                   soundEngine.playClick?.()
                   engineRef.current?.selectLocation(lbl.id, true)
                 }}
               >
-                <span className="kw-label-dot" aria-hidden="true" />
-                {lbl.name}
+                <span className="kw-label-main">
+                  <span className="kw-label-dot" aria-hidden="true" />
+                  <span>{lbl.name}</span>
+                </span>
+                {lbl.sublabel && <span className="kw-label-sub">{lbl.sublabel}</span>}
               </button>
             )
           )}
@@ -542,6 +734,7 @@ export default function KnownWorld() {
         <OpeningSequence
           onEnter={handleEnterWorld}
           onStartFullTour={handleStartFullTour}
+          onStartHistoricalTour={handleStartCinematicHistoricalTour}
           onQuickDive={handleQuickDive}
         />
       )}
@@ -553,18 +746,19 @@ export default function KnownWorld() {
           selectedLocation={selectedLocation}
           discoveredIds={discoveredIds}
           tourActive={tourActive}
+          historyActive={Boolean(historyState?.active)}
           leftOpen={leftOpen}
           rightOpen={rightOpen}
           rightTab={rightTab}
+          hudMode={hudMode}
           cleanHud={cleanHud}
           dimmed={hudDimmed}
           isFullscreen={isFullscreen}
           supportsFullscreen={deviceProfile.supportsFullscreen}
           onExit={() => navigateRealm('/map')}
-          onToggleCleanHud={() => {
-            soundEngine.playClick?.()
-            setCleanHud((v) => !v)
-          }}
+          onCycleHudMode={handleCycleHudMode}
+          onToggleCleanHud={handleCycleHudMode}
+          onToggleHistory={handleToggleHistoryTopBar}
           onToggleFullscreen={handleToggleFullscreen}
           onToggleTour={handleToggleTour}
           onOpenAtlas={() => {
@@ -612,8 +806,10 @@ export default function KnownWorld() {
           zoomMeta={telemetry.zoomMeta}
           leftOpen={leftOpen}
           rightOpen={rightOpen}
+          hudMode={hudMode}
           cleanHud={cleanHud}
           tourActive={tourActive}
+          historyActive={Boolean(historyState?.active || historyExpanded)}
           lightingMode={lightingMode}
           isFullscreen={isFullscreen}
           supportsFullscreen={deviceProfile.supportsFullscreen}
@@ -634,11 +830,10 @@ export default function KnownWorld() {
               return next
             })
           }}
-          onToggleCleanHud={() => {
-            soundEngine.playClick?.()
-            setCleanHud((v) => !v)
-          }}
+          onCycleHudMode={handleCycleHudMode}
+          onToggleCleanHud={handleCycleHudMode}
           onToggleTour={handleToggleTour}
+          onToggleHistory={handleToggleHistoryTopBar}
           onCycleLighting={handleCycleLighting}
           onToggleFullscreen={handleToggleFullscreen}
         />
@@ -659,6 +854,187 @@ export default function KnownWorld() {
           onSetPace={(paceId) => engineRef.current?.setTourPace(paceId)}
           onFreeExplore={handleFreeExplore}
         />
+      )}
+
+      {/* Historical Time Machine: Corner Event Caption (present in ALL 3 HUD modes, minimal in Clean View) */}
+      {!showOpening && (
+        <HistoricalTitleCard
+          historyState={historyState}
+          hudMode={hudMode}
+          dossierOpen={historyDossierOpen}
+          isMobile={isMobileViewport}
+          tourActive={tourActive}
+          onResumeCinematicTour={handleResumeCinematicHistoricalTour}
+          onToggleDossier={() => {
+            soundEngine.playClick?.()
+            setHistoryDossierOpen((v) => {
+              const next = !v
+              if (next) {
+                setHistoryLegendOpen(false)
+                setRightOpen(false)
+                if (isMobileViewport) setHistoryScenesOpen(false)
+              }
+              return next
+            })
+          }}
+          onRestoreHud={handleRestoreHudFromClean}
+        />
+      )}
+
+      {/* Historical Time Machine Additive Timeline, Scene List, Event Details Drawer & Legend */}
+      {!showOpening && !cleanHud && (
+        <>
+          <HistoricalTimeline
+            historyState={historyState}
+            hudMode={hudMode}
+            qualityMode={qualityMode}
+            expanded={historyExpanded}
+            scenesOpen={historyScenesOpen}
+            dossierOpen={historyDossierOpen}
+            legendOpen={historyLegendOpen}
+            isMobile={isMobileViewport}
+            hideLauncher={isMobileViewport && (leftOpen || rightOpen)}
+            tourActive={tourActive}
+            onToggleExpanded={(next) => {
+              soundEngine.playClick?.()
+              setHistoryExpanded(next)
+              if (historyState?.active) {
+                setHudMode(next ? 'full' : 'cinematic')
+              }
+              if (!next) {
+                setHistoryLegendOpen(false)
+              }
+            }}
+            onEnableHistory={handleEnableHistory}
+            onStartCinematicTour={handleStartCinematicHistoricalTour}
+            onResumeCinematicTour={handleResumeCinematicHistoricalTour}
+            onDisableHistory={handleDisableHistory}
+            onSelectEra={(nextEraId) => {
+              soundEngine.playClick?.()
+              engineRef.current?.selectHistoryEra(nextEraId)
+            }}
+            onSelectEventIndex={(idx) => {
+              engineRef.current?.selectHistoryEventIndex(idx)
+            }}
+            onTogglePlay={() => {
+              soundEngine.playClick?.()
+              const wasPlaying = Boolean(historyState?.playing)
+              engineRef.current?.toggleHistoryPlay()
+              // Auto-collapse expanded dock into compact floating bar when starting playback on mobile or Cinematic Tour!
+              if (!wasPlaying && historyExpanded && (isMobileViewport || historyState?.mode === 'cinematic-tour')) {
+                setHistoryExpanded(false)
+                setHudMode('cinematic')
+              }
+            }}
+            onPrevEvent={() => {
+              soundEngine.playClick?.()
+              engineRef.current?.prevHistoryEvent()
+            }}
+            onNextEvent={() => {
+              soundEngine.playClick?.()
+              engineRef.current?.nextHistoryEvent()
+            }}
+            onChangeSpeed={(sp) => {
+              soundEngine.playClick?.()
+              engineRef.current?.setHistorySpeed(sp)
+            }}
+            onChangeQuality={(q) => {
+              soundEngine.playClick?.()
+              setQualityMode(q)
+            }}
+            onUpdateSettings={(patch) => {
+              soundEngine.playClick?.()
+              engineRef.current?.updateHistorySettings(patch)
+            }}
+            onChangeMode={(m) => {
+              soundEngine.playClick?.()
+              engineRef.current?.setHistoryMode(m)
+              if (m === 'cinematic-tour' && historyState?.playing) {
+                setHistoryExpanded(false)
+                setHudMode('cinematic')
+              }
+            }}
+            onFlyToScene={() => {
+              soundEngine.playTransition?.()
+              engineRef.current?.flyToCurrentHistoryScene()
+            }}
+            onToggleScenes={() => {
+              soundEngine.playClick?.()
+              setHistoryScenesOpen((v) => {
+                const next = !v
+                if (next && isMobileViewport) {
+                  setHistoryDossierOpen(false)
+                  setHistoryLegendOpen(false)
+                }
+                if (next) setLeftOpen(false)
+                return next
+              })
+            }}
+            onToggleDossier={() => {
+              soundEngine.playClick?.()
+              setHistoryDossierOpen((v) => {
+                const next = !v
+                if (next) {
+                  setHistoryLegendOpen(false)
+                  setRightOpen(false)
+                  if (isMobileViewport) setHistoryScenesOpen(false)
+                }
+                return next
+              })
+            }}
+            onToggleLegend={() => {
+              soundEngine.playClick?.()
+              setHistoryLegendOpen((v) => {
+                const next = !v
+                if (next) {
+                  setHistoryDossierOpen(false)
+                  setRightOpen(false)
+                  if (isMobileViewport) setHistoryScenesOpen(false)
+                }
+                return next
+              })
+            }}
+          />
+
+          <HistoricalSceneList
+            open={Boolean(historyState?.active) && historyScenesOpen && !tourActive}
+            activeEventId={historyState?.currentEvent?.id || null}
+            isMobile={isMobileViewport}
+            onClose={() => setHistoryScenesOpen(false)}
+            onSelectEvent={(idx) => {
+              soundEngine.playClick?.()
+              engineRef.current?.selectHistoryEventIndex(idx)
+              if (isMobileViewport) setHistoryScenesOpen(false)
+            }}
+            onSelectAndFly={(idx) => {
+              soundEngine.playTransition?.()
+              engineRef.current?.selectHistoryEventIndex(idx)
+              engineRef.current?.flyToCurrentHistoryScene()
+              if (isMobileViewport) setHistoryScenesOpen(false)
+            }}
+          />
+
+          <HistoricalEventDossier
+            open={Boolean(historyState?.active) && historyDossierOpen && !tourActive}
+            event={historyState?.currentEvent || null}
+            worldState={historyState?.worldState || null}
+            playing={Boolean(historyState?.playing)}
+            isMobile={isMobileViewport}
+            onClose={() => setHistoryDossierOpen(false)}
+            onFlyToScene={() => {
+              soundEngine.playTransition?.()
+              engineRef.current?.flyToCurrentHistoryScene()
+              if (isMobileViewport) setHistoryDossierOpen(false)
+            }}
+          />
+
+          <HistoricalLegend
+            open={Boolean(historyState?.active) && historyLegendOpen && !tourActive}
+            event={historyState?.currentEvent || null}
+            isMobile={isMobileViewport}
+            onClose={() => setHistoryLegendOpen(false)}
+          />
+        </>
       )}
 
       {/* Collapsible Left Explorer (Desktop Drawer / Mobile Slide-Up Sheet) */}
@@ -696,7 +1072,8 @@ export default function KnownWorld() {
           overlayMode={overlayMode}
           eraId={eraId}
           chronologyStep={chronologyStep}
-          quality={quality}
+          quality={qualityMode}
+          effectiveQuality={quality}
           lightingMode={lightingMode}
           viewMode={viewMode}
           displaySettings={displaySettings}
@@ -714,7 +1091,7 @@ export default function KnownWorld() {
           onChangeChronology={handleChangeChronology}
           onChangeQuality={(q) => {
             soundEngine.playClick?.()
-            setQuality(q)
+            setQualityMode(q)
           }}
           onChangeLighting={handleCycleLighting}
           onChangeViewMode={handleChangeViewMode}
@@ -725,8 +1102,8 @@ export default function KnownWorld() {
         />
       )}
 
-      {/* Desktop / Tablet Bottom Telemetry & Planar Camera Controls */}
-      {!showOpening && !isMobileViewport && (
+      {/* Desktop / Tablet Bottom Telemetry & Planar Camera Controls (yields in Historical Cinematic HUD for max map visibility) */}
+      {!showOpening && !isMobileViewport && !(historyState?.active && hudMode === 'cinematic') && (
         <WorldBottomBar
           telemetry={telemetry}
           cleanHud={cleanHud}

@@ -277,9 +277,15 @@ export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null
   let lastEmergence = -1
 
   let showDecorativeFoliage = true
+  let historicalEnvMask = null // null = Original Exploration Map!
 
   function setDecorativeVisibility(visible) {
     showDecorativeFoliage = Boolean(visible)
+  }
+
+  function setHistoricalWorldMask(mask) {
+    historicalEnvMask = mask || null
+    roads.setHistoricalRoadMask(historicalEnvMask ? historicalEnvMask.roadStates : null)
   }
 
   function updateEmergence(distance, dt = 0.016, timeSec = 0, reducedMotion = false) {
@@ -291,11 +297,14 @@ export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null
     terrainMat.displacementScale = dispScale
     terrainMat.bumpScale = 0.42 + eased * 0.88
 
+    const histSettlementMul = historicalEnvMask ? historicalEnvMask.settlementDensity ?? 1 : 1
+    const histForestMul = historicalEnvMask ? Math.min(1.15, historicalEnvMask.forestDensity ?? 1) : 1
+
     // Flowing water & wind sway run every frame
     rivers.update(dt, dispScale, eased, reducedMotion)
-    forests.update(dispScale, showDecorativeFoliage ? eased : 0, timeSec, reducedMotion)
+    forests.update(dispScale, showDecorativeFoliage ? Math.min(1, eased * histForestMul) : 0, timeSec, reducedMotion)
     roads.update(dispScale, eased)
-    settlements.update(dispScale, showDecorativeFoliage ? eased : eased * 0.25)
+    settlements.update(dispScale, (showDecorativeFoliage ? eased : eased * 0.25) * histSettlementMul)
 
     if (Math.abs(eased - lastEmergence) > 0.014) {
       lastEmergence = eased
@@ -328,6 +337,7 @@ export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null
     setOverlayMode,
     setHighlightedRoad,
     setDecorativeVisibility,
+    setHistoricalWorldMask,
     updateEmergence,
     dispose,
   }

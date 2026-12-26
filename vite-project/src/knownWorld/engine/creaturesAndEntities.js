@@ -225,7 +225,12 @@ function buildDragonActor(cfg, shared) {
     tail,
     breath,
     breathMat,
-    phase: Math.abs(cfg.lon) * 0.37,
+    orbitAngle: Math.abs(cfg.lon) * 0.37,
+    wingPhase: Math.abs(cfg.lat) * 0.41,
+    glidePhase: Math.abs(cfg.lon) * 0.23,
+    tailPhase: Math.abs(cfg.lat) * 0.19,
+    glideBlend: 0,
+    breathLevel: 0,
     materials: [bodyMat, wingMat, breathMat],
   }
 }
@@ -530,49 +535,72 @@ export function createCreaturesAndEntities(scene, quality = 'high', budgets = nu
 
   const tmpPos = new THREE.Vector3()
   const tmpNext = new THREE.Vector3()
+  let suppressAmbientDragons = false
+
+  function setSuppressAmbientDragons(flag) {
+    suppressAmbientDragons = Boolean(flag)
+  }
 
   function update(dt, timeSec, dispScale, distance, reducedMotion) {
-    // 1. Update Soaring 3D Dragons
-    const showDragons = distance < 165
+    const animDt = Math.min(0.05, Math.max(0.001, dt))
+
+    // 1. Update Soaring Ambient 3D Dragons (slow heavy strokes + extended gliding + zero fluttering!)
+    const showDragons = distance < 165 && !suppressAmbientDragons
     for (let i = 0; i < dragons.length; i++) {
       const d = dragons[i]
       d.root.visible = showDragons
       d.shadow.visible = showDragons && distance < 95
       if (!showDragons) continue
 
-      const a = d.phase + (reducedMotion ? 0 : timeSec * d.cfg.speed)
+      if (!reducedMotion) {
+        d.orbitAngle += animDt * d.cfg.speed * 0.72
+        d.glidePhase += animDt * 0.38
+        d.tailPhase += animDt * 1.5
+      }
+
+      const a = d.orbitAngle
       const dx = d.center.x + Math.cos(a) * d.cfg.radius
       const dz = d.center.z + Math.sin(a) * d.cfg.radius * 0.78
       const nextA = a + 0.06 * Math.sign(d.cfg.speed)
       const nx = d.center.x + Math.cos(nextA) * d.cfg.radius
       const nz = d.center.z + Math.sin(nextA) * d.cfg.radius * 0.78
 
-      const bob = reducedMotion ? 0 : Math.sin(timeSec * 2.1 + i * 1.3) * 0.32
-      const dy = d.cfg.altitude + dispScale * 0.35 + bob
+      // Smooth gliding periods alternating with slow, weighted reptile wing strokes (~2.4 rad/s)
+      const glideWave = Math.sin(d.glidePhase)
+      const targetGlide = reducedMotion ? 0.85 : glideWave > 0.15 ? THREE.MathUtils.smoothstep(glideWave, 0.15, 0.72) : 0
+      d.glideBlend = THREE.MathUtils.lerp(d.glideBlend, targetGlide, 1 - Math.exp(-1.8 * animDt))
+
+      const wingFreq = (2.45 / Math.pow(d.cfg.scale, 0.25)) * (1 - d.glideBlend * 0.3)
+      if (!reducedMotion) {
+        d.wingPhase += animDt * wingFreq
+      }
+      const stroke = Math.sin(d.wingPhase) + 0.2 * Math.sin(d.wingPhase * 2 - 0.5)
+      const wingAmp = 0.44 * (1 - d.glideBlend * 0.8)
+      const flap = d.glideBlend * 0.12 + stroke * wingAmp
+
+      // Subtle torso heave coupled to wing downstroke + gentle thermal float
+      const heave = reducedMotion ? 0 : -Math.sin(d.wingPhase - 0.35) * wingAmp * 0.14 + Math.sin(d.glidePhase * 0.8) * 0.22
+      const dy = d.cfg.altitude + dispScale * 0.35 + heave
       d.root.position.set(dx, dy, dz)
 
       const heading = Math.atan2(nx - dx, nz - dz)
-      const bank = Math.sign(d.cfg.speed) * -0.28
+      const bank = Math.sign(d.cfg.speed) * -0.26
       d.root.rotation.set(0, heading, bank)
 
-      // Articulated flapping wings & sweeping tail
-      const flap = reducedMotion ? 0.15 : Math.sin(timeSec * 6.8 + i * 1.9) * 0.62
       d.leftWingPivot.rotation.z = flap
       d.rightWingPivot.rotation.z = -flap
-      d.tail.rotation.y = reducedMotion ? 0 : Math.sin(timeSec * 4.5 + i) * 0.24
+      d.tail.rotation.y = reducedMotion ? 0 : Math.sin(d.tailPhase) * 0.16
 
-      // Periodic dramatic golden fire-breath bursts when zoomed in!
-      const breathCycle = (timeSec * 0.32 + i * 0.73) % 1
-      const breathing = !reducedMotion && distance < 72 && breathCycle > 0.82
-      if (breathing) {
-        const pulse = Math.sin(((breathCycle - 0.82) / 0.18) * Math.PI)
-        d.breathMat.opacity = pulse * 0.82
-        d.breath.scale.set(0.75 + pulse * 0.45, 0.8 + pulse * 0.6, 0.75 + pulse * 0.45)
-      } else {
-        d.breathMat.opacity = 0
+      // Smoothly ramped fire-breath glow (no harsh toggling)
+      const breathWave = Math.sin(d.glidePhase * 0.75 + i * 1.3)
+      const targetBreath = !reducedMotion && distance < 72 && breathWave > 0.86 ? (breathWave - 0.86) / 0.14 : 0
+      d.breathLevel = THREE.MathUtils.lerp(d.breathLevel, targetBreath, 1 - Math.exp(-3.5 * animDt))
+      d.breathMat.opacity = d.breathLevel * 0.78
+      d.breath.visible = d.breathLevel > 0.02
+      if (d.breath.visible) {
+        d.breath.scale.set(0.65 + d.breathLevel * 0.45, 0.65 + d.breathLevel * 0.55, 0.65 + d.breathLevel * 0.45)
       }
 
-      // Ground shadow slides right beneath the dragon
       d.shadow.position.set(dx + 0.45, 0.32 + dispScale * 0.22, dz + 0.45)
       d.shadow.rotation.z = -heading
     }
@@ -704,6 +732,7 @@ export function createCreaturesAndEntities(scene, quality = 'high', budgets = nu
   }
 
   return {
+    setSuppressAmbientDragons,
     update,
     dispose,
   }

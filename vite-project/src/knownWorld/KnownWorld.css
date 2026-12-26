@@ -47,9 +47,10 @@
 
 .kw-label {
   position: absolute;
-  transform: translate(-50%, -100%);
+  transform: translate(-50%, -100%) scale(var(--lbl-scale, 1));
+  transform-origin: 50% 100%;
   white-space: nowrap;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
 .kw-label--sea {
@@ -66,10 +67,11 @@
 .kw-label--landmark {
   pointer-events: auto;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   padding: 4px 10px;
-  background: rgba(9, 10, 12, 0.72);
+  background: rgba(9, 10, 13, 0.76);
   border: 1px solid rgba(201, 168, 76, 0.36);
   color: var(--parchment-light);
   font-family: var(--font-heading);
@@ -78,7 +80,38 @@
   text-transform: uppercase;
   cursor: pointer;
   backdrop-filter: blur(6px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.62);
+}
+
+.kw-label-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kw-label-sub {
+  font-family: var(--font-heading);
+  font-size: 7.5px;
+  letter-spacing: 0.14em;
+  color: #fde68a;
+  opacity: 0.92;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kw-label--with-sub {
+  padding: 5px 11px;
+  background: rgba(9, 10, 14, 0.86);
+  border-color: rgba(201, 168, 76, 0.52);
+}
+
+.kw-label--focus {
+  border-color: var(--gold-bright);
+  background: rgba(15, 13, 10, 0.9);
+  color: #fef3c7;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.78), 0 0 12px rgba(201, 168, 76, 0.24);
+  z-index: 6;
 }
 
 .kw-label--landmark:hover,
@@ -113,12 +146,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 16px;
+  overflow-y: auto;
   animation: kwFadeIn 0.8s ease forwards;
 }
 
 .kw-opening-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background: radial-gradient(circle at 50% 48%, rgba(8, 12, 18, 0.36) 0%, rgba(3, 5, 8, 0.88) 72%);
   pointer-events: none;
@@ -129,8 +163,10 @@
   z-index: 2;
   max-width: 660px;
   width: 100%;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   text-align: center;
-  padding: clamp(28px, 4.5vw, 48px) clamp(20px, 4vw, 44px);
+  padding: clamp(20px, 4vw, 44px) clamp(16px, 3.8vw, 40px);
   background: linear-gradient(175deg, rgba(14, 12, 10, 0.84), rgba(7, 8, 11, 0.92));
   border: 1px solid rgba(201, 168, 76, 0.42);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85), inset 0 0 40px rgba(201, 168, 76, 0.06);
@@ -189,6 +225,8 @@
 .kw-opening-actions {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .kw-enter-btn {
@@ -1958,26 +1996,28 @@
   flex-shrink: 0;
 }
 
-/* Mobile Slide-Up Sheet Framing (never covers most of the map by default!) */
+/* Mobile Slide-Up Sheet Framing: compact peek by default so 3D landmarks stay clearly visible! */
 .kw-sheet {
   left: 8px;
   right: 8px;
   width: auto;
   top: auto;
-  bottom: calc(70px + env(safe-area-inset-bottom));
-  height: min(46dvh, 380px);
-  max-height: calc(100dvh - 140px);
-  border-radius: 10px 10px 4px 4px;
-  transition: height 0.24s ease;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  height: min(31dvh, 245px);
+  max-height: calc(100dvh - 132px);
+  border-radius: 16px 16px 6px 6px;
+  border-top: 1px solid rgba(201, 168, 76, 0.56);
+  background: linear-gradient(175deg, rgba(13, 12, 11, 0.88), rgba(7, 8, 10, 0.93));
+  transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .kw-sheet--expanded {
-  height: min(68dvh, 540px);
+  height: min(60dvh, 490px);
 }
 
 .kw-sheet-handle {
   width: 100%;
-  height: 22px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1985,13 +2025,14 @@
   border: none;
   cursor: pointer;
   flex-shrink: 0;
+  touch-action: none;
 }
 
 .kw-sheet-bar {
-  width: 40px;
+  width: 44px;
   height: 4px;
   border-radius: 999px;
-  background: rgba(201, 168, 76, 0.45);
+  background: rgba(201, 168, 76, 0.55);
 }
 
 /* Graceful WebGL Context Lost Overlay */
@@ -2354,32 +2395,78 @@
   }
 
   .kw-sheet {
-    height: min(42dvh, 280px);
-    max-height: calc(100dvh - 126px);
+    height: min(32dvh, 210px);
+    max-height: calc(100dvh - 122px);
   }
 
   .kw-sheet--expanded {
-    height: min(62dvh, 410px);
+    height: min(58dvh, 360px);
   }
 }
 
-/* Ultra-Narrow Foldables & Mini Screens (<= 340px) */
-@media (max-width: 340px) {
+/* Tablet topbar declutter so labels never wrap or clip at 768px-1024px */
+@media (max-width: 1040px) and (min-width: 768px) {
+  .kw-topbar .kw-btn-label {
+    display: none;
+  }
+
+  .kw-topbar .kw-hud-mode-btn .kw-btn-label {
+    display: inline;
+  }
+
+  .kw-topbar {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+}
+
+/* Ultra-Narrow Foldables & Mini Screens (<= 350px, e.g., 320x568) */
+@media (max-width: 350px) {
   .kw-m-level {
     display: none;
   }
 
+  .kw-m-title {
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+  }
+
   .kw-m-brand {
-    padding: 4px 6px;
+    padding: 3px 5px;
+  }
+
+  .kw-m-icon-btn {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0 5px;
   }
 
   .kw-m-pill-btn span {
     display: none;
   }
+
+  .kw-label--landmark {
+    font-size: 9px;
+    padding: 3px 7px;
+  }
+
+  .kw-label-sub {
+    max-width: 185px;
+    font-size: 7px;
+  }
 }
 
 /* Mobile Landscape Orientation: dock sheets cleanly to side so map remains wide & usable */
 @media (max-height: 520px) and (orientation: landscape) {
+  .kw-topbar {
+    padding-top: 6px;
+    padding-bottom: 4px;
+  }
+
+  .kw-topbar .kw-zoom-pill {
+    display: none;
+  }
+
   .kw-reveal-banner {
     top: calc(48px + env(safe-area-inset-top));
     bottom: auto;

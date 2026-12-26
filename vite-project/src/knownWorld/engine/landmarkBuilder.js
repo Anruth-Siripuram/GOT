@@ -13,10 +13,10 @@ import { createArchitecturalMaterials } from './terrainMaterials'
 import { buildWesterosArchitecture } from './architecture/westerosLandmarks'
 import { buildEssosArchitecture } from './architecture/essosLandmarks'
 
-function buildArchitectureForLocation(loc, materials, extraMaterials) {
-  const westeros = buildWesterosArchitecture(loc, materials, extraMaterials)
+function buildArchitectureForLocation(loc, materials, extraMaterials, eraState = null) {
+  const westeros = buildWesterosArchitecture(loc, materials, extraMaterials, eraState)
   if (westeros) return westeros
-  return buildEssosArchitecture(loc, materials, extraMaterials)
+  return buildEssosArchitecture(loc, materials, eraState)
 }
 
 export function createPlanarLandmarksLayer(worldGroup, locations, quality = 'high', budgets = null) {
@@ -54,6 +54,35 @@ export function createPlanarLandmarksLayer(worldGroup, locations, quality = 'hig
   let ambientScale = 1.0
   let atmosphereScale = 1.0
   let bloomScale = 0.75
+  const eraArchStates = new Map() // locId -> 'pristine' | 'cataclysm' | 'ruined' | 'outpost' | null
+  let historicalWorldMask = null // null = Original Exploration Map (untouched!); non-null = Historical Timelapse Map!
+
+  function setHistoricalWorldMask(mask) {
+    historicalWorldMask = mask || null
+  }
+
+  function isLocationVisibleInCurrentMap(locId) {
+    if (!historicalWorldMask) return true
+    const rec = recordsById.get(locId)
+    if (!rec) return true
+    const parentId = rec.isChild ? rec.parentRec.loc.id : rec.loc.id
+    const parentMask = historicalWorldMask.structures?.[parentId]
+    if (parentMask && !parentMask.visible) return false
+    if (rec.isChild && parentId === 'kings-landing') {
+      const subMap = {
+        'red-keep': 'kl-red-keep',
+        'great-sept-of-baelor': 'kl-great-sept',
+        dragonpit: 'kl-dragonpit',
+        'flea-bottom': 'kl-urban-expansion',
+        'kings-landing-harbor': 'kl-settlement',
+      }
+      const subKey = subMap[locId]
+      if (subKey && historicalWorldMask.klSubstructures?.[subKey] && !historicalWorldMask.klSubstructures[subKey].visible) {
+        return false
+      }
+    }
+    return true
+  }
 
   // Cached translucent clones for non-destructive foreground anti-occlusion fading
   const ghostMatCache = new Map()
@@ -394,11 +423,22 @@ export function createPlanarLandmarksLayer(worldGroup, locations, quality = 'hig
     const targetRec = rec.isChild ? rec.parentRec : rec
     if (!targetRec) return null
     targetRec.lastUsedAt = performance.now()
-    if (targetRec.structureGroup) return targetRec.structureGroup
-    const built = buildArchitectureForLocation(targetRec.loc, materials, extraMaterials)
-    built.visible = false
+    const desiredState = eraArchStates.get(targetRec.loc.id) || null
+    if (targetRec.structureGroup && targetRec.builtEraState === desiredState) {
+      return targetRec.structureGroup
+    }
+    const prevProgress = targetRec.structureGroup ? targetRec.animState.progress : 0
+    if (targetRec.structureGroup) {
+      unloadStructure(targetRec)
+    }
+    const built = buildArchitectureForLocation(targetRec.loc, materials, extraMaterials, desiredState)
+    built.visible = prevProgress > 0.012
     targetRec.anchor.add(built)
     targetRec.structureGroup = built
+    targetRec.builtEraState = desiredState
+    if (prevProgress > 0.012) {
+      targetRec.animState.progress = prevProgress
+    }
     targetRec.archBounds = computeArchitectureBounds(built)
 
     // Precompute exact sub-cluster bounding boxes for every child inside this parent city
@@ -411,6 +451,35 @@ export function createPlanarLandmarksLayer(worldGroup, locations, quality = 'hig
       }
     }
     return built
+  }
+
+  // Transform era-sensitive landmarks (Valyria, Harrenhal, Chroyane, Dragonstone) in place without reloading the map
+  function setArchitecturalEraStates(stateMap = null) {
+    const nextEntries = stateMap ? Object.entries(stateMap) : []
+    const nextKeys = new Set(nextEntries.map(([k]) => k))
+    const changedIds = new Set()
+
+    for (const [k, oldVal] of eraArchStates.entries()) {
+      if (!nextKeys.has(k)) {
+        eraArchStates.delete(k)
+        if (oldVal) changedIds.add(k)
+      }
+    }
+    for (const [k, val] of nextEntries) {
+      const normalized = val || null
+      if ((eraArchStates.get(k) || null) !== normalized) {
+        if (normalized) eraArchStates.set(k, normalized)
+        else eraArchStates.delete(k)
+        changedIds.add(k)
+      }
+    }
+
+    for (const locId of changedIds) {
+      const rec = recordsById.get(locId)
+      if (rec && !rec.isChild && rec.structureGroup) {
+        ensureBuilt(rec)
+      }
+    }
   }
 
   function predictDispScale(distance) {
@@ -615,6 +684,15 @@ export function createPlanarLandmarksLayer(worldGroup, locations, quality = 'hig
 
       const isClusterActive = loc.id === activeParentId
       const isDirectSelected = loc.id === selectedId
+      const histState = historicalWorldMask?.structures?.[loc.id] || null
+      // In Historical Timelapse Mode, hide NOT_YET_BUILT locations completely (pure natural terrain!)
+      if (histState && !histState.visible) {
+        if (rec.structureGroup) rec.structureGroup.visible = false
+        pinMesh.visible = false
+        ringMesh.visible = false
+        continue
+      }
+
       const inView = isClusterActive || frustum.intersectsSphere(rec.boundSphere)
       if (!inView) {
         if (rec.structureGroup) rec.structureGroup.visible = false
@@ -639,7 +717,9 @@ export function createPlanarLandmarksLayer(worldGroup, locations, quality = 'hig
         rec.animState.progress += (targetP - rec.animState.progress) * (reducedMotion ? 1 : 0.12)
       }
 
-      const p = rec.animState.progress
+      // Scale construction emergence smoothly when a castle/city is actively UNDER_CONSTRUCTION!
+      const constructionScale = histState ? Math.max(0.18, histState.constructionProgress ?? 1) : 1
+      const p = rec.animState.progress * constructionScale
       const showFineDetails = isClusterActive || dist <= fineLodCutoff
       const activeScale = rec.baseScale * (isClusterActive ? 1.12 : 1.04)
       rec.currentScale = activeScale
@@ -663,10 +743,37 @@ export function createPlanarLandmarksLayer(worldGroup, locations, quality = 'hig
               part.visible = false
               continue
             }
+
+            // Independent Sub-Structure Lifecycle Masking (King's Landing: Aegonfort, Walls, Red Keep, Dragonpit, Sept!)
+            const subId = part.userData.histStructureId
+            let subConstructMul = 1.0
+            if (subId) {
+              if (!historicalWorldMask) {
+                // Original Exploration Map: show full present-day King's Landing (hide ancient timber Aegonfort)
+                if (subId === 'kl-aegonfort') {
+                  part.visible = false
+                  continue
+                }
+              } else {
+                const subState = historicalWorldMask.klSubstructures?.[subId]
+                if (subState) {
+                  if (!subState.visible) {
+                    part.visible = false
+                    continue
+                  }
+                  if (subId === 'kl-great-sept' && (subState.state === 'DESTROYED' || subState.state === 'RUINED')) {
+                    part.visible = false
+                    continue
+                  }
+                  subConstructMul = Math.max(0.18, subState.constructionProgress ?? 1)
+                }
+              }
+            }
             part.visible = true
 
             const stage = part.userData.stage || 0
-            const localP = THREE.MathUtils.clamp((p - stage * 0.44) / 0.56, 0.001, 1)
+            const effP = p * subConstructMul
+            const localP = THREE.MathUtils.clamp((effP - stage * 0.44) / 0.56, 0.001, 1)
             const eased = localP * localP * (3 - 2 * localP)
 
             part.scale.set(0.35 + 0.65 * eased, eased, 0.35 + 0.65 * eased)
@@ -886,6 +993,9 @@ export function createPlanarLandmarksLayer(worldGroup, locations, quality = 'hig
     pickMeshes,
     childPickMeshes,
     preloadLocation,
+    setArchitecturalEraStates,
+    setHistoricalWorldMask,
+    isLocationVisibleInCurrentMap,
     setLightingMode,
     setDisplaySettings,
     setViewMode,
