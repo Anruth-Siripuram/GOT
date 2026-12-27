@@ -21,11 +21,13 @@ import HistoricalSceneList from '../knownWorld/history/components/HistoricalScen
 import HistoricalEventDossier from '../knownWorld/history/components/HistoricalEventDossier'
 import HistoricalLegend from '../knownWorld/history/components/HistoricalLegend'
 import HistoricalTitleCard from '../knownWorld/history/components/HistoricalTitleCard'
+import NarrationCaptionBar from '../knownWorld/history/components/NarrationCaptionBar'
+import { createNarrationController } from '../knownWorld/history/engine/narrationController'
 import '../knownWorld/KnownWorld.css'
 import '../knownWorld/history/components/HistoricalTimeMachine.css'
 
 export default function KnownWorld() {
-  const { chronicle, navigateRealm, visitLocation } = useRealm()
+  const { chronicle, updateSettings, navigateRealm, visitLocation } = useRealm()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialLocParam = searchParams.get('loc')
 
@@ -64,6 +66,10 @@ export default function KnownWorld() {
   const [historyScenesOpen, setHistoryScenesOpen] = useState(false)
   const [historyDossierOpen, setHistoryDossierOpen] = useState(false)
   const [historyLegendOpen, setHistoryLegendOpen] = useState(false)
+  const [transcriptOpen, setTranscriptOpen] = useState(false)
+  const narrationRef = useRef(null)
+  const [narrationState, setNarrationState] = useState({ status: 'idle', lines: [], lineIndex: -1, currentText: '' })
+  const lastNarratedKeyRef = useRef(null)
   const [hudMode, setHudMode] = useState('full') // 'cinematic' | 'full' | 'clean'
   const cleanHud = hudMode === 'clean'
   const [hudDimmed, setHudDimmed] = useState(false)
@@ -186,7 +192,8 @@ export default function KnownWorld() {
       if (e.metaKey || e.ctrlKey || e.altKey) return
 
       if (e.key === 'Escape') {
-        if (historyDossierOpen) setHistoryDossierOpen(false)
+        if (transcriptOpen) setTranscriptOpen(false)
+        else if (historyDossierOpen) setHistoryDossierOpen(false)
         else if (historyScenesOpen) setHistoryScenesOpen(false)
         else if (historyLegendOpen) setHistoryLegendOpen(false)
         else if (rightOpen) setRightOpen(false)
@@ -199,6 +206,12 @@ export default function KnownWorld() {
       if (e.key === ' ') {
         e.preventDefault()
         engineRef.current?.toggleHistoryPlay()
+      } else if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault()
+        narrationRef.current?.skip()
+      } else if (e.key === 't' || e.key === 'T') {
+        e.preventDefault()
+        setTranscriptOpen((v) => !v)
       } else if (e.key === '[') {
         e.preventDefault()
         engineRef.current?.prevHistoryEvent()
@@ -214,6 +227,7 @@ export default function KnownWorld() {
             setHistoryScenesOpen(false)
             setHistoryDossierOpen(false)
             setHistoryLegendOpen(false)
+            setTranscriptOpen(false)
           }
           return next
         })
@@ -224,7 +238,7 @@ export default function KnownWorld() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [leftOpen, rightOpen, historyDossierOpen, historyScenesOpen, historyLegendOpen, showOpening, historyState?.active])
+  }, [leftOpen, rightOpen, historyDossierOpen, historyScenesOpen, historyLegendOpen, transcriptOpen, showOpening, historyState?.active])
 
   const handleLocationSelected = useCallback(
     (loc) => {
@@ -405,6 +419,79 @@ export default function KnownWorld() {
     telemetry.weatherType,
     selectedLocation?.id,
     lightingMode,
+  ])
+
+  // P2 Voice-Over Narration Controller Lifecycle (FR-B-020..043)
+  useEffect(() => {
+    const ctrl = createNarrationController()
+    narrationRef.current = ctrl
+    const unsub = ctrl.subscribe((next) => setNarrationState(next))
+    return () => {
+      unsub()
+      ctrl.dispose()
+      narrationRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    narrationRef.current?.setEnabled({
+      vo: chronicle.settings?.vo !== false && chronicle.settings?.sound !== false,
+      captions: chronicle.settings?.captions !== false,
+    })
+  }, [chronicle.settings?.vo, chronicle.settings?.captions, chronicle.settings?.sound])
+
+  useEffect(() => {
+    const ctrl = narrationRef.current
+    if (!ctrl) return
+    if (!historyState?.active || !historyState?.currentEvent || showOpening) {
+      lastNarratedKeyRef.current = null
+      ctrl.stop()
+      return
+    }
+    ctrl.setRate(historyState.settings?.speed || 1)
+
+    const ev = historyState.currentEvent
+    const nextEv = historyState.nextEvent
+    const mode = historyState.mode
+    const phase = historyState.phase
+    const playing = Boolean(historyState.playing)
+
+    // FR-B-021: Cancel VO immediately when paused
+    if (!playing && mode !== 'explore') {
+      ctrl.pause()
+      return
+    }
+
+    // FR-B-043: Explore mode NEVER auto-plays VO (user taps Narrate button)
+    if (mode === 'explore') {
+      if (lastNarratedKeyRef.current && !lastNarratedKeyRef.current.startsWith(ev.id)) {
+        ctrl.stop()
+        lastNarratedKeyRef.current = null
+      }
+      return
+    }
+
+    // FR-B-020 & FR-B-042: Auto-play at SCENE_INTRODUCTION (cinematic-tour) or immediately in manual mode
+    const shouldTrigger =
+      (mode === 'cinematic-tour' && (phase === 'SCENE_INTRODUCTION' || phase === 'ANIMATION_RUNNING')) ||
+      mode === 'manual'
+
+    const key = `${ev.id}#${historyState.eventIndex}`
+    if (shouldTrigger && lastNarratedKeyRef.current !== key) {
+      lastNarratedKeyRef.current = key
+      ctrl.play(ev.id)
+      if (nextEv?.id) ctrl.preloadNext(nextEv.id)
+    }
+  }, [
+    showOpening,
+    historyState?.active,
+    historyState?.currentEvent,
+    historyState?.nextEvent,
+    historyState?.eventIndex,
+    historyState?.mode,
+    historyState?.phase,
+    historyState?.playing,
+    historyState?.settings?.speed,
   ])
 
   useEffect(() => {
@@ -931,6 +1018,29 @@ export default function KnownWorld() {
             })
           }}
           onRestoreHud={handleRestoreHudFromClean}
+        />
+      )}
+
+      {/* Historical Time Machine: Voice-Over Accessible Caption Bar & Interactive Transcript (FR-B-025..026) */}
+      {!showOpening && !tourActive && (
+        <NarrationCaptionBar
+          narrationState={narrationState}
+          historyState={historyState}
+          captionsEnabled={chronicle.settings?.captions !== false}
+          voEnabled={chronicle.settings?.vo !== false}
+          transcriptOpen={transcriptOpen}
+          hudMode={hudMode}
+          isMobile={isMobileViewport}
+          onToggleTranscript={(next) => setTranscriptOpen(Boolean(next))}
+          onSkipLine={() => narrationRef.current?.skip()}
+          onSeekLine={(idx) => narrationRef.current?.seekLine(idx)}
+          onNarrateNow={() => {
+            if (historyState?.currentEvent?.id) {
+              soundMixer.markUserGesture()
+              narrationRef.current?.play(historyState.currentEvent.id)
+            }
+          }}
+          onToggleVo={() => updateSettings({ vo: !(chronicle.settings?.vo !== false) })}
         />
       )}
 

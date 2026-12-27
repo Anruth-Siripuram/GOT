@@ -1,0 +1,1323 @@
+{
+  "dawn-arm-of-dorne": {
+    "textHash": "cd5793250ebce0fb",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dawn-arm-of-dorne/0.ogg",
+        "durationSec": 5.7,
+        "emotion": "awe"
+      },
+      {
+        "file": "dawn-arm-of-dorne/1.ogg",
+        "durationSec": 6.5,
+        "emotion": "grave"
+      },
+      {
+        "file": "dawn-arm-of-dorne/2.ogg",
+        "durationSec": 7.3,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "dawn-hammer-of-waters": {
+    "textHash": "5b20fe39ec2f0ede",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dawn-hammer-of-waters/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "awe"
+      },
+      {
+        "file": "dawn-hammer-of-waters/1.ogg",
+        "durationSec": 6.9,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "dawn-the-pact": {
+    "textHash": "076a4e04160fee0a",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dawn-the-pact/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "awe"
+      },
+      {
+        "file": "dawn-the-pact/1.ogg",
+        "durationSec": 8.6,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "dawn-first-men-kingdoms": {
+    "textHash": "b499cc4b72abaf24",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dawn-first-men-kingdoms/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "awe"
+      },
+      {
+        "file": "dawn-first-men-kingdoms/1.ogg",
+        "durationSec": 6.1,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "long-night-descent": {
+    "textHash": "faf12002afd7e932",
+    "generated": false,
+    "lines": [
+      {
+        "file": "long-night-descent/0.ogg",
+        "durationSec": 6.1,
+        "emotion": "cold"
+      },
+      {
+        "file": "long-night-descent/1.ogg",
+        "durationSec": 6.1,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "long-night-descent/2.ogg",
+        "durationSec": 5.7,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "long-night-battle-dawn": {
+    "textHash": "36cb985baab2a012",
+    "generated": false,
+    "lines": [
+      {
+        "file": "long-night-battle-dawn/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "cold"
+      },
+      {
+        "file": "long-night-battle-dawn/1.ogg",
+        "durationSec": 6.9,
+        "emotion": "foreboding"
+      }
+    ]
+  },
+  "long-night-raising-wall": {
+    "textHash": "e270749608a3b7a7",
+    "generated": false,
+    "lines": [
+      {
+        "file": "long-night-raising-wall/0.ogg",
+        "durationSec": 7.8,
+        "emotion": "awe"
+      },
+      {
+        "file": "long-night-raising-wall/1.ogg",
+        "durationSec": 7.8,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "long-night-northern-consolidation": {
+    "textHash": "83775ebc7e481332",
+    "generated": false,
+    "lines": [
+      {
+        "file": "long-night-northern-consolidation/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "cold"
+      },
+      {
+        "file": "long-night-northern-consolidation/1.ogg",
+        "durationSec": 6.1,
+        "emotion": "foreboding"
+      }
+    ]
+  },
+  "heroes-bran-builder": {
+    "textHash": "0ec7a69af21f22ee",
+    "generated": false,
+    "lines": [
+      {
+        "file": "heroes-bran-builder/0.ogg",
+        "durationSec": 13.1,
+        "emotion": "awe"
+      },
+      {
+        "file": "heroes-bran-builder/1.ogg",
+        "durationSec": 8.2,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "heroes-lann-clever": {
+    "textHash": "58db1a3f0822a4e0",
+    "generated": false,
+    "lines": [
+      {
+        "file": "heroes-lann-clever/0.ogg",
+        "durationSec": 13.5,
+        "emotion": "awe"
+      },
+      {
+        "file": "heroes-lann-clever/1.ogg",
+        "durationSec": 6.1,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "heroes-garth-greenhand": {
+    "textHash": "3200ad26ac6f963a",
+    "generated": false,
+    "lines": [
+      {
+        "file": "heroes-garth-greenhand/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "awe"
+      },
+      {
+        "file": "heroes-garth-greenhand/1.ogg",
+        "durationSec": 7.8,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "heroes-grey-king": {
+    "textHash": "2d603f62d8d7b3d4",
+    "generated": false,
+    "lines": [
+      {
+        "file": "heroes-grey-king/0.ogg",
+        "durationSec": 13.5,
+        "emotion": "awe"
+      },
+      {
+        "file": "heroes-grey-king/1.ogg",
+        "durationSec": 6.9,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "andal-landing-vale": {
+    "textHash": "1cf9f4abfd944ab0",
+    "generated": false,
+    "lines": [
+      {
+        "file": "andal-landing-vale/0.ogg",
+        "durationSec": 9,
+        "emotion": "grave"
+      },
+      {
+        "file": "andal-landing-vale/1.ogg",
+        "durationSec": 5.3,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "andal-riverlands-faith": {
+    "textHash": "b14bedee8862cf3f",
+    "generated": false,
+    "lines": [
+      {
+        "file": "andal-riverlands-faith/0.ogg",
+        "durationSec": 13.1,
+        "emotion": "grave"
+      },
+      {
+        "file": "andal-riverlands-faith/1.ogg",
+        "durationSec": 7.3,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "andal-moat-cailin-repulse": {
+    "textHash": "4e5b513712878b5f",
+    "generated": false,
+    "lines": [
+      {
+        "file": "andal-moat-cailin-repulse/0.ogg",
+        "durationSec": 13.5,
+        "emotion": "grave"
+      },
+      {
+        "file": "andal-moat-cailin-repulse/1.ogg",
+        "durationSec": 7.8,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "andal-seven-kingdoms": {
+    "textHash": "bb8e34125a5d00e1",
+    "generated": false,
+    "lines": [
+      {
+        "file": "andal-seven-kingdoms/0.ogg",
+        "durationSec": 13.5,
+        "emotion": "grave"
+      },
+      {
+        "file": "andal-seven-kingdoms/1.ogg",
+        "durationSec": 5.3,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "rhoynar-exodus-essos": {
+    "textHash": "e43c712080337fad",
+    "generated": false,
+    "lines": [
+      {
+        "file": "rhoynar-exodus-essos/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "rhoynar-exodus-essos/1.ogg",
+        "durationSec": 6.5,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "rhoynar-landing-sunspear": {
+    "textHash": "abf0c38d0fe6d2ba",
+    "generated": false,
+    "lines": [
+      {
+        "file": "rhoynar-landing-sunspear/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "rhoynar-landing-sunspear/1.ogg",
+        "durationSec": 8.2,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "rhoynar-principality-dorne": {
+    "textHash": "a789f3458a40f553",
+    "generated": false,
+    "lines": [
+      {
+        "file": "rhoynar-principality-dorne/0.ogg",
+        "durationSec": 13.1,
+        "emotion": "grave"
+      },
+      {
+        "file": "rhoynar-principality-dorne/1.ogg",
+        "durationSec": 6.5,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "exodus-valyria-zenith": {
+    "textHash": "65e416d5b7e6fb78",
+    "generated": false,
+    "lines": [
+      {
+        "file": "exodus-valyria-zenith/0.ogg",
+        "durationSec": 12.2,
+        "emotion": "grave"
+      },
+      {
+        "file": "exodus-valyria-zenith/1.ogg",
+        "durationSec": 8.6,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "exodus-daenys-dreamer": {
+    "textHash": "798656cb80f040fa",
+    "generated": false,
+    "lines": [
+      {
+        "file": "exodus-daenys-dreamer/0.ogg",
+        "durationSec": 5.3,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "exodus-daenys-dreamer/1.ogg",
+        "durationSec": 4.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "exodus-daenys-dreamer/2.ogg",
+        "durationSec": 5.7,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "exodus-aenar-departure": {
+    "textHash": "00ee57f4012a81f1",
+    "generated": false,
+    "lines": [
+      {
+        "file": "exodus-aenar-departure/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "exodus-aenar-departure/1.ogg",
+        "durationSec": 5.7,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "exodus-voyage-dragonstone": {
+    "textHash": "5c35d8643a0313e8",
+    "generated": false,
+    "lines": [
+      {
+        "file": "exodus-voyage-dragonstone/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "exodus-voyage-dragonstone/1.ogg",
+        "durationSec": 5.7,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "exodus-dragonstone-settled": {
+    "textHash": "365bbfbcedf3c97f",
+    "generated": false,
+    "lines": [
+      {
+        "file": "exodus-dragonstone-settled/0.ogg",
+        "durationSec": 4.9,
+        "emotion": "solemn"
+      },
+      {
+        "file": "exodus-dragonstone-settled/1.ogg",
+        "durationSec": 6.5,
+        "emotion": "warm"
+      }
+    ]
+  },
+  "doom-freehold-final-days": {
+    "textHash": "fb83d8081019d7cc",
+    "generated": false,
+    "lines": [
+      {
+        "file": "doom-freehold-final-days/0.ogg",
+        "durationSec": 12.2,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "doom-freehold-final-days/1.ogg",
+        "durationSec": 7.8,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "doom-signs-of-catastrophe": {
+    "textHash": "094f178e9fa479a4",
+    "generated": false,
+    "lines": [
+      {
+        "file": "doom-signs-of-catastrophe/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "doom-signs-of-catastrophe/1.ogg",
+        "durationSec": 5.7,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "doom-fourteen-flames-erupt": {
+    "textHash": "26f7572cf6df2d8c",
+    "generated": false,
+    "lines": [
+      {
+        "file": "doom-fourteen-flames-erupt/0.ogg",
+        "durationSec": 5.7,
+        "emotion": "urgent"
+      },
+      {
+        "file": "doom-fourteen-flames-erupt/1.ogg",
+        "durationSec": 6.5,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "doom-fourteen-flames-erupt/2.ogg",
+        "durationSec": 6.5,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "doom-destruction-valyria": {
+    "textHash": "4c9db27f76471390",
+    "generated": false,
+    "lines": [
+      {
+        "file": "doom-destruction-valyria/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "doom-destruction-valyria/1.ogg",
+        "durationSec": 9,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "doom-smoking-sea-aftermath": {
+    "textHash": "85dce60b6d8beb83",
+    "generated": false,
+    "lines": [
+      {
+        "file": "doom-smoking-sea-aftermath/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "doom-smoking-sea-aftermath/1.ogg",
+        "durationSec": 8.6,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "doom-dragonstone-survival": {
+    "textHash": "9256bf087602c354",
+    "generated": false,
+    "lines": [
+      {
+        "file": "doom-dragonstone-survival/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "doom-dragonstone-survival/1.ogg",
+        "durationSec": 8.6,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "conquest-harrenhal-construction": {
+    "textHash": "6bd589150145ca97",
+    "generated": false,
+    "lines": [
+      {
+        "file": "conquest-harrenhal-construction/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "urgent"
+      },
+      {
+        "file": "conquest-harrenhal-construction/1.ogg",
+        "durationSec": 9.8,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "conquest-aegon-landing": {
+    "textHash": "0c16cc56993cf9a4",
+    "generated": false,
+    "lines": [
+      {
+        "file": "conquest-aegon-landing/0.ogg",
+        "durationSec": 7.3,
+        "emotion": "grave"
+      },
+      {
+        "file": "conquest-aegon-landing/1.ogg",
+        "durationSec": 8.2,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "conquest-burning-harrenhal": {
+    "textHash": "b4eccf288d316196",
+    "generated": false,
+    "lines": [
+      {
+        "file": "conquest-burning-harrenhal/0.ogg",
+        "durationSec": 5.7,
+        "emotion": "wry"
+      },
+      {
+        "file": "conquest-burning-harrenhal/1.ogg",
+        "durationSec": 6.1,
+        "emotion": "foreboding"
+      }
+    ]
+  },
+  "conquest-field-of-fire": {
+    "textHash": "d7bfc5a12962b316",
+    "generated": false,
+    "lines": [
+      {
+        "file": "conquest-field-of-fire/0.ogg",
+        "durationSec": 7.8,
+        "emotion": "urgent"
+      },
+      {
+        "file": "conquest-field-of-fire/1.ogg",
+        "durationSec": 7.3,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "conquest-king-who-knelt": {
+    "textHash": "6e8db6a8350e0062",
+    "generated": false,
+    "lines": [
+      {
+        "file": "conquest-king-who-knelt/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "urgent"
+      },
+      {
+        "file": "conquest-king-who-knelt/1.ogg",
+        "durationSec": 6.1,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "conquest-iron-throne-founded": {
+    "textHash": "1fef67a5384127ae",
+    "generated": false,
+    "lines": [
+      {
+        "file": "conquest-iron-throne-founded/0.ogg",
+        "durationSec": 13.5,
+        "emotion": "urgent"
+      },
+      {
+        "file": "conquest-iron-throne-founded/1.ogg",
+        "durationSec": 5.3,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "conquest-dornish-resistance": {
+    "textHash": "2e17f93ebf3e95aa",
+    "generated": false,
+    "lines": [
+      {
+        "file": "conquest-dornish-resistance/0.ogg",
+        "durationSec": 6.1,
+        "emotion": "urgent"
+      },
+      {
+        "file": "conquest-dornish-resistance/1.ogg",
+        "durationSec": 9,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "dynasty-aenys-maegor": {
+    "textHash": "669d3e1c3d1eb3e4",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dynasty-aenys-maegor/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "solemn"
+      },
+      {
+        "file": "dynasty-aenys-maegor/1.ogg",
+        "durationSec": 6.9,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "dynasty-jaehaerys-golden-reign": {
+    "textHash": "e30e8ffd6ea274ac",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dynasty-jaehaerys-golden-reign/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "solemn"
+      },
+      {
+        "file": "dynasty-jaehaerys-golden-reign/1.ogg",
+        "durationSec": 8.6,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "dynasty-viserys-aegon-ii": {
+    "textHash": "4c157e38de3052f4",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dynasty-viserys-aegon-ii/0.ogg",
+        "durationSec": 10.2,
+        "emotion": "solemn"
+      },
+      {
+        "file": "dynasty-viserys-aegon-ii/1.ogg",
+        "durationSec": 9,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "dynasty-aegon-iii-last-dragon": {
+    "textHash": "b1420ffeda59736b",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dynasty-aegon-iii-last-dragon/0.ogg",
+        "durationSec": 10.6,
+        "emotion": "solemn"
+      },
+      {
+        "file": "dynasty-aegon-iii-last-dragon/1.ogg",
+        "durationSec": 3.7,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "dynasty-daeron-baelor-viserys-ii": {
+    "textHash": "2784daf575c72d5f",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dynasty-daeron-baelor-viserys-ii/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "solemn"
+      },
+      {
+        "file": "dynasty-daeron-baelor-viserys-ii/1.ogg",
+        "durationSec": 8.2,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "dynasty-aegon-iv-daeron-ii": {
+    "textHash": "0d578bd0da999aea",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dynasty-aegon-iv-daeron-ii/0.ogg",
+        "durationSec": 6.1,
+        "emotion": "solemn"
+      },
+      {
+        "file": "dynasty-aegon-iv-daeron-ii/1.ogg",
+        "durationSec": 9.8,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "dynasty-aerys-i-maekar-aegon-v": {
+    "textHash": "f53525b8252c3d39",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dynasty-aerys-i-maekar-aegon-v/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "solemn"
+      },
+      {
+        "file": "dynasty-aerys-i-maekar-aegon-v/1.ogg",
+        "durationSec": 6.1,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "dynasty-jaehaerys-ii-aerys-ii": {
+    "textHash": "299671a3ca952ed9",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dynasty-jaehaerys-ii-aerys-ii/0.ogg",
+        "durationSec": 8.6,
+        "emotion": "solemn"
+      },
+      {
+        "file": "dynasty-jaehaerys-ii-aerys-ii/1.ogg",
+        "durationSec": 9,
+        "emotion": "grave"
+      }
+    ]
+  },
+  "dance-green-council-coronation": {
+    "textHash": "057f51db9c3d3426",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dance-green-council-coronation/0.ogg",
+        "durationSec": 6.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "dance-green-council-coronation/1.ogg",
+        "durationSec": 6.5,
+        "emotion": "urgent"
+      },
+      {
+        "file": "dance-green-council-coronation/2.ogg",
+        "durationSec": 5.7,
+        "emotion": "foreboding"
+      }
+    ]
+  },
+  "dance-rooks-rest": {
+    "textHash": "c2876858e497ab53",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dance-rooks-rest/0.ogg",
+        "durationSec": 8.2,
+        "emotion": "urgent"
+      },
+      {
+        "file": "dance-rooks-rest/1.ogg",
+        "durationSec": 11.4,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "dance-sowing-gullet": {
+    "textHash": "d9b571cefc548e2a",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dance-sowing-gullet/0.ogg",
+        "durationSec": 9.4,
+        "emotion": "urgent"
+      },
+      {
+        "file": "dance-sowing-gullet/1.ogg",
+        "durationSec": 4.5,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "dance-fall-kings-landing": {
+    "textHash": "6e9f25d5b70fd4d7",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dance-fall-kings-landing/0.ogg",
+        "durationSec": 12.7,
+        "emotion": "urgent"
+      },
+      {
+        "file": "dance-fall-kings-landing/1.ogg",
+        "durationSec": 4.9,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "dance-gods-eye": {
+    "textHash": "58e0874cb919905d",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dance-gods-eye/0.ogg",
+        "durationSec": 7.3,
+        "emotion": "urgent"
+      },
+      {
+        "file": "dance-gods-eye/1.ogg",
+        "durationSec": 7.3,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "dance-aftermath-hour-of-wolf": {
+    "textHash": "f51d9cac126f3561",
+    "generated": false,
+    "lines": [
+      {
+        "file": "dance-aftermath-hour-of-wolf/0.ogg",
+        "durationSec": 7.8,
+        "emotion": "urgent"
+      },
+      {
+        "file": "dance-aftermath-hour-of-wolf/1.ogg",
+        "durationSec": 12.2,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "blackfyre-redgrass-field": {
+    "textHash": "d8f880002e943876",
+    "generated": false,
+    "lines": [
+      {
+        "file": "blackfyre-redgrass-field/0.ogg",
+        "durationSec": 8.2,
+        "emotion": "grave"
+      },
+      {
+        "file": "blackfyre-redgrass-field/1.ogg",
+        "durationSec": 9,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "blackfyre-dunk-and-egg": {
+    "textHash": "64c9b5791789fe6b",
+    "generated": false,
+    "lines": [
+      {
+        "file": "blackfyre-dunk-and-egg/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "blackfyre-dunk-and-egg/1.ogg",
+        "durationSec": 7.3,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "blackfyre-third-fourth": {
+    "textHash": "5c8b0d467f485b4e",
+    "generated": false,
+    "lines": [
+      {
+        "file": "blackfyre-third-fourth/0.ogg",
+        "durationSec": 11,
+        "emotion": "grave"
+      },
+      {
+        "file": "blackfyre-third-fourth/1.ogg",
+        "durationSec": 6.5,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "blackfyre-ninepenny-kings": {
+    "textHash": "54060b1523d1ec57",
+    "generated": false,
+    "lines": [
+      {
+        "file": "blackfyre-ninepenny-kings/0.ogg",
+        "durationSec": 5.7,
+        "emotion": "grave"
+      },
+      {
+        "file": "blackfyre-ninepenny-kings/1.ogg",
+        "durationSec": 11.8,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "rebellion-spark-arryn": {
+    "textHash": "39f7832392bb85ff",
+    "generated": false,
+    "lines": [
+      {
+        "file": "rebellion-spark-arryn/0.ogg",
+        "durationSec": 13.5,
+        "emotion": "urgent"
+      },
+      {
+        "file": "rebellion-spark-arryn/1.ogg",
+        "durationSec": 4.1,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "rebellion-battle-of-bells": {
+    "textHash": "917b395496918d9b",
+    "generated": false,
+    "lines": [
+      {
+        "file": "rebellion-battle-of-bells/0.ogg",
+        "durationSec": 12.2,
+        "emotion": "urgent"
+      },
+      {
+        "file": "rebellion-battle-of-bells/1.ogg",
+        "durationSec": 4.5,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "rebellion-trident": {
+    "textHash": "e233439afaed43da",
+    "generated": false,
+    "lines": [
+      {
+        "file": "rebellion-trident/0.ogg",
+        "durationSec": 6.9,
+        "emotion": "urgent"
+      },
+      {
+        "file": "rebellion-trident/1.ogg",
+        "durationSec": 6.9,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "rebellion-sack-kings-landing": {
+    "textHash": "2df81e40df378744",
+    "generated": false,
+    "lines": [
+      {
+        "file": "rebellion-sack-kings-landing/0.ogg",
+        "durationSec": 8.6,
+        "emotion": "urgent"
+      },
+      {
+        "file": "rebellion-sack-kings-landing/1.ogg",
+        "durationSec": 8.6,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "rebellion-tower-of-joy-coronation": {
+    "textHash": "405d8d4b5fe8ed46",
+    "generated": false,
+    "lines": [
+      {
+        "file": "rebellion-tower-of-joy-coronation/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "urgent"
+      },
+      {
+        "file": "rebellion-tower-of-joy-coronation/1.ogg",
+        "durationSec": 6.1,
+        "emotion": "triumphant"
+      }
+    ]
+  },
+  "greyjoy-burning-lannisport": {
+    "textHash": "1d76306e5eba6e79",
+    "generated": false,
+    "lines": [
+      {
+        "file": "greyjoy-burning-lannisport/0.ogg",
+        "durationSec": 4.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "greyjoy-burning-lannisport/1.ogg",
+        "durationSec": 7.8,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "greyjoy-fair-isle": {
+    "textHash": "549d78a6f1f8193c",
+    "generated": false,
+    "lines": [
+      {
+        "file": "greyjoy-fair-isle/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "greyjoy-fair-isle/1.ogg",
+        "durationSec": 4.9,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "greyjoy-siege-pyke": {
+    "textHash": "e860059ae233719d",
+    "generated": false,
+    "lines": [
+      {
+        "file": "greyjoy-siege-pyke/0.ogg",
+        "durationSec": 12.2,
+        "emotion": "grave"
+      },
+      {
+        "file": "greyjoy-siege-pyke/1.ogg",
+        "durationSec": 5.3,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "wot5k-five-claims": {
+    "textHash": "c6824c08eaf907dc",
+    "generated": false,
+    "lines": [
+      {
+        "file": "wot5k-five-claims/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "urgent"
+      },
+      {
+        "file": "wot5k-five-claims/1.ogg",
+        "durationSec": 5.3,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "wot5k-whispering-wood-oxcross": {
+    "textHash": "08578880678cdd49",
+    "generated": false,
+    "lines": [
+      {
+        "file": "wot5k-whispering-wood-oxcross/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "urgent"
+      },
+      {
+        "file": "wot5k-whispering-wood-oxcross/1.ogg",
+        "durationSec": 6.5,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "wot5k-ironborn-north": {
+    "textHash": "bfdf30958d9fa48f",
+    "generated": false,
+    "lines": [
+      {
+        "file": "wot5k-ironborn-north/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "urgent"
+      },
+      {
+        "file": "wot5k-ironborn-north/1.ogg",
+        "durationSec": 7.8,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "wot5k-blackwater": {
+    "textHash": "0009e7d0acfd3d7b",
+    "generated": false,
+    "lines": [
+      {
+        "file": "wot5k-blackwater/0.ogg",
+        "durationSec": 6.5,
+        "emotion": "urgent"
+      },
+      {
+        "file": "wot5k-blackwater/1.ogg",
+        "durationSec": 6.5,
+        "emotion": "foreboding"
+      }
+    ]
+  },
+  "wot5k-red-wedding": {
+    "textHash": "ac4ad7bfc3d7187c",
+    "generated": false,
+    "lines": [
+      {
+        "file": "wot5k-red-wedding/0.ogg",
+        "durationSec": 6.9,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "wot5k-red-wedding/1.ogg",
+        "durationSec": 7.3,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "wot5k-castle-black-stannis": {
+    "textHash": "7bde88149c120fc0",
+    "generated": false,
+    "lines": [
+      {
+        "file": "wot5k-castle-black-stannis/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "urgent"
+      },
+      {
+        "file": "wot5k-castle-black-stannis/1.ogg",
+        "durationSec": 7.8,
+        "emotion": "mournful"
+      }
+    ]
+  },
+  "return-slavers-bay": {
+    "textHash": "1dc8d14ee228662a",
+    "generated": false,
+    "lines": [
+      {
+        "file": "return-slavers-bay/0.ogg",
+        "durationSec": 12.7,
+        "emotion": "grave"
+      },
+      {
+        "file": "return-slavers-bay/1.ogg",
+        "durationSec": 5.7,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "return-battle-bastards": {
+    "textHash": "573b7b79025ba4e9",
+    "generated": false,
+    "lines": [
+      {
+        "file": "return-battle-bastards/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "return-battle-bastards/1.ogg",
+        "durationSec": 7.3,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "return-cersei-sept-daenerys-sails": {
+    "textHash": "4c2b37abdb14e655",
+    "generated": false,
+    "lines": [
+      {
+        "file": "return-cersei-sept-daenerys-sails/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "return-cersei-sept-daenerys-sails/1.ogg",
+        "durationSec": 8.2,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "return-goldroad-loot-train": {
+    "textHash": "c5b936c17fe64b4f",
+    "generated": false,
+    "lines": [
+      {
+        "file": "return-goldroad-loot-train/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "grave"
+      },
+      {
+        "file": "return-goldroad-loot-train/1.ogg",
+        "durationSec": 8.2,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "great-war-fall-of-wall": {
+    "textHash": "8b3e6e3411ec5187",
+    "generated": false,
+    "lines": [
+      {
+        "file": "great-war-fall-of-wall/0.ogg",
+        "durationSec": 5.7,
+        "emotion": "cold"
+      },
+      {
+        "file": "great-war-fall-of-wall/1.ogg",
+        "durationSec": 7.8,
+        "emotion": "foreboding"
+      }
+    ]
+  },
+  "great-war-march-south": {
+    "textHash": "bbd20906992b83fd",
+    "generated": false,
+    "lines": [
+      {
+        "file": "great-war-march-south/0.ogg",
+        "durationSec": 6.5,
+        "emotion": "cold"
+      },
+      {
+        "file": "great-war-march-south/1.ogg",
+        "durationSec": 8.6,
+        "emotion": "foreboding"
+      }
+    ]
+  },
+  "great-war-battle-winterfell": {
+    "textHash": "61a61eba1fa9c2eb",
+    "generated": false,
+    "lines": [
+      {
+        "file": "great-war-battle-winterfell/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "cold"
+      },
+      {
+        "file": "great-war-battle-winterfell/1.ogg",
+        "durationSec": 9.4,
+        "emotion": "foreboding"
+      }
+    ]
+  },
+  "great-war-dawn-restored": {
+    "textHash": "b0d9e098adbc4418",
+    "generated": false,
+    "lines": [
+      {
+        "file": "great-war-dawn-restored/0.ogg",
+        "durationSec": 6.9,
+        "emotion": "cold"
+      },
+      {
+        "file": "great-war-dawn-restored/1.ogg",
+        "durationSec": 8.2,
+        "emotion": "foreboding"
+      }
+    ]
+  },
+  "final-war-ambush-dragonstone": {
+    "textHash": "0ccb72b5b051f95c",
+    "generated": false,
+    "lines": [
+      {
+        "file": "final-war-ambush-dragonstone/0.ogg",
+        "durationSec": 13.5,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "final-war-ambush-dragonstone/1.ogg",
+        "durationSec": 6.9,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "final-war-battle-kings-landing": {
+    "textHash": "f3287c328821f7b0",
+    "generated": false,
+    "lines": [
+      {
+        "file": "final-war-battle-kings-landing/0.ogg",
+        "durationSec": 7.3,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "final-war-battle-kings-landing/1.ogg",
+        "durationSec": 12.7,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "final-war-throne-melted": {
+    "textHash": "6ba78d418d110a3c",
+    "generated": false,
+    "lines": [
+      {
+        "file": "final-war-throne-melted/0.ogg",
+        "durationSec": 7.8,
+        "emotion": "mournful"
+      },
+      {
+        "file": "final-war-throne-melted/1.ogg",
+        "durationSec": 6.1,
+        "emotion": "solemn"
+      }
+    ]
+  },
+  "final-war-six-kingdoms-independent-north": {
+    "textHash": "ce06f96502713d71",
+    "generated": false,
+    "lines": [
+      {
+        "file": "final-war-six-kingdoms-independent-north/0.ogg",
+        "durationSec": 13.9,
+        "emotion": "foreboding"
+      },
+      {
+        "file": "final-war-six-kingdoms-independent-north/1.ogg",
+        "durationSec": 1.2,
+        "emotion": "solemn"
+      }
+    ]
+  }
+}
