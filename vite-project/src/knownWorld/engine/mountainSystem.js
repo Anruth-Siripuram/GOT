@@ -6,6 +6,10 @@
 import * as THREE from 'three'
 import { MOUNTAIN_RANGES, lonLatToXZ } from '../data/knownWorldGeography'
 import { sampleKnownWorldTerrain, sampleSurfaceY } from './heightmapGenerator'
+import { createCliffCrackBumpTexture } from './realism/materials/cliffCracks'
+import { applyPomToMaterial } from './realism/materials/pomInjector'
+import { applyPcssToMaterial } from './realism/shadows/pcssChunk'
+import { computeHeightmapConcavityAO } from './realism/postFx/aoPass'
 
 const STYLE_PALETTES = {
   glacial: { base: '#5a6b78', shoulder: '#46535f', peak: '#c4d2dc' },
@@ -92,7 +96,7 @@ function createSummitCapGeometry() {
   ])
 }
 
-export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
+export function createMountainSystem(worldGroup, isClearFn, quality = 'high', realismContext = null) {
   const disposables = []
   const ridgeSamples = []
   const foothillSamples = []
@@ -171,11 +175,17 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
   const foothillGeo = createFoothillRidgeGeometry()
   const capGeo = createSummitCapGeometry()
 
+  const rParams = realismContext?.getParams?.() || null
+  const crackTex = rParams?.cracks?.enabled ? createCliffCrackBumpTexture(256, 7919) : null
+  if (crackTex) disposables.push(crackTex)
+
   const rockMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     roughness: 0.94,
     metalness: 0.04,
     flatShading: true,
+    bumpMap: crackTex || null,
+    bumpScale: crackTex ? 0.12 : 0,
   })
   const capMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
@@ -183,6 +193,20 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
     metalness: 0.02,
     flatShading: true,
   })
+
+  if (rParams?.pom?.enabled && crackTex) {
+    applyPomToMaterial(rockMat, crackTex, {
+      steps: rParams.pom.steps,
+      depthScale: rParams.pom.depthScale,
+      maxDistance: rParams.pom.maxDistance,
+    })
+  }
+  if (rParams?.shadows?.enabled && rParams.shadows.pcssBlockerSamples > 0) {
+    applyPcssToMaterial(rockMat, {
+      blockerSamples: rParams.shadows.pcssBlockerSamples,
+      pcfSamples: rParams.shadows.pcssPcfSamples,
+    })
+  }
 
   const ridgeMesh = new THREE.InstancedMesh(ridgeGeo, rockMat, Math.max(1, ridgeSamples.length))
   ridgeMesh.castShadow = quality !== 'low'
@@ -197,14 +221,17 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high') {
   capMesh.receiveShadow = true
 
   const col = new THREE.Color()
+  const sampleH = (lat, lon) => sampleKnownWorldTerrain(lat, lon).elevation || 0
   for (let i = 0; i < ridgeSamples.length; i++) {
-    col.set(ridgeSamples[i].color)
+    const ao = computeHeightmapConcavityAO(ridgeSamples[i].lat, ridgeSamples[i].lon, sampleH)
+    col.set(ridgeSamples[i].color).multiplyScalar(ao)
     ridgeMesh.setColorAt(i, col)
   }
   if (ridgeMesh.instanceColor) ridgeMesh.instanceColor.needsUpdate = true
 
   for (let i = 0; i < foothillSamples.length; i++) {
-    col.set(foothillSamples[i].color)
+    const ao = computeHeightmapConcavityAO(foothillSamples[i].lat, foothillSamples[i].lon, sampleH)
+    col.set(foothillSamples[i].color).multiplyScalar(ao)
     foothillMesh.setColorAt(i, col)
   }
   if (foothillMesh.instanceColor) foothillMesh.instanceColor.needsUpdate = true

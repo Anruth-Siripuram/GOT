@@ -45,7 +45,7 @@ const INHABITED_LIGHTS = [
 
 const VALYRIA_CENTER = lonLatToXZ(22.8, -11.4)
 
-export function createEnvironmentAnimator(scene, quality = 'high', budgets = null) {
+export function createEnvironmentAnimator(scene, quality = 'high', budgets = null, glowRegistry = null) {
   const group = new THREE.Group()
   scene.add(group)
 
@@ -143,6 +143,12 @@ export function createEnvironmentAnimator(scene, quality = 'high', budgets = nul
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+  })
+  // RS-11-04: Environment lanterns use HDR linear color >= 2.6 so they bloom cleanly at dusk & night!
+  glowRegistry?.register('env-lanterns', lanternMat, {
+    isLantern: true,
+    peakIntensity: 2.9,
+    dayFactor: 0.4,
   })
   const lanternMesh = new THREE.InstancedMesh(lanternGeo, lanternMat, Math.max(1, lightDots.length))
   lanternMesh.frustumCulled = false

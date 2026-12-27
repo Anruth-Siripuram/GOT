@@ -4,6 +4,9 @@
 // bronze, glass, and lighting-reactive warm interior windows (brighten at Dusk & Night!).
 
 import * as THREE from 'three'
+import { getProceduralTextureSet } from './realism/materials/proceduralTextures'
+import { upgradeMaterialWithClearcoatFlake } from './realism/materials/clearcoatFlake'
+import { applyPcssToMaterial } from './realism/shadows/pcssChunk'
 
 function makeMasonryTexture(baseHex, mortarHex, variance = 22, opts = {}) {
   const size = opts.size || 256
@@ -317,8 +320,12 @@ function makeSteppeGrassTexture(size = 256) {
   return tex
 }
 
-export function createArchitecturalMaterials(quality = 'high') {
+export function createArchitecturalMaterials(quality = 'high', realismContext = null, glowRegistry = null) {
   const texSize = quality === 'low' ? 128 : 256
+  const rParams = realismContext?.getParams?.() || null
+  const procSet = rParams?.procTextures?.enabled
+    ? getProceduralTextureSet(rParams.procTextures.size, 1337)
+    : null
   const textures = {
     granite: makeMasonryTexture('#868f96', '#3d444b', 24, { mossy: true, cracked: true, size: texSize }),
     darkStone: makeMasonryTexture('#687079', '#31373f', 20, { mossy: true, cracked: true, size: texSize }),
@@ -328,7 +335,7 @@ export function createArchitecturalMaterials(quality = 'high') {
     obsidian: makeMasonryTexture('#5c5a6a', '#2e2c38', 18, { cracked: true, size: texSize }),
     terracotta: makeRoofTileTexture('#a2503b', '#5a271b', 128),
     slate: makeRoofTileTexture('#35414f', '#19212a', 128),
-    timber: makeTimberTexture(128),
+    timber: procSet?.wood || makeTimberTexture(128),
     snow: makeSnowTexture(128),
     ice: makeGlacialIceTexture(texSize),
     water: makeWaterRippleTexture(128),
@@ -382,12 +389,22 @@ export function createArchitecturalMaterials(quality = 'high') {
     roofSlate: new THREE.MeshStandardMaterial({ map: textures.slate, bumpMap: textures.slate, bumpScale: 0.035, roughness: 0.84, metalness: 0.1 }),
     terracotta: new THREE.MeshStandardMaterial({ map: textures.terracotta, bumpMap: textures.terracotta, bumpScale: 0.04, roughness: 0.86, metalness: 0.04 }),
     greenery: new THREE.MeshStandardMaterial({ color: '#396032', roughness: 0.94 }),
-    moss: new THREE.MeshStandardMaterial({ color: '#455f38', roughness: 0.95 }),
+    moss: new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      map: procSet?.moss || null,
+      roughness: 0.95,
+    }),
     clothBlue: new THREE.MeshStandardMaterial({ color: '#2b547e', roughness: 0.84 }),
     clothRed: new THREE.MeshStandardMaterial({ color: '#8f2424', roughness: 0.84 }),
     clothGold: new THREE.MeshStandardMaterial({ color: '#bd9236', roughness: 0.82 }),
     glass: new THREE.MeshPhysicalMaterial({ color: '#8eb6c8', roughness: 0.24, metalness: 0.08, transparent: true, opacity: 0.76 }),
-    weirwoodBark: new THREE.MeshStandardMaterial({ color: '#cfc8bc', roughness: 0.88 }),
+    weirwoodBark: new THREE.MeshStandardMaterial({
+      color: '#e5dfd3',
+      map: procSet?.weirwoodAlbedo || null,
+      bumpMap: procSet?.weirwoodHeight || null,
+      bumpScale: procSet ? 0.055 : 0,
+      roughness: 0.88,
+    }),
     weirwoodLeaf: new THREE.MeshStandardMaterial({ color: '#961e1e', roughness: 0.8 }),
     windowDark: new THREE.MeshStandardMaterial({ color: '#1a1816', roughness: 0.68, metalness: 0.14 }),
     windowLit: new THREE.MeshStandardMaterial({
@@ -424,10 +441,46 @@ export function createArchitecturalMaterials(quality = 'high') {
     smoke: new THREE.MeshBasicMaterial({ color: '#c4cdd2', transparent: true, opacity: 0.16, depthWrite: false }),
   }
 
+  // RS-X2: Upgrade metallic bronze, copper & brass materials to clear-coat physical + flake sparkle
+  if (rParams?.clearcoatFlake?.enabled) {
+    const flakeKeys = ['bronze', 'agedBronze', 'patinaBronze', 'copperDome', 'brassGear']
+    for (const fk of flakeKeys) {
+      const oldMat = materials[fk]
+      materials[fk] = upgradeMaterialWithClearcoatFlake(oldMat, {
+        enableSparkle: rParams.clearcoatFlake.sparkle,
+      })
+      oldMat.dispose()
+    }
+  }
+
+  // RS-05: Apply contact-hardening PCSS shadows to primary architectural stone & timber receivers
+  if (rParams?.shadows?.enabled && rParams.shadows.pcssBlockerSamples > 0) {
+    const pcssOpts = {
+      blockerSamples: rParams.shadows.pcssBlockerSamples,
+      pcfSamples: rParams.shadows.pcssPcfSamples,
+    }
+    for (const k of ['granite', 'darkStone', 'redStone', 'paleMarble', 'sandstone', 'timber', 'braavosStone']) {
+      applyPcssToMaterial(materials[k], pcssOpts)
+    }
+  }
+
+  // RS-11-03 & RS-11-04: Register emissive architectural sources into central Glow Registry
+  if (glowRegistry) {
+    glowRegistry.register('arch-beacon', materials.beacon, { isLantern: true, peakIntensity: 2.9, dayFactor: 0.45 })
+    glowRegistry.register('arch-torch', materials.torch, { isLantern: true, peakIntensity: 2.8, dayFactor: 0.42 })
+    glowRegistry.register('arch-emerald-beacon', materials.emeraldBeacon, { isLantern: true, peakIntensity: 2.8, dayFactor: 0.5 })
+    glowRegistry.register('arch-window-lit', materials.windowLit, { peakIntensity: 2.2, dayFactor: 0.2 })
+    glowRegistry.register('arch-lava', materials.lava, { alwaysBright: true, peakIntensity: 3.0, dayFactor: 0.85 })
+  }
+
   let lastMode = 'day'
   let lastBloomScale = 0.75
 
   function updateEmissives() {
+    if (glowRegistry) {
+      glowRegistry.setLightingMode(lastMode, lastBloomScale)
+      return
+    }
     const b = THREE.MathUtils.clamp(lastBloomScale, 0, 1.5)
     const glowFactor = 0.4 + b * 0.72
     if (lastMode === 'night') {
@@ -470,7 +523,10 @@ export function createArchitecturalMaterials(quality = 'high') {
   updateEmissives()
 
   function dispose() {
-    for (const t of Object.values(textures)) t.dispose()
+    for (const [k, t] of Object.entries(textures)) {
+      if (k === 'timber' && procSet?.wood === t) continue
+      t.dispose()
+    }
     for (const m of Object.values(materials)) m.dispose()
   }
 

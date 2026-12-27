@@ -46,6 +46,7 @@ export function detectDeviceProfile() {
       isIOS: false,
       isSafari: false,
       tier: 'desktop',
+      realismTier: 'high',
       recommendedQuality: 'high',
       maxDpr: 1.75,
       maxTextureSize: 4096,
@@ -172,6 +173,12 @@ export function detectDeviceProfile() {
     isIOS,
     isSafari,
     tier,
+    realismTier:
+      tier === 'desktop-high'
+        ? 'high'
+        : tier === 'laptop' || tier === 'tablet' || tier === 'mobile-high'
+          ? 'medium'
+          : 'low',
     recommendedQuality,
     maxDpr,
     maxTextureSize,

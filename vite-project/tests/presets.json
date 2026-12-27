@@ -1,0 +1,18 @@
+{
+  "description": "Screenshot regression camera presets for SRS v2.0 (Section 10.3). Capture at 1280x720, DPR 1.",
+  "presets": {
+    "O1": { "purpose": "Opening overview (baseline)", "requirements": ["C-8", "RS-100"], "lat": 14, "lon": 14, "distance": 176, "tilt": 0.04, "yaw": 0, "lighting": "day" },
+    "M1": { "purpose": "Cliff close view — cracks & POM", "requirements": ["RS-01", "RS-X4"], "lat": 25.0, "lon": -36.2, "distance": 16, "tilt": 0.72, "yaw": 0.35, "lighting": "day" },
+    "F1": { "purpose": "Forest close view — fractal trees, alpha cards & translucency", "requirements": ["RS-02", "RS-03", "RS-X5"], "lat": 44.2, "lon": -48.0, "distance": 18, "tilt": 0.65, "yaw": -0.25, "lighting": "day" },
+    "B1": { "purpose": "Bridge close view — PCSS parapet shadow & bloom lanterns", "requirements": ["RS-05", "RS-11"], "lat": 20.8, "lon": -40.2, "distance": 12, "tilt": 0.76, "yaw": 0.4, "lighting": "day" },
+    "S1": { "purpose": "Settlement base — GTAO & contact AO", "requirements": ["RS-06"], "lat": 14.2, "lon": -35.8, "distance": 14, "tilt": 0.72, "yaw": -0.2, "lighting": "day" },
+    "L1": { "purpose": "Lake close view — planar cliff reflection & ripples", "requirements": ["RS-07", "RS-X7"], "lat": 25.4, "lon": -37.2, "distance": 18, "tilt": 0.78, "yaw": 0.15, "lighting": "day" },
+    "R1": { "purpose": "The Trident flow direction & pier foam", "requirements": ["RS-08"], "lat": 22.0, "lon": -41.5, "distance": 22, "tilt": 0.56, "yaw": 0, "lighting": "day" },
+    "R2": { "purpose": "The Great Rhoyne flow direction & rapids", "requirements": ["RS-08"], "lat": 12.5, "lon": 3.8, "distance": 26, "tilt": 0.52, "yaw": 0, "lighting": "day" },
+    "R3": { "purpose": "The Mander flow direction & delta", "requirements": ["RS-08"], "lat": 4.8, "lon": -51.2, "distance": 22, "tilt": 0.55, "yaw": 0, "lighting": "day" },
+    "W1": { "purpose": "Alyssa's Tears waterfall — spray & mist particles", "requirements": ["RS-09"], "lat": 24.6, "lon": -35.1, "distance": 14, "tilt": 0.72, "yaw": -0.35, "lighting": "day" },
+    "W2": { "purpose": "Torrentine Gorge waterfall — soft terrain intersection", "requirements": ["RS-09"], "lat": -3.6, "lon": -48.5, "distance": 15, "tilt": 0.7, "yaw": 0.25, "lighting": "day" },
+    "V1": { "purpose": "Mountain view with low sun — volumetric haze & god rays", "requirements": ["RS-10", "RS-X10"], "lat": 26.2, "lon": -38.4, "distance": 28, "tilt": 0.88, "yaw": -0.85, "lighting": "dusk" },
+    "T1": { "purpose": "Bridge & city at dusk — HDR lantern bloom", "requirements": ["RS-11"], "lat": 14.2, "lon": -35.8, "distance": 15, "tilt": 0.74, "yaw": 0.2, "lighting": "dusk" }
+  }
+}

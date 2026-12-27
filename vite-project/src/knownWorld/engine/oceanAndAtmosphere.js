@@ -949,6 +949,13 @@ export function createPlanarAtmosphere(scene, quality = 'high', budgets = null) 
     setLightingMode,
     setDisplaySettings,
     getActiveRegionKey: () => activeRegionKey,
+    getLiveLighting: () => ({
+      sunPos: sunLight.position,
+      sunColor: live.sunColor,
+      fogColor: live.fogColor,
+      activeMode,
+      atmosphereScale: THREE.MathUtils.clamp(displaySettings.atmosphere, 0, 1.5),
+    }),
     update,
     dispose,
   }

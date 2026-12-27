@@ -8,8 +8,11 @@ import {
   MAP_BOUNDS,
   MOUNTAIN_RANGES,
   WORLD_RIVERS,
+  WORLD_LAKES,
+  lonLatToXZ,
 } from '../data/knownWorldGeography.js'
 import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations.js'
+import { sampleCliffCrackDepth } from './realism/materials/cliffCracks.js'
 
 // Precompute landmark terrace footprints so mountains, lakes, rivers & coastline jitter
 // never drown or spike through a castle's courtyard or rising emergence animation.
@@ -254,12 +257,36 @@ export function sampleKnownWorldTerrain(lat, lon) {
   if (isMarsh) elevation *= 0.45
   elevation = Math.max(0.06, elevation - riverFactor * 0.18)
 
+  // RS-01-02 (Single Height Truth C-3): subtract deterministic Worley cliff crack depth on steep slopes
+  const crackDepth = sampleCliffCrackDepth(lat, lon, Math.min(1, ridgeFactor * 1.15))
+  if (crackDepth > 0) {
+    elevation = Math.max(0.06, elevation - crackDepth)
+  }
+
+  // RS-07-02 (Single Height Truth C-3): carve additive WORLD_LAKES smoothly into heightmap basins
+  let lakeFactor = 0
+  if (WORLD_LAKES && WORLD_LAKES.length > 0) {
+    const xz = lonLatToXZ(lon, lat)
+    for (let li = 0; li < WORLD_LAKES.length; li++) {
+      const lk = WORLD_LAKES[li]
+      const lxz = lonLatToXZ(lk.lon, lk.lat)
+      const d = Math.hypot(xz.x - lxz.x, xz.z - lxz.z)
+      if (d < lk.radius * 1.25) {
+        const t = Math.max(0, 1 - d / (lk.radius * 1.25))
+        const smooth = t * t * (3 - 2 * t)
+        elevation = Math.max(0.05, elevation - lk.depth * smooth)
+        lakeFactor = Math.max(lakeFactor, smooth)
+      }
+    }
+  }
+
   return {
     isLand: true,
     elevation: Math.min(1.3, elevation),
     coastDist: -bestSd,
     riverFactor,
     ridgeFactor,
+    lakeFactor,
     isMarsh,
     biomeBias: bestPoly?.biomeBias || 'temperate',
     isSmokingSea: dValyria < 7.5,

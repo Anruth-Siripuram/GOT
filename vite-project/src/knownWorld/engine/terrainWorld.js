@@ -26,6 +26,9 @@ import { createForestSystem } from './forestSystem'
 import { createRiverSystem } from './riverSystem'
 import { createRoadSystem } from './roadSystem'
 import { createSettlementSystem } from './settlementSystem'
+import { applyPcssToMaterial } from './realism/shadows/pcssChunk'
+import { createLakeReflectorSystem } from './realism/water/lakeReflector'
+import { createSmokeVolumesSystem } from './realism/particles/smokeVolumes'
 
 // Strict castle/landmark clearance radii (world units) so NO instanced mountain peak,
 // tree, or hamlet ever covers, clips, or obscures a rising 3D castle or its animation.
@@ -69,7 +72,13 @@ function isClearOfCastles(x, z, type) {
   return true
 }
 
-export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null) {
+export function createPlanarTerrainWorld(
+  scene,
+  quality = 'high',
+  budgets = null,
+  realismContext = null,
+  glowRegistry = null
+) {
   const disposables = []
   const worldGroup = new THREE.Group()
   scene.add(worldGroup)
@@ -97,18 +106,45 @@ export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null
     metalness: 0.06,
   })
 
+  // RS-05: Contact-hardening PCSS shadows on terrain receiver
+  const rParams = realismContext?.getParams?.() || null
+  if (rParams?.shadows?.enabled && rParams.shadows.pcssBlockerSamples > 0) {
+    applyPcssToMaterial(terrainMat, {
+      blockerSamples: rParams.shadows.pcssBlockerSamples,
+      pcfSamples: rParams.shadows.pcssPcfSamples,
+    })
+  }
+
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat)
   terrainMesh.receiveShadow = true
   terrainMesh.castShadow = false
   worldGroup.add(terrainMesh)
   disposables.push(terrainGeo, terrainMat)
 
-  // 2. Modular Geographical Systems (Mountains, Multi-Species Forests, Flowing Rivers, Roads & Villages)
-  const mountains = createMountainSystem(worldGroup, isClearOfCastles, quality)
-  const forests = createForestSystem(worldGroup, isClearOfCastles, quality)
-  const rivers = createRiverSystem(worldGroup)
+  // 2. Modular Geographical Systems (Mountains, Fractal/Card Forests, Flow Rivers, Lakes, Smoke, Roads & Villages)
+  const mountains = createMountainSystem(worldGroup, isClearOfCastles, quality, realismContext)
+  const forests = createForestSystem(worldGroup, isClearOfCastles, quality, realismContext)
+  const rivers = createRiverSystem(worldGroup, realismContext, glowRegistry)
   const roads = createRoadSystem(worldGroup)
   const settlements = createSettlementSystem(worldGroup, isClearOfCastles, quality)
+  const lakeReflectors = realismContext
+    ? createLakeReflectorSystem({
+        worldGroup,
+        realismContext,
+        sampleLakeWaterY: (lake, dispScale = 1.0) =>
+          Math.max(0.18, sampleSurfaceY(lake.lat, lake.lon, dispScale) + lake.depth * 0.42),
+      })
+    : null
+  lakeReflectors?.buildLakes(1024, 768)
+
+  const smokeVolumes = realismContext
+    ? createSmokeVolumesSystem({
+        worldGroup,
+        realismContext,
+        sampleSurfaceYFn: sampleSurfaceY,
+      })
+    : null
+  smokeVolumes?.rebuild([], 1.0)
 
   // 3. Historical, Political, Battle, Dragon, Trade & Quartermaester Character Journey Overlays
   const overlayGroup = new THREE.Group()
@@ -288,7 +324,7 @@ export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null
     roads.setHistoricalRoadMask(historicalEnvMask ? historicalEnvMask.roadStates : null)
   }
 
-  function updateEmergence(distance, dt = 0.016, timeSec = 0, reducedMotion = false) {
+  function updateEmergence(distance, dt = 0.016, timeSec = 0, reducedMotion = false, cameraCtx = null) {
     const raw = THREE.MathUtils.clamp((162 - distance) / 132, 0, 1)
     const eased = raw * raw * (3 - 2 * raw)
     // Deeper 3D geographical relief emergence as camera descends
@@ -300,11 +336,22 @@ export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null
     const histSettlementMul = historicalEnvMask ? historicalEnvMask.settlementDensity ?? 1 : 1
     const histForestMul = historicalEnvMask ? Math.min(1.15, historicalEnvMask.forestDensity ?? 1) : 1
 
-    // Flowing water & wind sway run every frame
-    rivers.update(dt, dispScale, eased, reducedMotion)
-    forests.update(dispScale, showDecorativeFoliage ? Math.min(1, eased * histForestMul) : 0, timeSec, reducedMotion)
+    // Flowing water, fractal LODs, alpha cards & wind sway run every frame
+    rivers.update(dt, dispScale, eased, reducedMotion, cameraCtx)
+    forests.update(
+      dispScale,
+      showDecorativeFoliage ? Math.min(1, eased * histForestMul) : 0,
+      timeSec,
+      reducedMotion,
+      distance,
+      cameraCtx?.sunPos || null
+    )
     roads.update(dispScale, eased)
     settlements.update(dispScale, (showDecorativeFoliage ? eased : eased * 0.25) * histSettlementMul)
+    const anyLakeVisible = lakeReflectors ? lakeReflectors.update(cameraCtx?.camera || null, distance, dispScale) : false
+    if (smokeVolumes) {
+      smokeVolumes.update(dt, cameraCtx?.camera || null, distance, reducedMotion)
+    }
 
     if (Math.abs(eased - lastEmergence) > 0.014) {
       lastEmergence = eased
@@ -314,13 +361,15 @@ export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null
       }
     }
 
-    return dispScale
+    return { dispScale, anyLakeVisible }
   }
 
   updateEmergence(180, 0, 0, true)
 
   function dispose() {
     clearOverlays()
+    lakeReflectors?.dispose?.()
+    smokeVolumes?.dispose?.()
     mountains.dispose()
     forests.dispose()
     rivers.dispose()
@@ -333,6 +382,8 @@ export function createPlanarTerrainWorld(scene, quality = 'high', budgets = null
     worldGroup,
     terrainMesh,
     heightMap,
+    lakeReflectors,
+    smokeVolumes,
     getDisplacementScale: () => terrainMat.displacementScale,
     setOverlayMode,
     setHighlightedRoad,

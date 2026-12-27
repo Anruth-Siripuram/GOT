@@ -368,6 +368,13 @@ export const WORLD_WATERFALLS = [
   { id: 'giants-lance-west', name: 'Mountains of the Moon Cascade', lon: -38.4, lat: 26.2, height: 1.6 },
 ]
 
+// Additive Still-Water Lakes for Planar Reflections & Ripples (SRS v2.0 Assumption A-1, RS-07-01)
+export const WORLD_LAKES = [
+  { id: 'moon-lake', name: 'Moon Lake (Giant’s Lance Basin)', lon: -37.2, lat: 25.4, radius: 1.45, depth: 0.22 },
+  { id: 'gods-eye-lake', name: 'The Gods Eye', lon: -40.6, lat: 17.5, radius: 1.85, depth: 0.18 },
+  { id: 'long-lake', name: 'Long Lake (The North)', lon: -42.2, lat: 46.2, radius: 1.55, depth: 0.2 },
+]
+
 // Complete Geographical Road & Caravan Network — drives 3D Road Ribbons & Follow-the-Roads mode
 export const WORLD_ROADS = [
   {

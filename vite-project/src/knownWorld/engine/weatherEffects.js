@@ -76,7 +76,9 @@ export function createPlanarWeatherSystem(scene, quality = 'high', budgets = nul
     atmosphereScale = THREE.MathUtils.clamp(scale, 0, 1.5)
   }
 
-  function update(dt, focusX, focusZ, distance, weatherType, reducedMotion) {
+  let rainRippleAccum = 0
+
+  function update(dt, focusX, focusZ, distance, weatherType, reducedMotion, onRainRipple = null) {
     if (weatherType && weatherType !== currentWeather) {
       currentWeather = WEATHER_PRESETS[weatherType] ? weatherType : 'clear'
       const p = WEATHER_PRESETS[currentWeather]
@@ -94,6 +96,17 @@ export function createPlanarWeatherSystem(scene, quality = 'high', budgets = nul
 
     points.position.set(focusX, 0, focusZ)
     if (reducedMotion) return
+
+    // RS-X7-03: Feed subtle raindrop impulses into water ripple simulator during coastal rain
+    if (currentWeather === 'rain' && typeof onRainRipple === 'function') {
+      rainRippleAccum += dt
+      if (rainRippleAccum > 0.14) {
+        rainRippleAccum = 0
+        const rx = focusX + (Math.sin(points.position.x + dt * 91) * 5.2)
+        const rz = focusZ + (Math.cos(points.position.z + dt * 73) * 5.2)
+        onRainRipple(rx, rz, 0.18)
+      }
+    }
 
     const posAttr = geo.attributes.position
     const arr = posAttr.array

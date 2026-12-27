@@ -19,8 +19,15 @@ function buildArchitectureForLocation(loc, materials, extraMaterials, eraState =
   return buildEssosArchitecture(loc, materials, eraState)
 }
 
-export function createPlanarLandmarksLayer(worldGroup, locations, quality = 'high', budgets = null) {
-  const matLib = createArchitecturalMaterials(quality)
+export function createPlanarLandmarksLayer(
+  worldGroup,
+  locations,
+  quality = 'high',
+  budgets = null,
+  realismContext = null,
+  glowRegistry = null
+) {
+  const matLib = createArchitecturalMaterials(quality, realismContext, glowRegistry)
   const materials = matLib.materials
   const extraMaterials = []
   const landmarksGroup = new THREE.Group()

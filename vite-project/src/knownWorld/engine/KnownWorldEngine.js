@@ -24,7 +24,18 @@ import { createPlanarCameraRig, getZoomLevelMeta } from './cameraRig'
 import { createCinematicTour } from './cinematicTour'
 import { resolveRenderBudgets } from './deviceCapabilities'
 import { createHistoricalTimeMachineEngine } from '../history/engine/HistoricalTimeMachineEngine'
-import { createRealismManager } from './realism/index'
+import { createRealismContext } from './realism/index'
+import { createRenderPipeline } from './realism/postFx/renderPipeline'
+import { createGlowRegistry } from './realism/glow/glowRegistry'
+import { createBloomPassController } from './realism/postFx/bloomPass'
+import { createAoPassController } from './realism/postFx/aoPass'
+import { createHazeLightPassController } from './realism/postFx/hazeLightPass'
+import { createGodRaysPassController } from './realism/postFx/godRaysPass'
+import { createHeatHazePassController } from './realism/postFx/heatHazePass'
+import { createMotionBlurPassController } from './realism/postFx/motionBlurPass'
+import { createShadowCascades } from './realism/shadows/cascades'
+import { createRippleSimulator } from './realism/water/rippleSim'
+import { disposeProceduralTextureCache } from './realism/materials/proceduralTextures'
 
 function computeResponsiveFov(aspect) {
   // Desktop, laptop & ultrawide keep crisp 36° cinematic FOV;
@@ -64,6 +75,7 @@ export class KnownWorldEngine {
     this.lightingMode = options.lightingMode || 'day'
     this.viewMode = options.viewMode || 'explore'
     this.hudMode = options.hudMode || 'full'
+    this.renderFeatures = options.renderFeatures || null
     this.displaySettings = { ...DEFAULT_DISPLAY_SETTINGS, ...(options.displaySettings || {}) }
     this.discoveredIds = new Set(options.discoveredIds || [])
 
@@ -76,8 +88,6 @@ export class KnownWorldEngine {
     this.slowFrameAccum = 0
     this.fastFrameAccum = 0
     this.smoothedFrameMs = 16.7
-    this.frameWindowMs = [] // NFR-P-002: 60-frame rolling median window for auto-quality tier drop
-    this.overBudgetSec = 0
     this.currentDpr = Math.min(window.devicePixelRatio || 1, this.budgets.maxDpr)
     this.raycaster = new THREE.Raycaster()
     this.ndc = new THREE.Vector2()
@@ -123,7 +133,7 @@ export class KnownWorldEngine {
     this.onContextRestored = () => {
       this.contextLost = false
       this.lastTime = performance.now()
-      this.realism?.onContextRestored?.()
+      this.pipeline?.onContextRestored?.()
       this.callbacks.onContextRestored?.()
       if (!this.disposed && !this.pausedByVisibility) {
         this.loop()
@@ -161,12 +171,35 @@ export class KnownWorldEngine {
     this.lastHeight = height
     this.camera = new THREE.PerspectiveCamera(computeResponsiveFov(initAspect), initAspect, 0.25, 650)
 
+    // SRS v2.0 Phase P0-P5: Realism Context, HDR Glow Registry & Post-Processing Pipeline
+    this.realismContext = createRealismContext({
+      deviceProfile: this.deviceProfile,
+      quality: this.quality,
+      renderFeatures: this.renderFeatures,
+      reducedMotion: this.reducedMotion,
+    })
+    this.glowRegistry = createGlowRegistry()
+    this.glowRegistry.setLightingMode(this.lightingMode, this.displaySettings.bloom)
+
     this.atmosphere = createPlanarAtmosphere(this.scene, this.quality, this.budgets)
     this.atmosphere.initEnvironmentMap(this.renderer)
     this.atmosphere.setLightingMode(this.lightingMode, true)
     this.atmosphere.setDisplaySettings(this.displaySettings)
 
-    this.terrain = createPlanarTerrainWorld(this.scene, this.quality, this.budgets)
+    // RS-X6: Planar Cascaded Shadow Maps with texel snapping
+    this.shadowCascades = createShadowCascades({
+      scene: this.scene,
+      sunLight: this.atmosphere.sunLight,
+      realismContext: this.realismContext,
+    })
+
+    this.terrain = createPlanarTerrainWorld(
+      this.scene,
+      this.quality,
+      this.budgets,
+      this.realismContext,
+      this.glowRegistry
+    )
     this.atmosphere.bindTerrainHeightMap(this.terrain.heightMap)
     this.terrain.setOverlayMode(this.overlayMode, this.eraId, this.chronologyStep)
 
@@ -174,16 +207,46 @@ export class KnownWorldEngine {
       this.terrain.worldGroup,
       KNOWN_WORLD_LOCATIONS,
       this.quality,
-      this.budgets
+      this.budgets,
+      this.realismContext,
+      this.glowRegistry
     )
     this.landmarks.setLightingMode(this.lightingMode)
     this.landmarks.setDisplaySettings(this.displaySettings)
     this.landmarks.setViewMode(this.viewMode)
     this.weather = createPlanarWeatherSystem(this.scene, this.quality, this.budgets)
     this.weather.setAtmosphereScale(this.displaySettings.atmosphere)
-    this.envAnimator = createEnvironmentAnimator(this.scene, this.quality, this.budgets)
+    this.envAnimator = createEnvironmentAnimator(this.scene, this.quality, this.budgets, this.glowRegistry)
     this.envAnimator.setLightingMode(this.lightingMode)
     this.creatures = createCreaturesAndEntities(this.scene, this.quality, this.budgets)
+
+    // RS-X7: GPU Ping-Pong Water Ripple Simulator (active when ripples enabled)
+    const rParams = this.realismContext.getParams()
+    this.rippleSim =
+      rParams.ripples.enabled && this.renderer.capabilities?.isWebGL2
+        ? createRippleSimulator({
+            renderer: this.renderer,
+            size: rParams.ripples.size,
+            domainSpan: 18,
+          })
+        : null
+
+    // RS-100: HDR EffectComposer Pipeline with ordered passes (Section 6.3)
+    this.pipeline = createRenderPipeline({
+      renderer: this.renderer,
+      scene: this.scene,
+      camera: this.camera,
+      realismContext: this.realismContext,
+    })
+    this.bloomPassCtrl = createBloomPassController(this.realismContext)
+    this.bloomPassCtrl.setUserBloomScale(this.displaySettings.bloom)
+    this.pipeline.registerPassSlot('ao', createAoPassController(this.realismContext))
+    this.pipeline.registerPassSlot('haze', createHazeLightPassController(this.realismContext))
+    this.pipeline.registerPassSlot('godRays', createGodRaysPassController(this.realismContext))
+    this.pipeline.registerPassSlot('motionBlur', createMotionBlurPassController(this.realismContext))
+    this.pipeline.registerPassSlot('heatHaze', createHeatHazePassController(this.realismContext))
+    this.pipeline.registerPassSlot('bloom', this.bloomPassCtrl)
+    this.pipeline.setSize(width, height, this.currentDpr)
     this.cameraRig = createPlanarCameraRig(this.camera, this.renderer.domElement, {
       onTap: (cx, cy) => this.handlePick(cx, cy, false),
       onDoubleTap: (cx, cy) => this.handleDoubleTap(cx, cy),
@@ -209,22 +272,6 @@ export class KnownWorldEngine {
         this.callbacks.onHistoryStateChange?.(histState)
       },
     })
-
-    // Initialize 12-technique modular RealismManager gated cleanly by active quality tier (FR-C-000..123)
-    this.realism = createRealismManager(
-      {
-        renderer: this.renderer,
-        scene: this.scene,
-        camera: this.camera,
-        sunLight: this.atmosphere.sunLight,
-        landmarks: this.landmarks,
-        budgets: this.budgets,
-        reducedMotion: this.reducedMotion,
-      },
-      this.quality
-    )
-    this.realism.setBloomIntensity(this.displaySettings.bloom ?? 0.75)
-    this.realism.precompileAsync()
 
     this.tour = createCinematicTour({
       cameraRig: this.cameraRig,
@@ -326,7 +373,7 @@ export class KnownWorldEngine {
     this.applyCameraViewOffset(w, h)
     this.camera.updateProjectionMatrix()
     this.renderer.setSize(w, h, false)
-    this.realism?.resize?.(w, h, this.currentDpr)
+    this.pipeline?.setSize(w, h, this.currentDpr)
   }
 
   raycastLandmark(clientX, clientY) {
@@ -604,6 +651,7 @@ export class KnownWorldEngine {
     this.atmosphere?.setLightingMode(mode, false)
     this.landmarks?.setLightingMode(mode)
     this.envAnimator?.setLightingMode?.(mode)
+    this.glowRegistry?.setLightingMode(mode, this.displaySettings.bloom)
   }
 
   setDisplaySettings(next = {}) {
@@ -611,15 +659,17 @@ export class KnownWorldEngine {
     this.atmosphere?.setDisplaySettings(this.displaySettings)
     this.landmarks?.setDisplaySettings(this.displaySettings)
     this.weather?.setAtmosphereScale(this.displaySettings.atmosphere)
-    this.realism?.setBloomIntensity?.(this.displaySettings.bloom ?? 0.75)
+    this.glowRegistry?.setBloomScale(this.displaySettings.bloom)
+    this.bloomPassCtrl?.setUserBloomScale(this.displaySettings.bloom)
   }
 
-  setRealismFlag(key, value) {
-    this.realism?.setFlag?.(key, value)
+  setRenderFeatures(patch) {
+    if (!patch || !this.realismContext) return
+    this.realismContext.setFeatures(patch)
   }
 
-  getRealismStatus() {
-    return this.realism?.getStatus?.() || null
+  applyVisualPreset(presetName) {
+    this.realismContext?.applyVisualPreset(presetName)
   }
 
   setOverlayMode(mode, eraId, chronologyStep) {
@@ -641,7 +691,7 @@ export class KnownWorldEngine {
 
   setReducedMotion(flag) {
     this.reducedMotion = Boolean(flag)
-    this.realism?.setReducedMotion?.(this.reducedMotion)
+    this.realismContext?.setReducedMotion(this.reducedMotion)
   }
 
   // Complete 9-Chapter World Tour & Guided Rivers/Roads API
@@ -1099,26 +1149,7 @@ export class KnownWorldEngine {
     const clockDt = Math.min(0.65, Math.max(0.001, rawDt))
     this.lastTime = now
     const timeSec = now * 0.001
-    const rawMs = Math.min(250, rawDt * 1000)
-    this.smoothedFrameMs = this.smoothedFrameMs * 0.92 + rawMs * 0.08
-
-    // NFR-P-002: Auto-quality governor drops one tier if 60-frame median exceeds 22 ms for 3 seconds
-    this.frameWindowMs.push(rawMs)
-    if (this.frameWindowMs.length > 60) this.frameWindowMs.shift()
-    if (this.frameWindowMs.length === 60 && this.quality !== 'low') {
-      const sorted = [...this.frameWindowMs].sort((a, b) => a - b)
-      const medianMs = sorted[30]
-      if (medianMs > 22) {
-        this.overBudgetSec += rawDt
-        if (this.overBudgetSec >= 3.0) {
-          this.overBudgetSec = 0
-          this.frameWindowMs.length = 0
-          this.callbacks.onAutoDowngradeQuality?.(this.quality)
-        }
-      } else {
-        this.overBudgetSec = Math.max(0, this.overBudgetSec - rawDt * 0.5)
-      }
-    }
+    this.smoothedFrameMs = this.smoothedFrameMs * 0.92 + Math.min(250, rawDt * 1000) * 0.08
 
     // Dynamic GPU resolution governor: smoothly step down DPR on sustained slow frames
     // and gently recover DPR if sustained headroom returns (zero scene reload!)
@@ -1160,12 +1191,31 @@ export class KnownWorldEngine {
 
     this.tour.update(dt)
 
-    const dispScale = this.terrain.updateEmergence(
+    const liveLight = this.atmosphere.getLiveLighting?.() || {
+      sunPos: this.atmosphere.sunLight.position,
+      sunColor: this.atmosphere.sunLight.color,
+      fogColor: new THREE.Color('#101d28'),
+      activeMode: this.lightingMode,
+      atmosphereScale: this.displaySettings.atmosphere,
+    }
+
+    const emergenceRes = this.terrain.updateEmergence(
       this.cameraRig.state.distance,
       dt,
       timeSec,
-      this.reducedMotion
+      this.reducedMotion,
+      {
+        camera: this.camera,
+        focusX: this.cameraRig.state.x,
+        focusZ: this.cameraRig.state.z,
+        distance: this.cameraRig.state.distance,
+        dpr: this.currentDpr,
+        sunPos: liveLight.sunPos,
+        sunColor: liveLight.sunColor,
+      }
     )
+    const dispScale = typeof emergenceRes === 'number' ? emergenceRes : emergenceRes.dispScale
+    const anyLakeVisible = typeof emergenceRes === 'object' ? Boolean(emergenceRes.anyLakeVisible) : false
 
     // Compute accurate desired 3D focus height:
     // - When inspecting a selected landmark closely, track its true 3D architectural focal center (x, y, z)
@@ -1234,21 +1284,38 @@ export class KnownWorldEngine {
         ? activeLoc.weather
         : nearestReg?.weather || 'clear'
 
-    this.weather.update(dt, focusGeo.x, focusGeo.z, focusGeo.distance, weatherType, this.reducedMotion)
-
-    this.realism?.update({
+    this.weather.update(
       dt,
-      timeSec,
-      camera: this.camera,
-      sunPosition: this.atmosphere?.sunLight?.position || null,
+      focusGeo.x,
+      focusGeo.z,
+      focusGeo.distance,
       weatherType,
-      focusPos: focusGeo,
-      historyState: this.historyEngine?.getState?.() || null,
-      viewportHeight: this.lastHeight || 900,
-    })
+      this.reducedMotion,
+      this.rippleSim && anyLakeVisible ? (rx, rz, st) => this.rippleSim.addImpulse(rx, rz, st) : null
+    )
 
-    if (this.realism) {
-      this.realism.render(this.renderer, this.scene, this.camera)
+    // SRS v2.0 Section 6.3 frame sequence: zoom band -> ripple sim -> shadow cascades -> HDR EffectComposer!
+    this.realismContext?.updateZoomBand(focusGeo.distance)
+    if (this.rippleSim) {
+      const nearestLake = this.terrain.lakeReflectors?.getNearestVisibleLake?.()
+      if (nearestLake) this.rippleSim.setDomainCenter(nearestLake.x, nearestLake.z)
+      this.rippleSim.step(this.reducedMotion, anyLakeVisible)
+    }
+    this.shadowCascades?.update(focusGeo.x, focusGeo.z, focusGeo.distance, liveLight.sunPos)
+
+    const fireSources = this.terrain.smokeVolumes?.getActiveFireWorldPositions?.() || []
+    if (this.pipeline) {
+      this.pipeline.render(dt, {
+        camera: this.camera,
+        sunPos: liveLight.sunPos,
+        sunColor: liveLight.sunColor,
+        fogColor: liveLight.fogColor,
+        lightingMode: liveLight.activeMode,
+        atmosphereScale: liveLight.atmosphereScale,
+        distance: focusGeo.distance,
+        tilt: focusGeo.tilt,
+        fireSources,
+      })
     } else {
       this.renderer.render(this.scene, this.camera)
     }
@@ -1272,6 +1339,7 @@ export class KnownWorldEngine {
         fps: Math.max(1, Math.min(120, Math.round(1000 / Math.max(8, this.smoothedFrameMs)))),
         frameMs: Number(this.smoothedFrameMs.toFixed(1)),
         dpr: this.currentDpr,
+        renderStats: this.realismContext?.getStats?.() || null,
         labels,
       })
     }
@@ -1289,7 +1357,6 @@ export class KnownWorldEngine {
     this.renderer?.domElement?.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.resizeObserver?.disconnect()
     this.tour?.exitTour(false)
-    this.realism?.dispose()
     this.historyEngine?.dispose()
     this.cameraRig?.dispose()
     this.creatures?.dispose()
@@ -1298,6 +1365,12 @@ export class KnownWorldEngine {
     this.landmarks?.dispose()
     this.terrain?.dispose()
     this.atmosphere?.dispose()
+    this.shadowCascades?.dispose?.()
+    this.rippleSim?.dispose?.()
+    this.pipeline?.dispose?.()
+    this.glowRegistry?.dispose?.()
+    this.realismContext?.dispose?.()
+    disposeProceduralTextureCache()
     this.renderer?.dispose()
     if (this.container) this.container.innerHTML = ''
   }

@@ -4,7 +4,11 @@
 
 import * as THREE from 'three'
 import { WORLD_RIVERS, WORLD_WATERFALLS, lonLatToXZ } from '../data/knownWorldGeography'
-import { sampleSurfaceY } from './heightmapGenerator'
+import { sampleKnownWorldTerrain, sampleSurfaceY } from './heightmapGenerator'
+import { createFlowFieldTexture } from './realism/water/flowField'
+import { createFlowWaterMaterial } from './realism/water/flowWaterMaterial'
+import { createWaterfallMistSystem } from './realism/particles/mistSystem'
+import { applyPcssToMaterial } from './realism/shadows/pcssChunk'
 
 function createRiverWaterTexture() {
   const c = document.createElement('canvas')
@@ -112,30 +116,68 @@ function buildRiverRibbonGeometry(river, dispScale) {
   return geo
 }
 
-export function createRiverSystem(worldGroup) {
+export function createRiverSystem(worldGroup, realismContext = null, glowRegistry = null) {
   const group = new THREE.Group()
   worldGroup.add(group)
 
+  const rParams = realismContext?.getParams?.() || null
   const waterTex = createRiverWaterTexture()
   const waterfallTex = createWaterfallTexture()
-  const riverMat = new THREE.MeshPhysicalMaterial({
-    map: waterTex,
-    roughness: 0.26,
-    metalness: 0.14,
-    clearcoat: 0.34,
-    clearcoatRoughness: 0.24,
-    transparent: true,
-    opacity: 0.9,
-    side: THREE.DoubleSide,
-  })
+
+  // RS-08: Build world-space flow field texture + two-phase Valve flow water shader
+  let flowFieldObj = null
+  let riverMat = null
+  if (rParams?.flowWater?.enabled) {
+    flowFieldObj = createFlowFieldTexture(
+      rParams.flowWater.width,
+      rParams.flowWater.height,
+      (lat, lon) => sampleKnownWorldTerrain(lat, lon).elevation || 0
+    )
+    riverMat = createFlowWaterMaterial(flowFieldObj.texture, waterTex, {
+      foamOnly: rParams.flowWater.foamOnly,
+    })
+  } else {
+    riverMat = new THREE.MeshPhysicalMaterial({
+      map: waterTex,
+      roughness: 0.26,
+      metalness: 0.14,
+      clearcoat: 0.34,
+      clearcoatRoughness: 0.24,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+    })
+  }
 
   const bridgeMat = new THREE.MeshStandardMaterial({ color: '#7d776d', roughness: 0.88 })
+  if (rParams?.shadows?.enabled && rParams.shadows.pcssBlockerSamples > 0) {
+    applyPcssToMaterial(bridgeMat, {
+      blockerSamples: rParams.shadows.pcssBlockerSamples,
+      pcfSamples: rParams.shadows.pcssPcfSamples,
+    })
+  }
+
+  // RS-11-04: Bridge lanterns emit HDR intensity >= 2.6 at dusk/night via Glow Registry!
   const bridgeLanternMat = new THREE.MeshStandardMaterial({
-    color: '#d99e44',
-    emissive: '#e09830',
+    color: '#e6a84c',
+    emissive: '#ff9e2c',
     emissiveIntensity: 0.72,
-    roughness: 0.4,
+    roughness: 0.35,
   })
+  glowRegistry?.register('bridge-lanterns', bridgeLanternMat, {
+    isLantern: true,
+    peakIntensity: 3.1,
+    dayFactor: 0.38,
+  })
+
+  // RS-09: GPU-animated waterfall spray & soft mist cloud system
+  const mistSystem = realismContext
+    ? createWaterfallMistSystem({
+        worldGroup,
+        realismContext,
+        sampleSurfaceYFn: sampleSurfaceY,
+      })
+    : null
   const bridgeDeckGeo = new THREE.BoxGeometry(1.12, 0.16, 0.36)
   const bridgeParapetGeo = new THREE.BoxGeometry(1.12, 0.09, 0.055)
   const bridgePierGeo = new THREE.CylinderGeometry(0.08, 0.11, 0.34, 6)
@@ -194,10 +236,16 @@ export function createRiverSystem(worldGroup) {
 
         const deck = new THREE.Mesh(bridgeDeckGeo, bridgeMat)
         deck.castShadow = true
+        deck.receiveShadow = true
+        // RS-05-05: bridge parapets/railings cast contact-hardening PCSS shadows onto the deck!
         const p1 = new THREE.Mesh(bridgeParapetGeo, bridgeMat)
         p1.position.set(0, 0.11, 0.15)
+        p1.castShadow = true
+        p1.receiveShadow = true
         const p2 = new THREE.Mesh(bridgeParapetGeo, bridgeMat)
         p2.position.set(0, 0.11, -0.15)
+        p2.castShadow = true
+        p2.receiveShadow = true
         const pierL = new THREE.Mesh(bridgePierGeo, bridgeMat)
         pierL.position.set(-0.34, -0.16, 0)
         const pierR = new THREE.Mesh(bridgePierGeo, bridgeMat)
@@ -237,25 +285,48 @@ export function createRiverSystem(worldGroup) {
   let lastDisp = -1
   let elapsed = 0
 
-  function update(dt, dispScale, easedEmergence, reducedMotion) {
+  function update(dt, dispScale, easedEmergence, reducedMotion, cameraCtx = null) {
     elapsed += dt
     if (!reducedMotion) {
       waterTex.offset.x = (waterTex.offset.x - dt * 0.4) % 1
       waterfallTex.offset.y = (waterfallTex.offset.y + dt * 1.15) % 1
+      if (riverMat.uniforms?.uTime) {
+        riverMat.uniforms.uTime.value = elapsed
+      }
       for (let i = 0; i < waterfallPlumes.length; i++) {
         const pulse = 0.86 + Math.sin(elapsed * 4.8 + i * 1.7) * 0.18
         waterfallPlumes[i].scale.set(1.4 * pulse, 0.5 * pulse, 1.4 * pulse)
       }
     }
+    if (riverMat.uniforms?.uSunDir && cameraCtx?.sunPos) {
+      riverMat.uniforms.uSunDir.value.copy(cameraCtx.sunPos).normalize()
+    }
+    if (riverMat.uniforms?.uSunColor && cameraCtx?.sunColor) {
+      riverMat.uniforms.uSunColor.value.copy(cameraCtx.sunColor)
+    }
     if (Math.abs(dispScale - lastDisp) > 0.08) {
       lastDisp = dispScale
       rebuild(dispScale)
+      mistSystem?.rebuild(dispScale)
+    }
+    if (mistSystem && cameraCtx) {
+      mistSystem.update(
+        dt,
+        cameraCtx.focusX ?? 0,
+        cameraCtx.focusZ ?? 0,
+        cameraCtx.distance ?? 100,
+        cameraCtx.dpr ?? 1,
+        dispScale,
+        reducedMotion
+      )
     }
     bridgesGroup.visible = easedEmergence > 0.28
     waterfallsGroup.visible = easedEmergence > 0.36
   }
 
   function dispose() {
+    mistSystem?.dispose?.()
+    flowFieldObj?.texture?.dispose?.()
     for (const g of riverGeos) g.dispose()
     for (const g of waterfallGeos) g.dispose()
     waterTex.dispose()
