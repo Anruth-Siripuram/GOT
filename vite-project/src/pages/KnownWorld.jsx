@@ -74,6 +74,7 @@ export default function KnownWorld() {
   const cleanHud = hudMode === 'clean'
   const [hudDimmed, setHudDimmed] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [showRenderStats, setShowRenderStats] = useState(false)
 
   const [leftOpen, setLeftOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1100)
   const [rightOpen, setRightOpen] = useState(() => Boolean(initialLocParam))
@@ -189,6 +190,11 @@ export default function KnownWorld() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
         return
       }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+        e.preventDefault()
+        setShowRenderStats((v) => !v)
+        return
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return
 
       if (e.key === 'Escape') {
@@ -302,6 +308,7 @@ export default function KnownWorld() {
         viewMode,
         hudMode,
         displaySettings,
+        renderFeatures: chronicle.settings?.renderFeatures || null,
         discoveredIds: Array.from(discoveredIds),
         callbacks: {
           onSelectLocation: handleLocationSelected,
@@ -371,6 +378,12 @@ export default function KnownWorld() {
   useEffect(() => {
     engineRef.current?.setReducedMotion(reducedMotion)
   }, [reducedMotion])
+
+  useEffect(() => {
+    if (chronicle.settings?.renderFeatures) {
+      engineRef.current?.setRenderFeatures?.(chronicle.settings.renderFeatures)
+    }
+  }, [chronicle.settings?.renderFeatures])
 
   useEffect(() => {
     const onFsChange = () =>
@@ -1300,6 +1313,46 @@ export default function KnownWorld() {
           onResetNorth={() => engineRef.current?.resetNorth()}
           onReturnWorld={handleReturnWorld}
         />
+      )}
+      {/* MS-01 / NFR-O-02 Render Stats Overlay (Ctrl+Shift+D) */}
+      {showRenderStats && telemetry.renderStats && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 64,
+            right: 14,
+            zIndex: 60,
+            padding: '8px 12px',
+            background: 'rgba(8, 12, 18, 0.88)',
+            border: '1px solid rgba(201, 168, 76, 0.45)',
+            borderRadius: 6,
+            color: '#e8dcc0',
+            fontFamily: 'monospace',
+            fontSize: 11,
+            lineHeight: 1.5,
+            pointerEvents: 'none',
+            minWidth: 230,
+          }}
+        >
+          <div style={{ color: '#e6c26b', fontWeight: 700, marginBottom: 2 }}>
+            REALISM TELEMETRY ({telemetry.renderStats.tier?.toUpperCase() || quality.toUpperCase()})
+          </div>
+          <div>
+            Frame p50/p95/p99: {telemetry.renderStats.p50 ?? '-'} / {telemetry.renderStats.p95 ?? '-'} / {telemetry.renderStats.p99 ?? '-'} ms
+          </div>
+          <div>
+            Hitches (&gt;33 / &gt;50ms): {telemetry.renderStats.framesOver33ms ?? 0} / {telemetry.renderStats.framesOver50ms ?? 0} (max {telemetry.renderStats.longestFrameMs ?? 0}ms)
+          </div>
+          <div>
+            Calls: {telemetry.renderStats.calls ?? 0} · Tris: {Math.round((telemetry.renderStats.triangles || 0) / 1000)}k · Progs: {telemetry.renderStats.programs ?? 0}
+          </div>
+          <div>
+            Compiles (post-warmup): {telemetry.renderStats.compileCount ?? 0} ({telemetry.renderStats.compileAfterWarmupCount ?? 0})
+          </div>
+          <div>
+            Scale: {telemetry.renderStats.renderScale ?? 1} · DPR: {telemetry.dpr ?? 1} · Heap: {telemetry.renderStats.jsHeapMB != null ? `${telemetry.renderStats.jsHeapMB}MB` : 'n/a'}
+          </div>
+        </div>
       )}
     </div>
   )

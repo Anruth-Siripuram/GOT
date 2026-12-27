@@ -36,6 +36,7 @@ import { createMotionBlurPassController } from './realism/postFx/motionBlurPass'
 import { createShadowCascades } from './realism/shadows/cascades'
 import { createRippleSimulator } from './realism/water/rippleSim'
 import { disposeProceduralTextureCache } from './realism/materials/proceduralTextures'
+import { createPerfTelemetry } from './realism/perfTelemetry'
 
 function computeResponsiveFov(aspect) {
   // Desktop, laptop & ultrawide keep crisp 36° cinematic FOV;
@@ -120,6 +121,46 @@ export class KnownWorldEngine {
     this.renderer.shadowMap.enabled = this.budgets.enableShadows
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.domElement.className = 'kw-canvas'
+
+    // MS-01 Rolling 600-frame performance telemetry & shader compile tracker
+    this.perfTelemetry = createPerfTelemetry(this.renderer, { warmupMs: 5000 })
+    if (typeof window !== 'undefined') {
+      window.__KNOWN_WORLD_PERF__ = {
+        getStats: () => ({
+          ...(this.realismContext?.getStats?.() || {}),
+          ...(this.perfTelemetry?.computeSnapshot?.() || {}),
+        }),
+        getCompileEvents: () => this.perfTelemetry?.getCompileEvents?.() || [],
+        startRecording: (label, phase) => this.perfTelemetry?.startRecording?.(label, phase),
+        setRecordingPhase: (phase) => this.perfTelemetry?.setRecordingPhase?.(phase),
+        stopRecording: () => this.perfTelemetry?.stopRecording?.(),
+        markWarmupComplete: () => this.perfTelemetry?.markWarmupComplete?.(),
+        resetWindow: () => this.perfTelemetry?.resetWindow?.(),
+        panBy: (dx, dz) => this.cameraRig?.panBy?.(dx, dz),
+        setCameraTarget: (x, z, dist, tilt) => {
+          if (!this.cameraRig?.target) return
+          if (typeof x === 'number') this.cameraRig.target.x = x
+          if (typeof z === 'number') this.cameraRig.target.z = z
+          if (typeof dist === 'number') this.cameraRig.target.distance = dist
+          if (typeof tilt === 'number') this.cameraRig.target.tilt = tilt
+        },
+        flyToLocation: (id) => this.flyToLocation(id),
+        startTour: () => this.startFullTour(),
+        exitTour: () => this.exitTour(),
+        setLightingMode: (m) => this.setLightingMode(m),
+        applyVisualPreset: (p) => this.applyVisualPreset(p),
+        setRenderFeatures: (f) => this.setRenderFeatures(f),
+        getGpuInfo: () => {
+          const gl = this.renderer?.getContext?.()
+          if (!gl) return { renderer: 'unknown', vendor: 'unknown' }
+          const ext = gl.getExtension('WEBGL_debug_renderer_info')
+          return {
+            renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+            vendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+          }
+        },
+      }
+    }
 
     this.onContextLost = (e) => {
       e.preventDefault()
@@ -1149,7 +1190,9 @@ export class KnownWorldEngine {
     const clockDt = Math.min(0.65, Math.max(0.001, rawDt))
     this.lastTime = now
     const timeSec = now * 0.001
-    this.smoothedFrameMs = this.smoothedFrameMs * 0.92 + Math.min(250, rawDt * 1000) * 0.08
+    const rawFrameMs = rawDt * 1000
+    this.smoothedFrameMs = this.smoothedFrameMs * 0.92 + Math.min(250, rawFrameMs) * 0.08
+    this.perfTelemetry?.recordFrame(rawFrameMs, this.pipeline?.getRenderScale?.() ?? 1.0)
 
     // Dynamic GPU resolution governor: smoothly step down DPR on sustained slow frames
     // and gently recover DPR if sustained headroom returns (zero scene reload!)
@@ -1339,7 +1382,10 @@ export class KnownWorldEngine {
         fps: Math.max(1, Math.min(120, Math.round(1000 / Math.max(8, this.smoothedFrameMs)))),
         frameMs: Number(this.smoothedFrameMs.toFixed(1)),
         dpr: this.currentDpr,
-        renderStats: this.realismContext?.getStats?.() || null,
+        renderStats: {
+          ...(this.realismContext?.getStats?.() || {}),
+          ...(this.perfTelemetry?.computeSnapshot?.() || {}),
+        },
         labels,
       })
     }
@@ -1369,6 +1415,10 @@ export class KnownWorldEngine {
     this.rippleSim?.dispose?.()
     this.pipeline?.dispose?.()
     this.glowRegistry?.dispose?.()
+    this.perfTelemetry?.dispose?.()
+    if (typeof window !== 'undefined' && window.__KNOWN_WORLD_PERF__) {
+      delete window.__KNOWN_WORLD_PERF__
+    }
     this.realismContext?.dispose?.()
     disposeProceduralTextureCache()
     this.renderer?.dispose()

@@ -215,6 +215,59 @@ export default function SettingsModal() {
           </div>
         </div>
 
+        {/* 3D Known World Visual Quality Presets & Per-Effect Toggles (SRS v2.0/v3 NFR-A-02, NFR-A-03) */}
+        <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid rgba(201, 168, 76, 0.16)' }}>
+          <p style={{ fontFamily: 'var(--font-heading)', fontSize: 10, letterSpacing: '0.24em', color: 'var(--gold)', marginBottom: 8 }}>
+            3D KNOWN WORLD VISUAL QUALITY
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+            {[
+              { id: 'balanced', label: 'BALANCED', features: { bloom: 'medium', ao: 'medium', shadows: 'medium', reflections: 'medium', particles: 'medium', godRays: 'medium' } },
+              { id: 'cinematic', label: 'CINEMATIC', features: { bloom: 'high', ao: 'high', shadows: 'high', reflections: 'high', particles: 'high', godRays: 'high' } },
+            ].map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`filter-pill ${(s.visualQualityPreset || 'balanced') === preset.id ? 'active' : ''}`}
+                onClick={() => updateSettings({ visualQualityPreset: preset.id, renderFeatures: preset.features })}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {[
+              { key: 'bloom', label: 'Bloom' },
+              { key: 'ao', label: 'Ambient Occlusion' },
+              { key: 'shadows', label: 'Soft Shadows' },
+              { key: 'reflections', label: 'Reflections' },
+              { key: 'particles', label: 'Particles' },
+              { key: 'godRays', label: 'God Rays' },
+            ].map(({ key, label }) => {
+              const cur = s.renderFeatures?.[key] || (s.visualQualityPreset === 'cinematic' ? 'high' : 'medium')
+              const isOn = cur !== 'off'
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`filter-pill ${isOn ? 'active' : ''}`}
+                  onClick={() =>
+                    updateSettings({
+                      renderFeatures: {
+                        ...(s.renderFeatures || {}),
+                        [key]: isOn ? 'off' : (s.visualQualityPreset === 'cinematic' ? 'high' : 'medium'),
+                      },
+                    })
+                  }
+                >
+                  {label}: {isOn ? 'ON' : 'OFF'}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         {/* Continuity Mode */}
         <div style={{ marginTop: 20 }}>
           <p style={{ fontFamily: 'var(--font-heading)', fontSize: 10, letterSpacing: '0.24em', color: 'var(--gold)', marginBottom: 8 }}>

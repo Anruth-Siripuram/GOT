@@ -1,0 +1,270 @@
+{
+  "tag": "baseline",
+  "timestamp": "2026-12-27T07:24:47.569Z",
+  "gpuInfo": {
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x000046A3) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "vendor": "Google Inc. (Intel)"
+  },
+  "isSoftwareGL": false,
+  "overall": {
+    "frameCount": 452,
+    "p50": 57.8,
+    "p95": 67.7,
+    "p99": 672.8,
+    "ratioP95ToP50": 1.17,
+    "framesOver33ms": 452,
+    "framesOver50ms": 411,
+    "steadyFramesOver50ms": 403,
+    "longestFrameMs": 2000,
+    "compileAfterWarmupCount": 5,
+    "hitchCount": 452
+  },
+  "scenarios": {
+    "idle": {
+      "tier": "high",
+      "pipelineActive": true,
+      "zoomBand": "world",
+      "activeCascades": 1,
+      "cardCount": 1306,
+      "particleCount": 642,
+      "passTimings": {
+        "pipelineMs": 32.3
+      },
+      "windowFrames": 127,
+      "p50": 58.3,
+      "p95": 67.6,
+      "p99": 88.3,
+      "framesOver33ms": 127,
+      "framesOver50ms": 117,
+      "longestFrameMs": 93.6,
+      "calls": 1,
+      "triangles": 1,
+      "programs": 28,
+      "compileCount": 6,
+      "compileAfterWarmupCount": 5,
+      "jsHeapMB": 34.2,
+      "renderScale": 1,
+      "hitches": 117,
+      "lastCompileMs": 10.4
+    },
+    "pan": {
+      "tier": "high",
+      "pipelineActive": true,
+      "zoomBand": "world",
+      "activeCascades": 1,
+      "cardCount": 1306,
+      "particleCount": 642,
+      "passTimings": {
+        "pipelineMs": 31.9
+      },
+      "windowFrames": 282,
+      "p50": 57.6,
+      "p95": 66.2,
+      "p99": 70.4,
+      "framesOver33ms": 282,
+      "framesOver50ms": 252,
+      "longestFrameMs": 93.6,
+      "calls": 1,
+      "triangles": 1,
+      "programs": 28,
+      "compileCount": 6,
+      "compileAfterWarmupCount": 5,
+      "jsHeapMB": 30.5,
+      "renderScale": 1,
+      "hitches": 252,
+      "lastCompileMs": 10.4
+    },
+    "zoomIn": {
+      "tier": "high",
+      "pipelineActive": true,
+      "zoomBand": "world",
+      "activeCascades": 1,
+      "cardCount": 1306,
+      "particleCount": 642,
+      "passTimings": {
+        "pipelineMs": 23.9
+      },
+      "windowFrames": 439,
+      "p50": 57.7,
+      "p95": 66.5,
+      "p99": 69.9,
+      "framesOver33ms": 439,
+      "framesOver50ms": 398,
+      "longestFrameMs": 106.1,
+      "calls": 1,
+      "triangles": 1,
+      "programs": 28,
+      "compileCount": 6,
+      "compileAfterWarmupCount": 5,
+      "jsHeapMB": 42.1,
+      "renderScale": 1,
+      "hitches": 398,
+      "lastCompileMs": 10.4
+    },
+    "tour": {
+      "tier": "high",
+      "pipelineActive": true,
+      "zoomBand": "close",
+      "activeCascades": 3,
+      "cardCount": 1306,
+      "particleCount": 264,
+      "passTimings": {
+        "pipelineMs": 19.2
+      },
+      "windowFrames": 453,
+      "p50": 57.8,
+      "p95": 67.7,
+      "p99": 672.8,
+      "framesOver33ms": 453,
+      "framesOver50ms": 412,
+      "longestFrameMs": 2000,
+      "calls": 1,
+      "triangles": 1,
+      "programs": 65,
+      "compileCount": 11,
+      "compileAfterWarmupCount": 10,
+      "jsHeapMB": 37.1,
+      "renderScale": 1,
+      "hitches": 412,
+      "lastCompileMs": 10.4
+    }
+  },
+  "compileEvents": [
+    {
+      "timestampMs": 30873,
+      "durationMs": 311,
+      "source": "lazy-material-compile(+1)",
+      "programCount": 29,
+      "afterWarmup": true
+    },
+    {
+      "timestampMs": 31672.2,
+      "durationMs": 780.9,
+      "source": "lazy-material-compile(+1)",
+      "programCount": 30,
+      "afterWarmup": true
+    },
+    {
+      "timestampMs": 42450.4,
+      "durationMs": 1983.3,
+      "source": "lazy-material-compile(+24)",
+      "programCount": 54,
+      "afterWarmup": true
+    },
+    {
+      "timestampMs": 46030,
+      "durationMs": 812,
+      "source": "lazy-material-compile(+10)",
+      "programCount": 64,
+      "afterWarmup": true
+    },
+    {
+      "timestampMs": 47858.5,
+      "durationMs": 252.1,
+      "source": "lazy-material-compile(+1)",
+      "programCount": 65,
+      "afterWarmup": true
+    }
+  ],
+  "topHitches": [
+    {
+      "tMs": 37392.7,
+      "frameMs": 2000,
+      "phase": "lighting-toggle",
+      "programs": 54
+    },
+    {
+      "tMs": 40143.6,
+      "frameMs": 2000,
+      "phase": "settings-toggle",
+      "programs": 48
+    },
+    {
+      "tMs": 40972.3,
+      "frameMs": 828.7,
+      "phase": "settings-toggle",
+      "programs": 64
+    },
+    {
+      "tMs": 26614.5,
+      "frameMs": 797.6,
+      "phase": "tour",
+      "programs": 30
+    },
+    {
+      "tMs": 42532.1,
+      "frameMs": 672.8,
+      "phase": "settings-toggle",
+      "programs": 64
+    },
+    {
+      "tMs": 41859.2,
+      "frameMs": 555.8,
+      "phase": "settings-toggle",
+      "programs": 50
+    },
+    {
+      "tMs": 41303.4,
+      "frameMs": 331.1,
+      "phase": "settings-toggle",
+      "programs": 64
+    },
+    {
+      "tMs": 25815.3,
+      "frameMs": 327.7,
+      "phase": "tour",
+      "programs": 29
+    },
+    {
+      "tMs": 42800.8,
+      "frameMs": 268.8,
+      "phase": "settings-toggle",
+      "programs": 65
+    },
+    {
+      "tMs": 25418.5,
+      "frameMs": 153.4,
+      "phase": "tour",
+      "programs": 28
+    },
+    {
+      "tMs": 19556.1,
+      "frameMs": 106.1,
+      "phase": "zoom-in",
+      "programs": 28
+    },
+    {
+      "tMs": 6934.9,
+      "frameMs": 93.6,
+      "phase": "idle",
+      "programs": 28
+    },
+    {
+      "tMs": 2115.6,
+      "frameMs": 88.3,
+      "phase": "idle",
+      "programs": 28
+    },
+    {
+      "tMs": 7399.3,
+      "frameMs": 70.4,
+      "phase": "idle",
+      "programs": 28
+    },
+    {
+      "tMs": 16551.9,
+      "frameMs": 69.9,
+      "phase": "zoom-in",
+      "programs": 28
+    }
+  ],
+  "consoleErrors": [],
+  "ms03Checks": {
+    "realHardwareGpu": true,
+    "ratioP95Le13xP50": true,
+    "p99Le33msDesktop": false,
+    "p99Le50msLaptop": false,
+    "zeroOver50msSteady": false,
+    "zeroCompilesAfterWarmup": false
+  }
+}
