@@ -333,9 +333,10 @@ export function RealmProvider({ children }) {
         return
       }
 
-      // Single-key Maester navigation shortcuts — disabled inside dedicated /games/:gameId arenas so WASD/keys work freely!
-      const inGameArena = /^\/games\/[^/]+/.test(location.pathname)
-      if (!inGameArena && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Single-key Maester navigation shortcuts — disabled inside /games/:gameId arenas and /known-world so 3D camera & narration keys (WASD, H, T, N) work freely!
+      const inInteractiveArena =
+        /^\/games\/[^/]+/.test(location.pathname) || location.pathname.startsWith('/known-world')
+      if (!inInteractiveArena && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const k = e.key.toLowerCase()
         if (k === 'm') navigateRealm('/map')
         else if (k === 'h') navigateRealm('/houses')

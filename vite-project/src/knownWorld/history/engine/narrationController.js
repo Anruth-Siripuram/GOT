@@ -182,8 +182,13 @@ export function createNarrationController() {
       window.speechSynthesis.cancel()
       const emo = normalizeEmotion(line.emotion)
       const map = SPEECH_EMOTION_MAP[emo] || SPEECH_EMOTION_MAP.grave
-      const utter = new SpeechSynthesisUtterance(line.text)
       const voice = pickDeepEnglishVoice()
+      // If browser exposes zero speech voices (e.g. headless/no-TTS environment), use timed captions cleanly
+      if (!voice && (window.speechSynthesis.getVoices?.() || []).length === 0) {
+        playLineWithCaptionsOnly(token, idx)
+        return
+      }
+      const utter = new SpeechSynthesisUtterance(line.text)
       if (voice) utter.voice = voice
       utter.lang = voice?.lang || 'en-US'
       utter.rate = Math.max(0.65, Math.min(1.25, map.rate * state.rate))
@@ -196,6 +201,7 @@ export function createNarrationController() {
       emit()
 
       let settled = false
+      const spokenStartMs = performance.now()
       const words = line.text.trim().split(/\s+/).filter(Boolean).length
       const safetyMs = Math.max(4500, Math.round((words / 1.5) * 1000) + 2500)
       const safetyTimer = setTimeout(() => {
@@ -212,6 +218,11 @@ export function createNarrationController() {
         settled = true
         activeSpeech = null
         soundMixer.setVoActive(false)
+        // Guard against silent instant-end speech bugs in browsers without audio hardware
+        if (performance.now() - spokenStartMs < 350) {
+          playLineWithCaptionsOnly(token, idx)
+          return
+        }
         scheduleNextLine(token, idx + 1, line.pauseAfterMs)
       }
       utter.onerror = () => {
