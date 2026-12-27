@@ -33,6 +33,7 @@ import { createHazeLightPassController } from './realism/postFx/hazeLightPass'
 import { createGodRaysPassController } from './realism/postFx/godRaysPass'
 import { createHeatHazePassController } from './realism/postFx/heatHazePass'
 import { createMotionBlurPassController } from './realism/postFx/motionBlurPass'
+import { createFxaaPassController } from './realism/postFx/fxaaPass'
 import { createShadowCascades } from './realism/shadows/cascades'
 import { createRippleSimulator } from './realism/water/rippleSim'
 import { disposeProceduralTextureCache } from './realism/materials/proceduralTextures'
@@ -287,7 +288,29 @@ export class KnownWorldEngine {
     this.pipeline.registerPassSlot('motionBlur', createMotionBlurPassController(this.realismContext))
     this.pipeline.registerPassSlot('heatHaze', createHeatHazePassController(this.realismContext))
     this.pipeline.registerPassSlot('bloom', this.bloomPassCtrl)
-    this.pipeline.setSize(width, height, this.currentDpr)
+    this.pipeline.registerPassSlot('fxaa', createFxaaPassController(this.realismContext))
+
+    // RS-S-10: Hardware-appropriate default render scale (1.0 discrete desktop, 0.75 laptop/iGPU/tablet, 0.6 mobile)
+    const gl = this.renderer.getContext?.()
+    const dbgExt = gl?.getExtension?.('WEBGL_debug_renderer_info')
+    const gpuStr = dbgExt ? String(gl.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) || '') : ''
+    this.isIntegratedGpu = /intel|uhd|iris|vega|radeon\(tm\)\s*graphics|apple/i.test(gpuStr)
+    this.defaultRenderScale = this.deviceProfile?.isMobile
+      ? 0.6
+      : this.deviceProfile?.isTablet || this.isIntegratedGpu
+        ? 0.75
+        : 1.0
+    this.governorRenderScale = this.defaultRenderScale
+    this.governorTargetMs = this.deviceProfile?.isMobile ? 38 : this.isIntegratedGpu ? 30 : 22
+    this.governorHighAccum = 0
+    this.governorLowAccum = 0
+
+    // RS-S-14: Ensure heatHaze & motionBlur default OFF on integrated/laptop GPUs
+    if (this.isIntegratedGpu && !this.renderFeatures) {
+      this.realismContext.setFeatures({ heatHaze: 'off', motionBlur: 'off' })
+    }
+
+    this.pipeline.setSize(width, height, this.currentDpr, this.defaultRenderScale)
     this.cameraRig = createPlanarCameraRig(this.camera, this.renderer.domElement, {
       onTap: (cx, cy) => this.handlePick(cx, cy, false),
       onDoubleTap: (cx, cy) => this.handleDoubleTap(cx, cy),
@@ -1255,6 +1278,33 @@ export class KnownWorldEngine {
     const rawFrameMs = rawDt * 1000
     this.smoothedFrameMs = this.smoothedFrameMs * 0.92 + Math.min(250, rawFrameMs) * 0.08
     this.perfTelemetry?.recordFrame(rawFrameMs, this.pipeline?.getRenderScale?.() ?? 1.0)
+
+    // RS-S-09 / RS-S-10: Hysteretic render-scale governor (0.60..defaultRenderScale)
+    // Lowers scale after 1s of sustained p95 > target; raises only after 3s of headroom; never exceeds default!
+    const snap = this.perfTelemetry?.computeSnapshot?.()
+    const liveP95 = snap && snap.windowFrames >= 30 ? snap.p95 : this.smoothedFrameMs
+    if (liveP95 > this.governorTargetMs && this.governorRenderScale > 0.605) {
+      this.governorHighAccum += rawDt
+      this.governorLowAccum = 0
+      if (this.governorHighAccum >= 1.0) {
+        this.governorHighAccum = 0
+        this.governorRenderScale = Math.max(0.6, Number((this.governorRenderScale - 0.075).toFixed(3)))
+        this.pipeline?.setRenderScale?.(this.governorRenderScale)
+      }
+    } else if (liveP95 < this.governorTargetMs * 0.78 && this.governorRenderScale < this.defaultRenderScale - 0.02) {
+      this.governorLowAccum += rawDt
+      this.governorHighAccum = Math.max(0, this.governorHighAccum - rawDt * 0.5)
+      if (this.governorLowAccum >= 3.0) {
+        this.governorLowAccum = 0
+        this.governorRenderScale = Math.min(
+          this.defaultRenderScale,
+          Number((this.governorRenderScale + 0.05).toFixed(3))
+        )
+        this.pipeline?.setRenderScale?.(this.governorRenderScale)
+      }
+    } else {
+      this.governorHighAccum = Math.max(0, this.governorHighAccum - rawDt * 0.4)
+    }
 
     // Dynamic GPU resolution governor: smoothly step down DPR on sustained slow frames
     // and gently recover DPR if sustained headroom returns (zero scene reload!)

@@ -26,6 +26,11 @@ export function createBloomPassController(realismContext) {
       cfg.radius || 0.45,
       cfg.threshold || 0.92
     )
+    // RS-S-12: Cap UnrealBloomPass to <= 4 mips to trim redundant blur passes on laptops/iGPUs
+    pass.nMips = Math.min(4, pass.nMips || 4)
+    if (pass.compositeMaterial?.uniforms?.bloomFactors?.value?.length >= 5) {
+      pass.compositeMaterial.uniforms.bloomFactors.value[4] = 0.0
+    }
     pass.enabled = cfg.enabled
     return pass
   }

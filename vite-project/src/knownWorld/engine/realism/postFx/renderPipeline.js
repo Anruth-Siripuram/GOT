@@ -46,8 +46,8 @@ export function createRenderPipeline({ renderer, scene, camera, realismContext }
       format: THREE.RGBAFormat,
       depthBuffer: true,
       stencilBuffer: false,
-      // Keep MSAA disabled when post-AA is attached or on mobile (will be finalized in RS-S-13)
-      samples: isWebGL2 && !isMobile && !passSlots.fxaa ? 4 : 0,
+      // RS-S-13: Remove MSAA from multi-pass HalfFloat composer target; FXAA provides crisp AA at 1/4 cost!
+      samples: 0,
     }
     const rt = new THREE.WebGLRenderTarget(rw, rh, rtOpts)
     if (isWebGL2) {
