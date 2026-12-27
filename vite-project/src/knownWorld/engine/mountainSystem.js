@@ -246,13 +246,29 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high', re
   disposables.push(ridgeGeo, foothillGeo, capGeo, rockMat, capMat)
 
   const dummy = new THREE.Object3D()
+  // Precompute linear surface height norms once at init (RS-S-03: zero FBM sampling during zoom!)
+  for (let i = 0; i < ridgeSamples.length; i++) {
+    ridgeSamples[i].yNorm = sampleSurfaceY(ridgeSamples[i].lat, ridgeSamples[i].lon, 1.0)
+  }
+  for (let i = 0; i < foothillSamples.length; i++) {
+    foothillSamples[i].yNorm = sampleSurfaceY(foothillSamples[i].lat, foothillSamples[i].lon, 1.0)
+  }
+  for (let i = 0; i < capSamples.length; i++) {
+    capSamples[i].yNorm = sampleSurfaceY(capSamples[i].lat, capSamples[i].lon, 1.0)
+  }
+
+  let lastDisp = -1
+  let lastLift = -1
 
   function update(dispScale, easedEmergence) {
     const lift = 0.08 + easedEmergence * 1.12
+    if (Math.abs(dispScale - lastDisp) < 0.004 && Math.abs(lift - lastLift) < 0.004) return
+    lastDisp = dispScale
+    lastLift = lift
 
     for (let i = 0; i < ridgeSamples.length; i++) {
       const p = ridgeSamples[i]
-      const y = sampleSurfaceY(p.lat, p.lon, dispScale) - 0.18
+      const y = (p.yNorm <= 0.051 ? 0.05 : p.yNorm * dispScale) - 0.18
       dummy.position.set(p.x, y, p.z)
       dummy.rotation.set(0, p.rot, 0)
       dummy.scale.set(p.w, p.h * lift, p.w)
@@ -263,7 +279,7 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high', re
 
     for (let i = 0; i < foothillSamples.length; i++) {
       const f = foothillSamples[i]
-      const y = sampleSurfaceY(f.lat, f.lon, dispScale) - 0.16
+      const y = (f.yNorm <= 0.051 ? 0.05 : f.yNorm * dispScale) - 0.16
       dummy.position.set(f.x, y, f.z)
       dummy.rotation.set(0, f.rot, 0)
       dummy.scale.set(f.w, f.h * lift, f.w)
@@ -274,7 +290,7 @@ export function createMountainSystem(worldGroup, isClearFn, quality = 'high', re
 
     for (let i = 0; i < capSamples.length; i++) {
       const c = capSamples[i]
-      const y = sampleSurfaceY(c.lat, c.lon, dispScale) + c.yOff * lift - 0.18
+      const y = (c.yNorm <= 0.051 ? 0.05 : c.yNorm * dispScale) + c.yOff * lift - 0.18
       dummy.position.set(c.x, y, c.z)
       dummy.rotation.set(0, c.rot, 0)
       dummy.scale.set(c.w, c.h * lift, c.w)

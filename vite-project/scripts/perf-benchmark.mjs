@@ -22,8 +22,8 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..')
 const VITE_ROOT = path.resolve(REPO_ROOT, 'vite-project')
 const OUT_DIR = path.resolve(REPO_ROOT, 'docs', 'perf', TAG)
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
-const PORT = 4181
-const DEBUG_PORT = 9271
+const PORT = 4185 + Math.floor(Math.random() * 80)
+const DEBUG_PORT = 9275 + Math.floor(Math.random() * 80)
 
 fs.mkdirSync(OUT_DIR, { recursive: true })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))

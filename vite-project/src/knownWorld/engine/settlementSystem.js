@@ -211,6 +211,13 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
   )
 
   const dummy = new THREE.Object3D()
+  // Precompute normalized surface heights once (RS-S-03: eliminate FBM calls during zoom!)
+  for (let i = 0; i < cottages.length; i++) cottages[i].yNorm = sampleSurfaceY(cottages[i].lat, cottages[i].lon, 1.0)
+  for (let i = 0; i < towers.length; i++) towers[i].yNorm = sampleSurfaceY(towers[i].lat, towers[i].lon, 1.0)
+  for (let i = 0; i < farmPlots.length; i++) farmPlots[i].yNorm = sampleSurfaceY(farmPlots[i].lat, farmPlots[i].lon, 1.0)
+  for (let i = 0; i < septDomes.length; i++) septDomes[i].yNorm = sampleSurfaceY(septDomes[i].lat, septDomes[i].lon, 1.0)
+  for (let i = 0; i < lighthouses.length; i++) lighthouses[i].yNorm = sampleSurfaceY(lighthouses[i].lat, lighthouses[i].lon, 1.0)
+
   let lastLift = -1
   let lastDisp = -1
 
@@ -232,7 +239,7 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
 
       for (let i = 0; i < cottages.length; i++) {
         const c = cottages[i]
-        const y = sampleSurfaceY(c.lat, c.lon, dispScale) - 0.02
+        const y = (c.yNorm <= 0.051 ? 0.05 : c.yNorm * dispScale) - 0.02
         const s = c.scale * lift
         dummy.position.set(c.x, y, c.z)
         dummy.rotation.set(0, c.rot, 0)
@@ -246,7 +253,7 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
 
       for (let i = 0; i < towers.length; i++) {
         const t = towers[i]
-        const y = sampleSurfaceY(t.lat, t.lon, dispScale) - 0.02
+        const y = (t.yNorm <= 0.051 ? 0.05 : t.yNorm * dispScale) - 0.02
         const s = t.scale * lift
         dummy.position.set(t.x, y, t.z)
         dummy.rotation.set(0, t.rot, 0)
@@ -258,7 +265,7 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
 
       for (let i = 0; i < farmPlots.length; i++) {
         const f = farmPlots[i]
-        const y = sampleSurfaceY(f.lat, f.lon, dispScale) + 0.01
+        const y = (f.yNorm <= 0.051 ? 0.05 : f.yNorm * dispScale) + 0.01
         const s = f.scale * lift
         dummy.position.set(f.x, y, f.z)
         dummy.rotation.set(0, f.rot, 0)
@@ -270,7 +277,7 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
 
       for (let i = 0; i < septDomes.length; i++) {
         const sp = septDomes[i]
-        const y = sampleSurfaceY(sp.lat, sp.lon, dispScale) - 0.02
+        const y = (sp.yNorm <= 0.051 ? 0.05 : sp.yNorm * dispScale) - 0.02
         const s = sp.scale * lift
         dummy.position.set(sp.x, y, sp.z)
         dummy.rotation.set(0, 0, 0)
@@ -282,7 +289,7 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
 
       for (let i = 0; i < lighthouses.length; i++) {
         const lh = lighthouses[i]
-        const y = Math.max(0.18, sampleSurfaceY(lh.lat, lh.lon, dispScale))
+        const y = Math.max(0.18, lh.yNorm <= 0.051 ? 0.05 : lh.yNorm * dispScale)
         dummy.position.set(lh.x, y, lh.z)
         dummy.rotation.set(0, 0, 0)
         dummy.scale.setScalar(lift)

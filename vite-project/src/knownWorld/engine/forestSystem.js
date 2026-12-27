@@ -362,6 +362,21 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
   }
 
   const dummy = new THREE.Object3D()
+  const speciesKeys = Object.keys(buckets)
+  // Precompute normalized surface heights once (RS-S-03: eliminate FBM calls during zoom!)
+  for (let sIdx = 0; sIdx < speciesKeys.length; sIdx++) {
+    const items = buckets[speciesKeys[sIdx]]
+    for (let i = 0; i < items.length; i++) {
+      items[i].yNorm = sampleSurfaceY(items[i].lat, items[i].lon, 1.0)
+    }
+  }
+  for (let lIdx = 0; lIdx < cardLayers.length; lIdx++) {
+    const items = cardLayers[lIdx].items
+    for (let i = 0; i < items.length; i++) {
+      items[i].yNorm = sampleSurfaceY(items[i].lat, items[i].lon, 1.0)
+    }
+  }
+
   let lastLift = -1
   let lastDisp = -1
   let activeLodKey = 'lod2'
@@ -375,7 +390,8 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
       const nextLod = camDistance < 60 ? 'lod0' : camDistance < 120 ? 'lod1' : 'lod2'
       if (nextLod !== activeLodKey) {
         activeLodKey = nextLod
-        for (const species of Object.keys(buckets)) {
+        for (let sIdx = 0; sIdx < speciesKeys.length; sIdx++) {
+          const species = speciesKeys[sIdx]
           fractalMeshes.lod0[species].visible = nextLod === 'lod0'
           fractalMeshes.lod1[species].visible = nextLod === 'lod1'
           fractalMeshes.lod2[species].visible = nextLod === 'lod2'
@@ -387,12 +403,13 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
       lastLift = forestLift
       lastDisp = dispScale
 
-      for (const key of Object.keys(buckets)) {
+      for (let sIdx = 0; sIdx < speciesKeys.length; sIdx++) {
+        const key = speciesKeys[sIdx]
         const items = buckets[key]
         const mesh = meshes[key]
         for (let i = 0; i < items.length; i++) {
           const t = items[i]
-          const y = sampleSurfaceY(t.lat, t.lon, dispScale) - 0.04
+          const y = (t.yNorm <= 0.051 ? 0.05 : t.yNorm * dispScale) - 0.04
           const s = t.scale * forestLift
           dummy.position.set(t.x, y, t.z)
           dummy.rotation.set(0, t.rot, 0)
@@ -416,7 +433,7 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
       if (!useFractal) {
         for (let i = 0; i < darkTrunkItems.length; i++) {
           const t = darkTrunkItems[i]
-          const y = sampleSurfaceY(t.lat, t.lon, dispScale) - 0.04
+          const y = (t.yNorm <= 0.051 ? 0.05 : t.yNorm * dispScale) - 0.04
           const s = t.scale * forestLift
           dummy.position.set(t.x, y, t.z)
           dummy.rotation.set(0, t.rot, 0)
@@ -428,7 +445,7 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
 
         for (let i = 0; i < buckets.weirwood.length; i++) {
           const t = buckets.weirwood[i]
-          const y = sampleSurfaceY(t.lat, t.lon, dispScale) - 0.04
+          const y = (t.yNorm <= 0.051 ? 0.05 : t.yNorm * dispScale) - 0.04
           const s = t.scale * forestLift
           dummy.position.set(t.x, y, t.z)
           dummy.rotation.set(0, t.rot, 0)
@@ -440,10 +457,11 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
       }
 
       // Position alpha-masked foliage cards on terminal branches, forest floor & cliffs
-      for (const layer of cardLayers) {
+      for (let lIdx = 0; lIdx < cardLayers.length; lIdx++) {
+        const layer = cardLayers[lIdx]
         for (let i = 0; i < layer.items.length; i++) {
           const it = layer.items[i]
-          const y = sampleSurfaceY(it.lat, it.lon, dispScale) + it.yOff * forestLift
+          const y = (it.yNorm <= 0.051 ? 0.05 : it.yNorm * dispScale) + it.yOff * forestLift
           const s = it.scale * forestLift
           dummy.position.set(it.x, y, it.z)
           dummy.rotation.set(it.tilt, it.yaw, 0)

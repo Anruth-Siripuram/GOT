@@ -20,14 +20,23 @@ const ROAD_STYLES = {
 function buildRoadRibbonGeometry(road, dispScale, width) {
   const ctrl = road.path.map(([lon, lat]) => {
     const xz = lonLatToXZ(lon, lat)
-    const y = Math.max(0.16, sampleSurfaceY(lat, lon, dispScale) + 0.055)
+    const yNorm = sampleSurfaceY(lat, lon, 1.0)
+    const y = Math.max(0.16, (yNorm <= 0.051 ? 0.05 : yNorm * dispScale) + 0.055)
     return new THREE.Vector3(xz.x, y, xz.z)
   })
+  const ctrlNorm = road.path.map(([lon, lat]) => {
+    const xz = lonLatToXZ(lon, lat)
+    const yNorm = sampleSurfaceY(lat, lon, 1.0)
+    return new THREE.Vector3(xz.x, yNorm, xz.z)
+  })
   const curve = new THREE.CatmullRomCurve3(ctrl)
+  const curveNorm = new THREE.CatmullRomCurve3(ctrlNorm)
   const steps = Math.max(32, road.path.length * 12)
   const pts = curve.getPoints(steps)
+  const normPts = curveNorm.getPoints(steps)
 
   const positions = []
+  const yNorms = []
   const uvs = []
   const indices = []
 
@@ -35,6 +44,7 @@ function buildRoadRibbonGeometry(road, dispScale, width) {
   for (let i = 0; i < pts.length; i++) {
     const t = i / (pts.length - 1)
     const p = pts[i]
+    const yn = normPts[i].y
     const prev = pts[Math.max(0, i - 1)]
     const next = pts[Math.min(pts.length - 1, i + 1)]
     const tangent = next.clone().sub(prev).normalize()
@@ -44,6 +54,7 @@ function buildRoadRibbonGeometry(road, dispScale, width) {
     const rightPt = p.clone().addScaledVector(right, halfW)
 
     positions.push(leftPt.x, leftPt.y, leftPt.z, rightPt.x, rightPt.y, rightPt.z)
+    yNorms.push(yn, yn)
     uvs.push(t * 22, 0, t * 22, 1)
 
     if (i < pts.length - 1) {
@@ -57,6 +68,7 @@ function buildRoadRibbonGeometry(road, dispScale, width) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geo.setIndex(indices)
   geo.computeVertexNormals()
+  geo.userData.yNorms = new Float32Array(yNorms)
   return geo
 }
 
@@ -137,8 +149,10 @@ export function createRoadSystem(worldGroup) {
   const beaconGeo = new THREE.SphereGeometry(0.03, 6, 5)
   const beaconMat = new THREE.MeshBasicMaterial({ color: '#ffbd52' })
 
+  const roadRibbonsGroup = new THREE.Group()
   const waypostsGroup = new THREE.Group()
-  group.add(waypostsGroup)
+  const waypostEntries = []
+  group.add(roadRibbonsGroup, waypostsGroup)
 
   const roadGeos = []
   const roadMeshes = []
@@ -153,55 +167,62 @@ export function createRoadSystem(worldGroup) {
     }
   }
 
-  function rebuild(dispScale) {
-    while (group.children.length > 1) {
-      group.remove(group.children[1])
-    }
-    while (waypostsGroup.children.length > 0) {
-      waypostsGroup.remove(waypostsGroup.children[0])
-    }
-    for (const g of roadGeos) g.dispose()
-    roadGeos.length = 0
-    roadMeshes.length = 0
+  // RS-S-03, RS-S-04: Build road ribbons & wayposts ONCE at init; never dispose() inside update()!
+  const INITIAL_DISP = 1.0
+  for (const road of WORLD_ROADS) {
+    const style = ROAD_STYLES[road.type] || ROAD_STYLES.dirt
+    const geo = buildRoadRibbonGeometry(road, INITIAL_DISP, style.width)
+    roadGeos.push(geo)
+    const mat = materialsByType[road.type] || materialsByType.dirt
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.userData.roadId = road.id
+    mesh.userData.roadType = road.type
+    mesh.receiveShadow = true
+    roadRibbonsGroup.add(mesh)
+    roadMeshes.push(mesh)
 
-    for (const road of WORLD_ROADS) {
-      const style = ROAD_STYLES[road.type] || ROAD_STYLES.dirt
-      const geo = buildRoadRibbonGeometry(road, dispScale, style.width)
-      roadGeos.push(geo)
-      const isHi = activeRoadId && road.id === activeRoadId
-      const mat = isHi ? highlightMat : materialsByType[road.type] || materialsByType.dirt
-      const mesh = new THREE.Mesh(geo, mat)
-      mesh.userData.roadId = road.id
-      mesh.userData.roadType = road.type
-      mesh.receiveShadow = true
-      if (historicalRoadMask) {
-        const rState = historicalRoadMask[road.id]
-        mesh.visible = rState ? Boolean(rState.visible) : true
-      }
-      group.add(mesh)
-      roadMeshes.push(mesh)
+    if (road.type === 'royal-paved' || road.type === 'ancient-ruined') {
+      for (let idx = 1; idx < road.path.length - 1; idx += 2) {
+        const [lon, lat] = road.path[idx]
+        const xz = lonLatToXZ(lon, lat)
+        const yNorm = sampleSurfaceY(lat, lon, 1.0)
+        const y = Math.max(0.18, (yNorm <= 0.051 ? 0.05 : yNorm * INITIAL_DISP) + 0.12)
+        const post = new THREE.Mesh(waypostGeo, waypostMat)
+        post.position.set(xz.x + 0.34, y, xz.z + 0.22)
+        waypostsGroup.add(post)
 
-      // Add stone wayposts & wayfarer braziers along Royal Paved & Valyrian highways
-      if (road.type === 'royal-paved' || road.type === 'ancient-ruined') {
-        for (let idx = 1; idx < road.path.length - 1; idx += 2) {
-          const [lon, lat] = road.path[idx]
-          const xz = lonLatToXZ(lon, lat)
-          const y = Math.max(0.18, sampleSurfaceY(lat, lon, dispScale) + 0.12)
-          const post = new THREE.Mesh(waypostGeo, waypostMat)
-          post.position.set(xz.x + 0.34, y, xz.z + 0.22)
-          waypostsGroup.add(post)
-
-          if (idx % 4 === 1) {
-            const lamp = new THREE.Mesh(beaconGeo, beaconMat)
-            lamp.position.set(xz.x + 0.34, y + 0.14, xz.z + 0.22)
-            waypostsGroup.add(lamp)
-          }
+        let lamp = null
+        if (idx % 4 === 1) {
+          lamp = new THREE.Mesh(beaconGeo, beaconMat)
+          lamp.position.set(xz.x + 0.34, y + 0.14, xz.z + 0.22)
+          waypostsGroup.add(lamp)
         }
+        waypostEntries.push({ post, lamp, yNorm })
       }
     }
   }
 
-  let lastDisp = -1
+  let syncedDisp = INITIAL_DISP
+  let lastDisp = INITIAL_DISP
+  let pendingSyncDisp = null
+  let dispSettleAccum = 0
+
+  function syncRoadsInPlace(dispScale) {
+    for (let gIdx = 0; gIdx < roadGeos.length; gIdx++) {
+      const geo = roadGeos[gIdx]
+      const posAttr = geo.attributes.position
+      const arr = posAttr.array
+      const yNorms = geo.userData.yNorms
+      for (let i = 0; i < yNorms.length; i++) {
+        const yn = yNorms[i]
+        arr[i * 3 + 1] = Math.max(0.16, (yn <= 0.051 ? 0.05 : yn * dispScale) + 0.055)
+      }
+      posAttr.needsUpdate = true
+    }
+    roadRibbonsGroup.scale.y = 1.0
+    syncedDisp = dispScale
+    pendingSyncDisp = null
+  }
 
   function setHighlightedRoad(roadId) {
     activeRoadId = roadId || null
@@ -211,17 +232,34 @@ export function createRoadSystem(worldGroup) {
     }
   }
 
-  function update(dispScale, easedEmergence) {
+  const roadStyleEntries = Object.entries(ROAD_STYLES)
+
+  function update(dispScale, easedEmergence, dt = 0.016) {
     const fade = THREE.MathUtils.clamp((easedEmergence - 0.22) / 0.46, 0, 1)
-    for (const [type, cfg] of Object.entries(ROAD_STYLES)) {
+    for (let i = 0; i < roadStyleEntries.length; i++) {
+      const [type, cfg] = roadStyleEntries[i]
       const mat = materialsByType[type]
       if (!mat) continue
       mat.opacity = activeRoadId ? Math.max(0.38, cfg.maxOpacity * fade) : cfg.maxOpacity * fade
     }
     waypostsGroup.visible = easedEmergence > 0.46
-    if (Math.abs(dispScale - lastDisp) > 0.08) {
+
+    if (Math.abs(dispScale - lastDisp) > 0.002) {
       lastDisp = dispScale
-      rebuild(dispScale)
+      dispSettleAccum = 0
+      pendingSyncDisp = dispScale
+      roadRibbonsGroup.scale.y = dispScale / Math.max(0.05, syncedDisp)
+      for (let i = 0; i < waypostEntries.length; i++) {
+        const wp = waypostEntries[i]
+        const y = Math.max(0.18, (wp.yNorm <= 0.051 ? 0.05 : wp.yNorm * dispScale) + 0.12)
+        wp.post.position.y = y
+        if (wp.lamp) wp.lamp.position.y = y + 0.14
+      }
+    } else if (pendingSyncDisp !== null) {
+      dispSettleAccum += dt
+      if (dispSettleAccum >= 0.25) {
+        syncRoadsInPlace(pendingSyncDisp)
+      }
     }
   }
 

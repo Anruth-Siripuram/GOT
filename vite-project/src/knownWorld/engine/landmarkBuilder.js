@@ -659,7 +659,32 @@ export function createPlanarLandmarksLayer(
 
   const tmpPartCenter = new THREE.Vector3()
   const tmpCamToTarget = new THREE.Vector3()
+  const tmpCamToTargetDir = new THREE.Vector3()
   const tmpCamToPart = new THREE.Vector3()
+  const tmpToCam = new THREE.Vector3()
+  const tmpRightDir = new THREE.Vector3()
+
+  // RS-S-03: Precompute linear surface/terrace height norms ONCE at init (eliminates ~850 FBM calls/frame!)
+  for (let i = 0; i < topRecords.length; i++) {
+    const rec = topRecords[i]
+    const loc = rec.loc
+    if (loc.archetype === 'lake-landmark') {
+      rec.yNorm = sampleSurfaceY(loc.lat, loc.lon, 1.0)
+    } else {
+      let maxNorm = sampleSurfaceY(loc.lat, loc.lon, 1.0)
+      const rDeg = 0.85
+      const offs = [
+        [rDeg, 0], [-rDeg, 0], [0, rDeg], [0, -rDeg],
+        [rDeg * 0.7, rDeg * 0.7], [-rDeg * 0.7, rDeg * 0.7],
+        [rDeg * 0.7, -rDeg * 0.7], [-rDeg * 0.7, -rDeg * 0.7],
+      ]
+      for (let k = 0; k < offs.length; k++) {
+        const yn = sampleSurfaceY(loc.lat + offs[k][0], loc.lon + offs[k][1], 1.0)
+        if (yn > maxNorm) maxNorm = yn
+      }
+      rec.yNorm = maxNorm
+    }
+  }
 
   function update(camera, dispScale, selectedId, discoveredIds, overlayMode, timeSec, reducedMotion) {
     pruneAccum += 1
@@ -674,17 +699,18 @@ export function createPlanarLandmarksLayer(
       tmpCamToTarget.subVectors(selTargetPos, cameraPos)
     }
     const camToTargetLen = selTargetPos ? Math.max(0.001, tmpCamToTarget.length()) : 1
-    const camToTargetDir = selTargetPos ? tmpCamToTarget.clone().divideScalar(camToTargetLen) : null
+    const camToTargetDir = selTargetPos ? tmpCamToTargetDir.copy(tmpCamToTarget).divideScalar(camToTargetLen) : null
 
     // 1. Update All Top-Level World Cities, Castles & Geographical Landmarks
     for (let i = 0; i < topRecords.length; i++) {
       const rec = topRecords[i]
       const { loc, anchor, pinMesh, pinMat, ringMesh, ringMat } = rec
 
+      const rawY = rec.yNorm <= 0.051 ? 0.05 : rec.yNorm * dispScale
       const surfY =
         loc.archetype === 'lake-landmark'
-          ? Math.max(0.14, sampleSurfaceY(loc.lat, loc.lon, dispScale))
-          : sampleCastleTerraceY(loc.lat, loc.lon, dispScale)
+          ? Math.max(0.14, rawY)
+          : Math.max(rawY + 0.14, 0.28)
       anchor.position.set(rec.x, surfY, rec.z)
       rec.worldPos.set(rec.x, surfY, rec.z)
       rec.boundSphere.center.set(rec.x, surfY + 0.9, rec.z)
@@ -946,12 +972,12 @@ export function createPlanarLandmarksLayer(
         heroLight.intensity = proximity * lightBoost * (0.97 + Math.sin(timeSec * 5.2) * 0.03)
 
         // Soft camera-side fill light gently lifts shadowed bronze/stone faces during 360° orbit without blowing out sunlit faces
-        const toCam = cameraPos.clone().sub(selRec.worldPos).normalize()
-        const rightDir = new THREE.Vector3(-toCam.z, 0, toCam.x)
+        tmpToCam.subVectors(cameraPos, selRec.worldPos).normalize()
+        tmpRightDir.set(-tmpToCam.z, 0, tmpToCam.x)
         inspectFillLight.position.set(
-          selRec.worldPos.x + toCam.x * 5.2 + rightDir.x * 2.4,
+          selRec.worldPos.x + tmpToCam.x * 5.2 + tmpRightDir.x * 2.4,
           selRec.worldPos.y + 3.2,
-          selRec.worldPos.z + toCam.z * 5.2 + rightDir.z * 2.4
+          selRec.worldPos.z + tmpToCam.z * 5.2 + tmpRightDir.z * 2.4
         )
         const baseFill = currentLightingMode === 'night' ? 1.15 : currentLightingMode === 'dusk' ? 0.78 : 0.56
         inspectFillLight.intensity = proximity * baseFill * (0.65 + ambientScale * 0.35)
@@ -964,19 +990,9 @@ export function createPlanarLandmarksLayer(
       inspectFillLight.intensity = 0
     }
 
-    // 4. Memory-Safe LRU Pruning of Unseen Offscreen City Structures
+    // RS-S-04: Never dispose() landmark geometry inside update()! Off-screen structures stay hidden with zero GC/reallocation hitches.
     if (pruneAccum >= 120) {
       pruneAccum = 0
-      const loaded = topRecords.filter(
-        (r) => r.structureGroup && !r.structureGroup.visible && r.loc.id !== activeParentId
-      )
-      if (loaded.length > maxLoaded) {
-        loaded.sort((a, b) => a.lastUsedAt - b.lastUsedAt)
-        const toDrop = loaded.length - maxLoaded
-        for (let k = 0; k < toDrop; k++) {
-          unloadStructure(loaded[k])
-        }
-      }
     }
   }
 

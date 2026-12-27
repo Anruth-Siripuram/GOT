@@ -69,17 +69,26 @@ function createWaterfallTexture() {
   return tex
 }
 
-function buildRiverRibbonGeometry(river, dispScale) {
+function buildRiverRibbonGeometry(river, dispScale = 1.0) {
   const ctrl = river.path.map(([lon, lat]) => {
     const xz = lonLatToXZ(lon, lat)
-    const y = Math.max(0.15, sampleSurfaceY(lat, lon, dispScale) + 0.085)
+    const yNorm = sampleSurfaceY(lat, lon, 1.0)
+    const y = Math.max(0.15, (yNorm <= 0.051 ? 0.05 : yNorm * dispScale) + 0.085)
     return new THREE.Vector3(xz.x, y, xz.z)
   })
+  const ctrlNorm = river.path.map(([lon, lat]) => {
+    const xz = lonLatToXZ(lon, lat)
+    const yNorm = sampleSurfaceY(lat, lon, 1.0)
+    return new THREE.Vector3(xz.x, yNorm, xz.z)
+  })
   const curve = new THREE.CatmullRomCurve3(ctrl)
+  const curveNorm = new THREE.CatmullRomCurve3(ctrlNorm)
   const steps = Math.max(30, river.path.length * 12)
   const pts = curve.getPoints(steps)
+  const normPts = curveNorm.getPoints(steps)
 
   const positions = []
+  const yNorms = []
   const uvs = []
   const indices = []
 
@@ -89,6 +98,7 @@ function buildRiverRibbonGeometry(river, dispScale) {
   for (let i = 0; i < pts.length; i++) {
     const t = i / (pts.length - 1)
     const p = pts[i]
+    const yn = normPts[i].y
     const prev = pts[Math.max(0, i - 1)]
     const next = pts[Math.min(pts.length - 1, i + 1)]
     const tangent = next.clone().sub(prev).normalize()
@@ -100,6 +110,7 @@ function buildRiverRibbonGeometry(river, dispScale) {
     const rightPt = p.clone().addScaledVector(right, halfW)
 
     positions.push(leftPt.x, leftPt.y, leftPt.z, rightPt.x, rightPt.y, rightPt.z)
+    yNorms.push(yn, yn)
     uvs.push(t * 10, 0, t * 10, 1)
 
     if (i < pts.length - 1) {
@@ -113,6 +124,7 @@ function buildRiverRibbonGeometry(river, dispScale) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geo.setIndex(indices)
   geo.computeVertexNormals()
+  geo.userData.yNorms = new Float32Array(yNorms)
   return geo
 }
 
@@ -198,92 +210,106 @@ export function createRiverSystem(worldGroup, realismContext = null, glowRegistr
     depthWrite: false,
   })
 
+  const riverRibbonsGroup = new THREE.Group()
   const riverGeos = []
   const bridgesGroup = new THREE.Group()
+  const bridgeEntries = []
   const waterfallsGroup = new THREE.Group()
   const waterfallPlumes = []
+  const waterfallEntries = []
   const waterfallGeos = []
-  group.add(bridgesGroup, waterfallsGroup)
+  group.add(riverRibbonsGroup, bridgesGroup, waterfallsGroup)
 
-  function rebuild(dispScale) {
-    while (group.children.length > 2) {
-      group.remove(group.children[2])
-    }
-    while (bridgesGroup.children.length > 0) {
-      bridgesGroup.remove(bridgesGroup.children[0])
-    }
-    while (waterfallsGroup.children.length > 0) {
-      waterfallsGroup.remove(waterfallsGroup.children[0])
-    }
-    waterfallPlumes.length = 0
-    for (const g of riverGeos) g.dispose()
-    for (const g of waterfallGeos) g.dispose()
-    riverGeos.length = 0
-    waterfallGeos.length = 0
+  // RS-S-01, RS-S-02, RS-S-04: Build all river ribbons, bridges, waterfalls & mist ONCE at init.
+  // Never dispose() or allocate geometry inside update()!
+  const INITIAL_DISP = 1.0
+  for (const river of WORLD_RIVERS) {
+    const geo = buildRiverRibbonGeometry(river, INITIAL_DISP)
+    riverGeos.push(geo)
+    const mesh = new THREE.Mesh(geo, riverMat)
+    mesh.receiveShadow = true
+    riverRibbonsGroup.add(mesh)
 
-    for (const river of WORLD_RIVERS) {
-      const geo = buildRiverRibbonGeometry(river, dispScale)
-      riverGeos.push(geo)
-      const mesh = new THREE.Mesh(geo, riverMat)
-      mesh.receiveShadow = true
-      group.add(mesh)
+    for (const [bLon, bLat] of river.bridges || []) {
+      const xz = lonLatToXZ(bLon, bLat)
+      const yNorm = sampleSurfaceY(bLat, bLon, 1.0)
+      const y = Math.max(0.26, (yNorm <= 0.051 ? 0.05 : yNorm * INITIAL_DISP) + 0.2)
+      const bg = new THREE.Group()
+      bg.position.set(xz.x, y, xz.z)
 
-      for (const [bLon, bLat] of river.bridges || []) {
-        const xz = lonLatToXZ(bLon, bLat)
-        const y = Math.max(0.26, sampleSurfaceY(bLat, bLon, dispScale) + 0.2)
-        const bg = new THREE.Group()
-        bg.position.set(xz.x, y, xz.z)
+      const deck = new THREE.Mesh(bridgeDeckGeo, bridgeMat)
+      deck.castShadow = true
+      deck.receiveShadow = true
+      const p1 = new THREE.Mesh(bridgeParapetGeo, bridgeMat)
+      p1.position.set(0, 0.11, 0.15)
+      p1.castShadow = true
+      p1.receiveShadow = true
+      const p2 = new THREE.Mesh(bridgeParapetGeo, bridgeMat)
+      p2.position.set(0, 0.11, -0.15)
+      p2.castShadow = true
+      p2.receiveShadow = true
+      const pierL = new THREE.Mesh(bridgePierGeo, bridgeMat)
+      pierL.position.set(-0.34, -0.16, 0)
+      const pierR = new THREE.Mesh(bridgePierGeo, bridgeMat)
+      pierR.position.set(0.34, -0.16, 0)
+      const lantL = new THREE.Mesh(bridgeLanternGeo, bridgeLanternMat)
+      lantL.position.set(-0.48, 0.18, 0.15)
+      const lantR = new THREE.Mesh(bridgeLanternGeo, bridgeLanternMat)
+      lantR.position.set(0.48, 0.18, -0.15)
 
-        const deck = new THREE.Mesh(bridgeDeckGeo, bridgeMat)
-        deck.castShadow = true
-        deck.receiveShadow = true
-        // RS-05-05: bridge parapets/railings cast contact-hardening PCSS shadows onto the deck!
-        const p1 = new THREE.Mesh(bridgeParapetGeo, bridgeMat)
-        p1.position.set(0, 0.11, 0.15)
-        p1.castShadow = true
-        p1.receiveShadow = true
-        const p2 = new THREE.Mesh(bridgeParapetGeo, bridgeMat)
-        p2.position.set(0, 0.11, -0.15)
-        p2.castShadow = true
-        p2.receiveShadow = true
-        const pierL = new THREE.Mesh(bridgePierGeo, bridgeMat)
-        pierL.position.set(-0.34, -0.16, 0)
-        const pierR = new THREE.Mesh(bridgePierGeo, bridgeMat)
-        pierR.position.set(0.34, -0.16, 0)
-        const lantL = new THREE.Mesh(bridgeLanternGeo, bridgeLanternMat)
-        lantL.position.set(-0.48, 0.18, 0.15)
-        const lantR = new THREE.Mesh(bridgeLanternGeo, bridgeLanternMat)
-        lantR.position.set(0.48, 0.18, -0.15)
-
-        bg.add(deck, p1, p2, pierL, pierR, lantL, lantR)
-        bridgesGroup.add(bg)
-      }
-    }
-
-    // Animated multi-plane waterfalls with scrolling foam texture & spray plumes
-    for (const wf of WORLD_WATERFALLS || []) {
-      const xz = lonLatToXZ(wf.lon, wf.lat)
-      const baseY = sampleSurfaceY(wf.lat, wf.lon, dispScale)
-      const ribbonGeo = new THREE.PlaneGeometry(0.24, wf.height * 0.85)
-      const foamGeo = new THREE.SphereGeometry(0.28, 9, 7)
-      waterfallGeos.push(ribbonGeo, foamGeo)
-
-      const ribbonA = new THREE.Mesh(ribbonGeo, waterfallMat)
-      ribbonA.position.set(xz.x, baseY + wf.height * 0.42, xz.z)
-      const ribbonB = new THREE.Mesh(ribbonGeo, waterfallMat)
-      ribbonB.position.set(xz.x, baseY + wf.height * 0.42, xz.z)
-      ribbonB.rotation.y = Math.PI * 0.5
-
-      const foam = new THREE.Mesh(foamGeo, foamMat)
-      foam.scale.set(1.4, 0.5, 1.4)
-      foam.position.set(xz.x, baseY + 0.14, xz.z)
-      waterfallsGroup.add(ribbonA, ribbonB, foam)
-      waterfallPlumes.push(foam)
+      bg.add(deck, p1, p2, pierL, pierR, lantL, lantR)
+      bridgesGroup.add(bg)
+      bridgeEntries.push({ group: bg, yNorm })
     }
   }
 
-  let lastDisp = -1
+  for (const wf of WORLD_WATERFALLS || []) {
+    const xz = lonLatToXZ(wf.lon, wf.lat)
+    const yNorm = sampleSurfaceY(wf.lat, wf.lon, 1.0)
+    const baseY = yNorm <= 0.051 ? 0.05 : yNorm * INITIAL_DISP
+    const ribbonGeo = new THREE.PlaneGeometry(0.24, wf.height * 0.85)
+    const foamGeo = new THREE.SphereGeometry(0.28, 9, 7)
+    waterfallGeos.push(ribbonGeo, foamGeo)
+
+    const ribbonA = new THREE.Mesh(ribbonGeo, waterfallMat)
+    ribbonA.position.set(xz.x, baseY + wf.height * 0.42, xz.z)
+    const ribbonB = new THREE.Mesh(ribbonGeo, waterfallMat)
+    ribbonB.position.set(xz.x, baseY + wf.height * 0.42, xz.z)
+    ribbonB.rotation.y = Math.PI * 0.5
+
+    const foam = new THREE.Mesh(foamGeo, foamMat)
+    foam.scale.set(1.4, 0.5, 1.4)
+    foam.position.set(xz.x, baseY + 0.14, xz.z)
+    waterfallsGroup.add(ribbonA, ribbonB, foam)
+    waterfallPlumes.push(foam)
+    waterfallEntries.push({ ribbonA, ribbonB, foam, yNorm, height: wf.height })
+  }
+
+  // Build GPU waterfall mist emitters ONCE at init (never rebuild on zoom!)
+  mistSystem?.rebuild(INITIAL_DISP)
+
+  let syncedDisp = INITIAL_DISP
+  let lastDisp = INITIAL_DISP
+  let pendingSyncDisp = null
+  let dispSettleAccum = 0
   let elapsed = 0
+
+  function syncRibbonsInPlace(dispScale) {
+    for (let gIdx = 0; gIdx < riverGeos.length; gIdx++) {
+      const geo = riverGeos[gIdx]
+      const posAttr = geo.attributes.position
+      const arr = posAttr.array
+      const yNorms = geo.userData.yNorms
+      for (let i = 0; i < yNorms.length; i++) {
+        const yn = yNorms[i]
+        arr[i * 3 + 1] = Math.max(0.15, (yn <= 0.051 ? 0.05 : yn * dispScale) + 0.085)
+      }
+      posAttr.needsUpdate = true
+    }
+    riverRibbonsGroup.scale.y = 1.0
+    syncedDisp = dispScale
+    pendingSyncDisp = null
+  }
 
   function update(dt, dispScale, easedEmergence, reducedMotion, cameraCtx = null) {
     elapsed += dt
@@ -304,11 +330,32 @@ export function createRiverSystem(worldGroup, realismContext = null, glowRegistr
     if (riverMat.uniforms?.uSunColor && cameraCtx?.sunColor) {
       riverMat.uniforms.uSunColor.value.copy(cameraCtx.sunColor)
     }
-    if (Math.abs(dispScale - lastDisp) > 0.08) {
+
+    // RS-S-01 / RS-S-02: Smooth transform scaling during zoom; debounced in-place vertex sync 250ms after settle!
+    if (Math.abs(dispScale - lastDisp) > 0.002) {
       lastDisp = dispScale
-      rebuild(dispScale)
-      mistSystem?.rebuild(dispScale)
+      dispSettleAccum = 0
+      pendingSyncDisp = dispScale
+      riverRibbonsGroup.scale.y = dispScale / Math.max(0.05, syncedDisp)
+
+      for (let i = 0; i < bridgeEntries.length; i++) {
+        const b = bridgeEntries[i]
+        b.group.position.y = Math.max(0.26, (b.yNorm <= 0.051 ? 0.05 : b.yNorm * dispScale) + 0.2)
+      }
+      for (let i = 0; i < waterfallEntries.length; i++) {
+        const w = waterfallEntries[i]
+        const by = w.yNorm <= 0.051 ? 0.05 : w.yNorm * dispScale
+        w.ribbonA.position.y = by + w.height * 0.42
+        w.ribbonB.position.y = by + w.height * 0.42
+        w.foam.position.y = by + 0.14
+      }
+    } else if (pendingSyncDisp !== null) {
+      dispSettleAccum += dt
+      if (dispSettleAccum >= 0.25) {
+        syncRibbonsInPlace(pendingSyncDisp)
+      }
     }
+
     if (mistSystem && cameraCtx) {
       mistSystem.update(
         dt,

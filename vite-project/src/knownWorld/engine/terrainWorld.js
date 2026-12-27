@@ -311,6 +311,9 @@ export function createPlanarTerrainWorld(
 
   // Smooth Zoom-Based Elevation, Mountain, Forest, River, Road & Village Emergence
   let lastEmergence = -1
+  let overlayBuiltDisp = 1.0
+  let overlayRebuildPending = false
+  let overlaySettleAccum = 0
 
   let showDecorativeFoliage = true
   let historicalEnvMask = null // null = Original Exploration Map!
@@ -336,7 +339,7 @@ export function createPlanarTerrainWorld(
     const histSettlementMul = historicalEnvMask ? historicalEnvMask.settlementDensity ?? 1 : 1
     const histForestMul = historicalEnvMask ? Math.min(1.15, historicalEnvMask.forestDensity ?? 1) : 1
 
-    // Flowing water, fractal LODs, alpha cards & wind sway run every frame
+    // Flowing water, fractal LODs, alpha cards & wind sway run every frame (zero geometry allocation!)
     rivers.update(dt, dispScale, eased, reducedMotion, cameraCtx)
     forests.update(
       dispScale,
@@ -346,7 +349,7 @@ export function createPlanarTerrainWorld(
       distance,
       cameraCtx?.sunPos || null
     )
-    roads.update(dispScale, eased)
+    roads.update(dispScale, eased, dt)
     settlements.update(dispScale, (showDecorativeFoliage ? eased : eased * 0.25) * histSettlementMul)
     const anyLakeVisible = lakeReflectors ? lakeReflectors.update(cameraCtx?.camera || null, distance, dispScale) : false
     if (smokeVolumes) {
@@ -357,6 +360,16 @@ export function createPlanarTerrainWorld(
       lastEmergence = eased
       mountains.update(dispScale, eased)
       if (activeOverlayMode !== 'physical' && activeOverlayMode !== 'settlements') {
+        overlayGroup.scale.y = dispScale / Math.max(0.1, overlayBuiltDisp)
+        overlayRebuildPending = true
+        overlaySettleAccum = 0
+      }
+    } else if (overlayRebuildPending) {
+      overlaySettleAccum += dt
+      if (overlaySettleAccum >= 0.25) {
+        overlayRebuildPending = false
+        overlayGroup.scale.y = 1.0
+        overlayBuiltDisp = dispScale
         rebuildOverlays()
       }
     }
