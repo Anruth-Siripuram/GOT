@@ -188,75 +188,85 @@ function makeDataTexture(data, size, isColor = true) {
 }
 
 const textureCache = new Map()
+let sharedWorker = null
 
-// RS-04-05 & RS-04-06: Cached procedural textures with optional frame-chunked upgrade
+function getTextureWorker() {
+  if (sharedWorker) return sharedWorker
+  if (typeof Worker === 'undefined') return null
+  try {
+    sharedWorker = new Worker(new URL('./proceduralTextures.worker.js', import.meta.url), {
+      type: 'module',
+    })
+    sharedWorker.onmessage = (event) => {
+      const msg = event.data
+      if (!msg || !msg.key) return
+      const set = textureCache.get(msg.key)
+      if (!set) return
+      const sz = msg.size
+      set.wood.image = { data: new Uint8Array(msg.wood), width: sz, height: sz }
+      set.wood.needsUpdate = true
+      set.barkAlbedo.image = { data: new Uint8Array(msg.barkAlbedo), width: sz, height: sz }
+      set.barkAlbedo.needsUpdate = true
+      set.barkHeight.image = { data: new Uint8Array(msg.barkHeight), width: sz, height: sz }
+      set.barkHeight.needsUpdate = true
+      set.weirwoodAlbedo.image = { data: new Uint8Array(msg.weirwoodAlbedo), width: sz, height: sz }
+      set.weirwoodAlbedo.needsUpdate = true
+      set.weirwoodHeight.image = { data: new Uint8Array(msg.weirwoodHeight), width: sz, height: sz }
+      set.weirwoodHeight.needsUpdate = true
+      set.moss.image = { data: new Uint8Array(msg.moss), width: sz, height: sz }
+      set.moss.needsUpdate = true
+      set.size = sz
+    }
+    return sharedWorker
+  } catch {
+    return null
+  }
+}
+
+// RS-S-23, RS-S-24, TR-05: Instant progressive 128px starter textures on main thread (<2ms),
+// upgraded off-main-thread to 256/512px in a Web Worker and uploaded to GPU in a single frame!
 export function getProceduralTextureSet(size = 256, seed = 1337) {
   const safeSize = size >= 512 ? 512 : 256
   const key = `${safeSize}:${seed}`
   if (textureCache.has(key)) return textureCache.get(key)
 
-  // Immediate fast 128px placeholder if large 512px set is requested (NFR-S-02: zero blank frame, <= 8ms chunking!)
-  const woodData = generateWoodGrainBuffer(Math.min(safeSize, 256), seed + 11)
-  const bark = generateBarkBuffers(Math.min(safeSize, 256), seed + 22, false)
-  const weirwood = generateBarkBuffers(Math.min(safeSize, 256), seed + 33, true)
-  const mossData = generateMossBuffer(Math.min(safeSize, 256), seed + 44)
+  const initialSize = typeof Worker !== 'undefined' ? 128 : Math.min(safeSize, 256)
+  const woodData = generateWoodGrainBuffer(initialSize, seed + 11)
+  const bark = generateBarkBuffers(initialSize, seed + 22, false)
+  const weirwood = generateBarkBuffers(initialSize, seed + 33, true)
+  const mossData = generateMossBuffer(initialSize, seed + 44)
 
   const set = {
-    size: Math.min(safeSize, 256),
-    wood: makeDataTexture(woodData, Math.min(safeSize, 256), true),
-    barkAlbedo: makeDataTexture(bark.albedo, Math.min(safeSize, 256), true),
-    barkHeight: makeDataTexture(bark.height, Math.min(safeSize, 256), false),
-    weirwoodAlbedo: makeDataTexture(weirwood.albedo, Math.min(safeSize, 256), true),
-    weirwoodHeight: makeDataTexture(weirwood.height, Math.min(safeSize, 256), false),
-    moss: makeDataTexture(mossData, Math.min(safeSize, 256), true),
+    size: initialSize,
+    wood: makeDataTexture(woodData, initialSize, true),
+    barkAlbedo: makeDataTexture(bark.albedo, initialSize, true),
+    barkHeight: makeDataTexture(bark.height, initialSize, false),
+    weirwoodAlbedo: makeDataTexture(weirwood.albedo, initialSize, true),
+    weirwoodHeight: makeDataTexture(weirwood.height, initialSize, false),
+    moss: makeDataTexture(mossData, initialSize, true),
     dispose() {
       // Shared cache entries stay alive while referenced; explicit clear via disposeProceduralTextureCache()
     },
   }
 
-  // If 512px requested on high/ultra desktop, upgrade textures asynchronously in small chunks across frames (RS-04-06)
-  if (safeSize === 512 && typeof requestAnimationFrame === 'function') {
-    const jobs = [
-      () => {
-        const d = generateWoodGrainBuffer(512, seed + 11)
-        set.wood.image = { data: d, width: 512, height: 512 }
-        set.wood.needsUpdate = true
-      },
-      () => {
-        const b = generateBarkBuffers(512, seed + 22, false)
-        set.barkAlbedo.image = { data: b.albedo, width: 512, height: 512 }
-        set.barkAlbedo.needsUpdate = true
-        set.barkHeight.image = { data: b.height, width: 512, height: 512 }
-        set.barkHeight.needsUpdate = true
-      },
-      () => {
-        const w = generateBarkBuffers(512, seed + 33, true)
-        set.weirwoodAlbedo.image = { data: w.albedo, width: 512, height: 512 }
-        set.weirwoodAlbedo.needsUpdate = true
-        set.weirwoodHeight.image = { data: w.height, width: 512, height: 512 }
-        set.weirwoodHeight.needsUpdate = true
-      },
-      () => {
-        const m = generateMossBuffer(512, seed + 44)
-        set.moss.image = { data: m, width: 512, height: 512 }
-        set.moss.needsUpdate = true
-        set.size = 512
-      },
-    ]
-    let jIdx = 0
-    const runChunk = () => {
-      if (jIdx >= jobs.length || !textureCache.has(key)) return
-      jobs[jIdx++]()
-      if (jIdx < jobs.length) requestAnimationFrame(runChunk)
+  textureCache.set(key, set)
+
+  // RS-S-23: Generate full 256/512px resolution in Web Worker off the main thread!
+  if (safeSize > initialSize) {
+    const worker = getTextureWorker()
+    if (worker) {
+      worker.postMessage({ key, size: safeSize, seed })
     }
-    requestAnimationFrame(runChunk)
   }
 
-  textureCache.set(key, set)
   return set
 }
 
 export function disposeProceduralTextureCache() {
+  if (sharedWorker) {
+    sharedWorker.terminate()
+    sharedWorker = null
+  }
   for (const set of textureCache.values()) {
     set.wood?.dispose?.()
     set.barkAlbedo?.dispose?.()

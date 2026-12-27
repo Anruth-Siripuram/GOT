@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X, Volume2, Sparkles, RotateCcw, BookOpen } from 'lucide-react'
 import { useRealm } from '../../systems/RealmContext'
 import { GREAT_HOUSES } from '../../data/houses'
@@ -64,6 +64,23 @@ export default function SettingsModal() {
     resetChronicle,
   } = useRealm()
   const [confirmReset, setConfirmReset] = useState(false)
+  const [localBus, setLocalBus] = useState(null)
+  const settingsDebounceRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (settingsDebounceRef.current) clearTimeout(settingsDebounceRef.current)
+    }
+  }, [])
+
+  // RS-S-22: Debounce continuous settings writes (e.g. slider drags) by 150ms
+  const debouncedUpdateSettings = (patch) => {
+    if (settingsDebounceRef.current) clearTimeout(settingsDebounceRef.current)
+    settingsDebounceRef.current = setTimeout(() => {
+      settingsDebounceRef.current = null
+      updateSettings(patch)
+    }, 150)
+  }
 
   useEffect(() => {
     if (!settingsOpen) return
@@ -77,9 +94,13 @@ export default function SettingsModal() {
   if (!settingsOpen) return null
 
   const s = chronicle.settings
-  const bus = s.busVolumes || { music: 0.72, ambience: 0.55, sfx: 0.78, vo: 0.95 }
+  const bus = localBus || s.busVolumes || { music: 0.72, ambience: 0.55, sfx: 0.78, vo: 0.95 }
   const speechAvailable = typeof window !== 'undefined' && 'speechSynthesis' in window
-  const updateBus = (key, val) => updateSettings({ busVolumes: { ...bus, [key]: val } })
+  const updateBus = (key, val) => {
+    const nextBus = { ...bus, [key]: val }
+    setLocalBus(nextBus)
+    debouncedUpdateSettings({ busVolumes: nextBus })
+  }
 
   return (
     <div className="realm-modal-backdrop" onClick={() => setSettingsOpen(false)}>

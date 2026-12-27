@@ -104,7 +104,8 @@ export function createPerfTelemetry(renderer, { warmupMs = 5000 } = {}) {
       const progs = renderer?.info?.programs || []
       for (let i = lastProgramCount; i < curProgs; i++) {
         const p = progs[i]
-        addedNames.push(p?.name || p?.type || (p?.cacheKey ? String(p.cacheKey).slice(0, 48) : 'prog'))
+        const ck = p?.cacheKey ? String(p.cacheKey).slice(0, 140) : ''
+        addedNames.push(`${p?.name || p?.type || 'prog'}[${ck}]`)
       }
       compileEvents.push({
         timestampMs: Number(elapsedMs.toFixed(1)),
