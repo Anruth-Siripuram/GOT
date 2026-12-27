@@ -1,0 +1,32 @@
+{
+  "capturedAt": "2026-12-27T05:57:38.568Z",
+  "viewport": "1280x720",
+  "baselineBranch": "feat/got-upgrade",
+  "shots": [
+    {
+      "id": "01_overview",
+      "file": "baseline_01_overview.jpg",
+      "bytes": 109839
+    },
+    {
+      "id": "02_kings_landing",
+      "file": "baseline_02_kings_landing.jpg",
+      "bytes": 131277
+    },
+    {
+      "id": "03_winterfell",
+      "file": "baseline_03_winterfell.jpg",
+      "bytes": 118408
+    },
+    {
+      "id": "04_dragonstone",
+      "file": "baseline_04_dragonstone.jpg",
+      "bytes": 120761
+    },
+    {
+      "id": "05_valyria",
+      "file": "baseline_05_valyria.jpg",
+      "bytes": 91798
+    }
+  ]
+}
