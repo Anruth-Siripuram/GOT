@@ -24,6 +24,7 @@ import { createPlanarCameraRig, getZoomLevelMeta } from './cameraRig'
 import { createCinematicTour } from './cinematicTour'
 import { resolveRenderBudgets } from './deviceCapabilities'
 import { createHistoricalTimeMachineEngine } from '../history/engine/HistoricalTimeMachineEngine'
+import { createRealismManager } from './realism/index'
 
 function computeResponsiveFov(aspect) {
   // Desktop, laptop & ultrawide keep crisp 36° cinematic FOV;
@@ -75,6 +76,8 @@ export class KnownWorldEngine {
     this.slowFrameAccum = 0
     this.fastFrameAccum = 0
     this.smoothedFrameMs = 16.7
+    this.frameWindowMs = [] // NFR-P-002: 60-frame rolling median window for auto-quality tier drop
+    this.overBudgetSec = 0
     this.currentDpr = Math.min(window.devicePixelRatio || 1, this.budgets.maxDpr)
     this.raycaster = new THREE.Raycaster()
     this.ndc = new THREE.Vector2()
@@ -120,6 +123,7 @@ export class KnownWorldEngine {
     this.onContextRestored = () => {
       this.contextLost = false
       this.lastTime = performance.now()
+      this.realism?.onContextRestored?.()
       this.callbacks.onContextRestored?.()
       if (!this.disposed && !this.pausedByVisibility) {
         this.loop()
@@ -205,6 +209,22 @@ export class KnownWorldEngine {
         this.callbacks.onHistoryStateChange?.(histState)
       },
     })
+
+    // Initialize 12-technique modular RealismManager gated cleanly by active quality tier (FR-C-000..123)
+    this.realism = createRealismManager(
+      {
+        renderer: this.renderer,
+        scene: this.scene,
+        camera: this.camera,
+        sunLight: this.atmosphere.sunLight,
+        landmarks: this.landmarks,
+        budgets: this.budgets,
+        reducedMotion: this.reducedMotion,
+      },
+      this.quality
+    )
+    this.realism.setBloomIntensity(this.displaySettings.bloom ?? 0.75)
+    this.realism.precompileAsync()
 
     this.tour = createCinematicTour({
       cameraRig: this.cameraRig,
@@ -306,6 +326,7 @@ export class KnownWorldEngine {
     this.applyCameraViewOffset(w, h)
     this.camera.updateProjectionMatrix()
     this.renderer.setSize(w, h, false)
+    this.realism?.resize?.(w, h, this.currentDpr)
   }
 
   raycastLandmark(clientX, clientY) {
@@ -590,6 +611,15 @@ export class KnownWorldEngine {
     this.atmosphere?.setDisplaySettings(this.displaySettings)
     this.landmarks?.setDisplaySettings(this.displaySettings)
     this.weather?.setAtmosphereScale(this.displaySettings.atmosphere)
+    this.realism?.setBloomIntensity?.(this.displaySettings.bloom ?? 0.75)
+  }
+
+  setRealismFlag(key, value) {
+    this.realism?.setFlag?.(key, value)
+  }
+
+  getRealismStatus() {
+    return this.realism?.getStatus?.() || null
   }
 
   setOverlayMode(mode, eraId, chronologyStep) {
@@ -611,6 +641,7 @@ export class KnownWorldEngine {
 
   setReducedMotion(flag) {
     this.reducedMotion = Boolean(flag)
+    this.realism?.setReducedMotion?.(this.reducedMotion)
   }
 
   // Complete 9-Chapter World Tour & Guided Rivers/Roads API
@@ -1068,7 +1099,26 @@ export class KnownWorldEngine {
     const clockDt = Math.min(0.65, Math.max(0.001, rawDt))
     this.lastTime = now
     const timeSec = now * 0.001
-    this.smoothedFrameMs = this.smoothedFrameMs * 0.92 + Math.min(250, rawDt * 1000) * 0.08
+    const rawMs = Math.min(250, rawDt * 1000)
+    this.smoothedFrameMs = this.smoothedFrameMs * 0.92 + rawMs * 0.08
+
+    // NFR-P-002: Auto-quality governor drops one tier if 60-frame median exceeds 22 ms for 3 seconds
+    this.frameWindowMs.push(rawMs)
+    if (this.frameWindowMs.length > 60) this.frameWindowMs.shift()
+    if (this.frameWindowMs.length === 60 && this.quality !== 'low') {
+      const sorted = [...this.frameWindowMs].sort((a, b) => a - b)
+      const medianMs = sorted[30]
+      if (medianMs > 22) {
+        this.overBudgetSec += rawDt
+        if (this.overBudgetSec >= 3.0) {
+          this.overBudgetSec = 0
+          this.frameWindowMs.length = 0
+          this.callbacks.onAutoDowngradeQuality?.(this.quality)
+        }
+      } else {
+        this.overBudgetSec = Math.max(0, this.overBudgetSec - rawDt * 0.5)
+      }
+    }
 
     // Dynamic GPU resolution governor: smoothly step down DPR on sustained slow frames
     // and gently recover DPR if sustained headroom returns (zero scene reload!)
@@ -1186,7 +1236,22 @@ export class KnownWorldEngine {
 
     this.weather.update(dt, focusGeo.x, focusGeo.z, focusGeo.distance, weatherType, this.reducedMotion)
 
-    this.renderer.render(this.scene, this.camera)
+    this.realism?.update({
+      dt,
+      timeSec,
+      camera: this.camera,
+      sunPosition: this.atmosphere?.sunLight?.position || null,
+      weatherType,
+      focusPos: focusGeo,
+      historyState: this.historyEngine?.getState?.() || null,
+      viewportHeight: this.lastHeight || 900,
+    })
+
+    if (this.realism) {
+      this.realism.render(this.renderer, this.scene, this.camera)
+    } else {
+      this.renderer.render(this.scene, this.camera)
+    }
 
     this.telemetryAccum += dt
     const telemetryInterval = this.deviceProfile?.isMobile ? 0.1 : 0.066
@@ -1224,6 +1289,7 @@ export class KnownWorldEngine {
     this.renderer?.domElement?.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.resizeObserver?.disconnect()
     this.tour?.exitTour(false)
+    this.realism?.dispose()
     this.historyEngine?.dispose()
     this.cameraRig?.dispose()
     this.creatures?.dispose()

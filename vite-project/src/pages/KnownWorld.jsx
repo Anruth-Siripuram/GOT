@@ -311,6 +311,16 @@ export default function KnownWorld() {
           onTourStateChange: (nextTourState) => setTourState(nextTourState),
           onHistoryStateChange: (nextHistState) => setHistoryState(nextHistState),
           onFrameUpdate: (frame) => setTelemetry(frame),
+          onAutoDowngradeQuality: (currentTier) => {
+            // NFR-P-002: Only downgrade automatically when user is on 'auto' quality mode
+            setQualityMode((prev) => {
+              if (prev !== 'auto') return prev
+              if (currentTier === 'ultra') return 'high'
+              if (currentTier === 'high') return 'balanced'
+              if (currentTier === 'medium') return 'performance'
+              return prev
+            })
+          },
           onContextLost: () => setContextLost(true),
           onContextRestored: () => setContextLost(false),
         },

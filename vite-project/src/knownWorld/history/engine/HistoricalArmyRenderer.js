@@ -57,6 +57,7 @@ export function createHistoricalArmyRenderer(parentGroup, budgets = null) {
   const unitMesh = new THREE.InstancedMesh(unitBodyGeo, unitBodyMat, MAX_ARMY_UNITS)
   unitMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   unitMesh.frustumCulled = false
+  unitMesh.userData.movable = true
   unitMesh.count = 0
   group.add(unitMesh)
 
@@ -138,6 +139,7 @@ export function createHistoricalArmyRenderer(parentGroup, budgets = null) {
   hullGeo.translate(0, 0.1, 0)
   const hullMat = new THREE.MeshStandardMaterial({ color: '#4a3520', roughness: 0.78 })
   const hullMesh = new THREE.InstancedMesh(hullGeo, hullMat, MAX_FLEET_SHIPS)
+  hullMesh.userData.movable = true
   hullMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   hullMesh.frustumCulled = false
   hullMesh.count = 0
