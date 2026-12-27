@@ -77,22 +77,24 @@ export function createGodRaysPassController(realismContext) {
     return realismContext.getParams().godRays.enabled
   }
 
-  function createPass({ depthTexture }) {
+  function createPass({ depthTexture, prebuild = false }) {
     dispose()
     const cfg = realismContext.getParams().godRays
-    if (!cfg.enabled || !depthTexture || cfg.samples <= 0) return null
-    pass = new ShaderPass(buildGodRaysShader(cfg.samples))
+    if ((!cfg.enabled && !prebuild) || !depthTexture) return null
+    pass = new ShaderPass(buildGodRaysShader(Math.max(24, cfg.samples || 24)))
     pass.uniforms.tDepth.value = depthTexture
+    pass.enabled = cfg.enabled
     return pass
   }
 
   function update(_dt, frameCtx) {
     if (!pass) return
+    const cfg = realismContext.getParams().godRays
     const { camera, sunPos, sunColor, lightingMode, distance = 100, tilt = 0.04, atmosphereScale = 1.0, depthTexture } = frameCtx || {}
     if (depthTexture) pass.uniforms.tDepth.value = depthTexture
 
-    // RS-10-05 & Section 6.5: skip at night, in far world overview, or when looking away from sun (AC-10-b)
-    if (!camera || !sunPos || lightingMode === 'night' || distance >= 90 || atmosphereScale <= 0.05) {
+    // RS-10-05 & Section 6.5: skip when disabled, at night, in far world overview, or looking away from sun (AC-10-b)
+    if (!cfg.enabled || !camera || !sunPos || lightingMode === 'night' || distance >= 90 || atmosphereScale <= 0.05) {
       pass.uniforms.uIntensity.value = 0.0
       pass.enabled = false
       return

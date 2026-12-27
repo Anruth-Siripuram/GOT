@@ -363,8 +363,70 @@ export class KnownWorldEngine {
     window.addEventListener('orientationchange', this.onOrientationOrViewportChange)
     window.visualViewport?.addEventListener('resize', this.onOrientationOrViewportChange)
 
-    this.lastTime = performance.now()
-    this.loop()
+    // RS-S-05 / RS-S-07 / RS-S-08 / TR-10: Precompile ALL scene, weather, creature, landmark & post-FX shaders
+    // BEFORE starting the render loop and presenting the first frame!
+    const removePrewarm = this.landmarks.attachPrewarmRig?.(this.scene)
+    this.landmarks.preloadLocation?.('lands-of-always-winter')
+    this.landmarks.preloadLocation?.('fist-of-the-first-men')
+    this.landmarks.preloadLocation?.('hardhome')
+    this.landmarks.preloadLocation?.('frostfangs')
+    this.landmarks.preloadLocation?.('haunted-forest')
+    this.landmarks.preloadLocation?.('the-wall')
+    this.landmarks.preloadLocation?.('castle-black')
+    this.landmarks.preloadLocation?.('eastwatch-by-the-sea')
+    this.landmarks.preloadLocation?.('last-hearth')
+    this.landmarks.preloadLocation?.('winterfell')
+    this.landmarks.preloadLocation?.('kings-landing')
+
+    // Place camera at valid elevated overview BEFORE compileAsync + precompilePasses so the
+    // prewarm rig at (0,0.02,0) & full map sit cleanly inside the near/far planes!
+    this.camera.position.set(0, 120, 45)
+    this.camera.lookAt(0, 0, 0)
+    this.camera.updateMatrixWorld(true)
+
+    const hiddenBeforeCompile = []
+    const culledBeforeCompile = []
+    this.scene.traverse((obj) => {
+      if (!obj.visible) {
+        hiddenBeforeCompile.push(obj)
+        obj.visible = true
+      }
+      if (obj.isMesh && obj.frustumCulled) {
+        culledBeforeCompile.push(obj)
+        obj.frustumCulled = false
+      }
+    })
+
+    this.terrain.lakeReflectors?.setPrewarm?.(true)
+    const startAfterCompile = () => {
+      if (this.disposed) return
+      try {
+        this.pipeline?.precompilePasses?.()
+      } catch {
+        // non-fatal
+      }
+      this.terrain.lakeReflectors?.setPrewarm?.(false)
+      for (let i = 0; i < hiddenBeforeCompile.length; i++) {
+        hiddenBeforeCompile[i].visible = false
+      }
+      for (let i = 0; i < culledBeforeCompile.length; i++) {
+        culledBeforeCompile[i].frustumCulled = true
+      }
+      removePrewarm?.()
+      this.lastTime = performance.now()
+      this.callbacks.onSceneReady?.()
+      this.loop()
+    }
+
+    if (typeof this.renderer.compileAsync === 'function') {
+      this.renderer
+        .compileAsync(this.scene, this.camera)
+        .then(startAfterCompile)
+        .catch(startAfterCompile)
+    } else {
+      this.renderer.compile(this.scene, this.camera)
+      startAfterCompile()
+    }
   }
 
   setViewportInsets(insets = {}) {

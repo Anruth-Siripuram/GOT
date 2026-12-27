@@ -95,21 +95,28 @@ export function createHazeLightPassController(realismContext) {
     return realismContext.getParams().haze.enabled
   }
 
-  function createPass({ depthTexture }) {
+  function createPass({ depthTexture, prebuild = false }) {
     dispose()
     const cfg = realismContext.getParams().haze
-    if (!cfg.enabled || !depthTexture) return null
+    if ((!cfg.enabled && !prebuild) || !depthTexture) return null
     pass = new ShaderPass(HAZE_SHADER)
     pass.uniforms.tDepth.value = depthTexture
     pass.uniforms.uHeightFalloff.value = cfg.densityK
     pass.uniforms.uHgG.value = cfg.hgG
+    pass.enabled = cfg.enabled
     return pass
   }
 
   function update(_dt, frameCtx) {
     if (!pass) return
+    const cfg = realismContext.getParams().haze
     const { camera, sunPos, sunColor, fogColor, lightingMode, atmosphereScale = 1.0, depthTexture } = frameCtx || {}
     if (depthTexture) pass.uniforms.tDepth.value = depthTexture
+    if (!cfg.enabled || atmosphereScale <= 0.02) {
+      pass.enabled = false
+      return
+    }
+    pass.enabled = true
 
     const isNight = lightingMode === 'night'
     pass.uniforms.uEnabled.value = atmosphereScale > 0.02 ? 1.0 : 0.0

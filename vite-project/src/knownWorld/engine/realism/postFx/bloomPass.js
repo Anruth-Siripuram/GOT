@@ -12,27 +12,30 @@ export function createBloomPassController(realismContext) {
     return realismContext.getParams().bloom.enabled
   }
 
-  function createPass({ width, height }) {
+  function createPass({ width, height, prebuild = false }) {
     dispose()
     const cfg = realismContext.getParams().bloom
-    if (!cfg.enabled) return null
+    if (!cfg.enabled && !prebuild) return null
 
-    const resW = Math.max(64, Math.floor(width * cfg.resScale))
-    const resH = Math.max(64, Math.floor(height * cfg.resScale))
+    const scale = cfg.resScale || 0.5
+    const resW = Math.max(64, Math.floor(width * scale))
+    const resH = Math.max(64, Math.floor(height * scale))
     pass = new UnrealBloomPass(
       new THREE.Vector2(resW, resH),
-      cfg.strength * userBloomScale,
-      cfg.radius,
-      cfg.threshold
+      (cfg.strength || 0.35) * userBloomScale,
+      cfg.radius || 0.45,
+      cfg.threshold || 0.92
     )
+    pass.enabled = cfg.enabled
     return pass
   }
 
   function setSize(width, height) {
     if (!pass) return
     const cfg = realismContext.getParams().bloom
-    const resW = Math.max(64, Math.floor(width * cfg.resScale))
-    const resH = Math.max(64, Math.floor(height * cfg.resScale))
+    const scale = cfg.resScale || 0.5
+    const resW = Math.max(64, Math.floor(width * scale))
+    const resH = Math.max(64, Math.floor(height * scale))
     pass.setSize(resW, resH)
   }
 
@@ -47,6 +50,11 @@ export function createBloomPassController(realismContext) {
   function update(_dt, frameCtx) {
     if (!pass) return
     const cfg = realismContext.getParams().bloom
+    if (!cfg.enabled || userBloomScale <= 0.01) {
+      pass.enabled = false
+      return
+    }
+    pass.enabled = true
     // Slight dusk/night bloom warmth without washing out bright daytime snow (AC-11-b)
     const modeMul = frameCtx?.lightingMode === 'night' ? 1.12 : frameCtx?.lightingMode === 'dusk' ? 1.05 : 0.88
     pass.threshold = cfg.threshold

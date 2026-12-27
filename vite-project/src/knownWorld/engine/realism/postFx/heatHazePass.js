@@ -70,13 +70,14 @@ export function createHeatHazePassController(realismContext) {
     return realismContext.getParams().heatHaze.enabled
   }
 
-  function createPass({ width, height }) {
+  function createPass({ width, height, prebuild = false }) {
     dispose()
     const cfg = realismContext.getParams().heatHaze
-    if (!cfg.enabled) return null
+    if (!cfg.enabled && !prebuild) return null
     pass = new ShaderPass(HEAT_HAZE_SHADER)
     pass.uniforms.uResolution.value.set(width, height)
     pass.uniforms.uMaxPx.value = cfg.maxPx1080
+    pass.enabled = cfg.enabled
     return pass
   }
 
@@ -90,7 +91,7 @@ export function createHeatHazePassController(realismContext) {
     const reducedMotion = realismContext.getReducedMotion()
     const { camera, distance = 100, fireSources = [] } = frameCtx || {}
 
-    if (reducedMotion || !camera || distance >= 40 || fireSources.length === 0) {
+    if (!cfg.enabled || reducedMotion || !camera || distance >= 40 || fireSources.length === 0) {
       pass.uniforms.uSourceCount.value = 0
       pass.enabled = false
       return

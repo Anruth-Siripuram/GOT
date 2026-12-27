@@ -100,10 +100,16 @@ export function createPerfTelemetry(renderer, { warmupMs = 5000 } = {}) {
     const curProgs = renderer?.info?.programs?.length || 0
     if (curProgs > lastProgramCount) {
       const added = curProgs - lastProgramCount
+      const addedNames = []
+      const progs = renderer?.info?.programs || []
+      for (let i = lastProgramCount; i < curProgs; i++) {
+        const p = progs[i]
+        addedNames.push(p?.name || p?.type || (p?.cacheKey ? String(p.cacheKey).slice(0, 48) : 'prog'))
+      }
       compileEvents.push({
         timestampMs: Number(elapsedMs.toFixed(1)),
         durationMs: Number(Math.max(0, clampedMs - 16.7).toFixed(2)),
-        source: `lazy-material-compile(+${added})`,
+        source: `lazy-material-compile(+${added}:${addedNames.join(',')})`,
         programCount: curProgs,
         afterWarmup,
       })

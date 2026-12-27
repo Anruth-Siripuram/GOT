@@ -28,23 +28,26 @@ export function createAoPassController(realismContext) {
     return realismContext.getParams().ao.enabled
   }
 
-  function createPass({ scene, camera, width, height }) {
+  function createPass({ scene, camera, width, height, prebuild = false }) {
     dispose()
     const cfg = realismContext.getParams().ao
-    if (!cfg.enabled) return null
+    if (!cfg.enabled && !prebuild) return null
+    if (realismContext.deviceProfile?.isMobile) return null
 
-    const rw = Math.max(128, Math.floor(width * cfg.resScale))
-    const rh = Math.max(128, Math.floor(height * cfg.resScale))
+    const scale = cfg.resScale || 0.5
+    const rw = Math.max(128, Math.floor(width * scale))
+    const rh = Math.max(128, Math.floor(height * scale))
     pass = new GTAOPass(scene, camera, rw, rh)
     pass.output = GTAOPass.OUTPUT.Default
+    pass.enabled = cfg.enabled
     // Hard cap at 35% maximum darkening per AC-06-a!
-    pass.blendIntensity = Math.min(MAX_AO_STRENGTH, cfg.strength)
+    pass.blendIntensity = Math.min(MAX_AO_STRENGTH, cfg.strength || 0.25)
     pass.updateGtaoMaterial({
-      radius: cfg.radius,
+      radius: cfg.radius || 1.2,
       distanceExponent: 1.8,
       thickness: 1.0,
       scale: 1.0,
-      samples: cfg.samples,
+      samples: cfg.samples || 8,
       distanceFallOff: 0.9,
       screenSpaceRadius: false,
     })
@@ -61,9 +64,10 @@ export function createAoPassController(realismContext) {
   function setSize(width, height) {
     if (!pass) return
     const cfg = realismContext.getParams().ao
+    const scale = cfg.resScale || 0.5
     pass.setSize(
-      Math.max(128, Math.floor(width * cfg.resScale)),
-      Math.max(128, Math.floor(height * cfg.resScale))
+      Math.max(128, Math.floor(width * scale)),
+      Math.max(128, Math.floor(height * scale))
     )
   }
 
@@ -71,8 +75,8 @@ export function createAoPassController(realismContext) {
     if (!pass) return
     const cfg = realismContext.getParams().ao
     const dist = frameCtx?.distance ?? 80
-    // Disable expensive GTAO at far world overview band (>= 90) per Section 6.5
-    const bandActive = dist < 90
+    // Disable expensive GTAO when toggled off or at far world overview band (>= 90) per Section 6.5
+    const bandActive = cfg.enabled && dist < 90
     pass.enabled = bandActive
     if (!bandActive) return
 

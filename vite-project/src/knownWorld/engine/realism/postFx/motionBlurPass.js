@@ -80,12 +80,13 @@ export function createMotionBlurPassController(realismContext) {
     return realismContext.getParams().motionBlur.enabled && !realismContext.getReducedMotion()
   }
 
-  function createPass({ depthTexture }) {
+  function createPass({ depthTexture, prebuild = false }) {
     dispose()
-    if (!isEnabled() || !depthTexture) return null
+    if ((!isEnabled() && !prebuild) || !depthTexture || realismContext.deviceProfile?.isMobile) return null
     const cfg = realismContext.getParams().motionBlur
-    pass = new ShaderPass(buildMotionBlurShader(cfg.samples))
+    pass = new ShaderPass(buildMotionBlurShader(Math.max(8, cfg.samples || 8)))
     pass.uniforms.tDepth.value = depthTexture
+    pass.enabled = isEnabled()
     hasPrev = false
     return pass
   }

@@ -1008,6 +1008,49 @@ export function createPlanarLandmarksLayer(
     matLib.dispose()
   }
 
+  // RS-S-05 / RS-S-08: Prewarm EVERY architectural material family (stone, bronze clearcoat, lava,
+  // ice, glass, weirwood, water, torch, banner, smoke) AND shadow/GTAO depth+normal variants
+  // into a tiny temporary triangle rig inside camera frustum before compileAsync!
+  function attachPrewarmRig(targetParent) {
+    const prewarmGroup = new THREE.Group()
+    const triGeo = new THREE.BufferGeometry()
+    triGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.001, 0, 0, 0, 0.001, 0], 3))
+    triGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3))
+    triGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2))
+
+    const seen = new Set()
+    const addSample = (mat) => {
+      if (!mat || !mat.isMaterial || seen.has(mat)) return
+      seen.add(mat)
+      const m = new THREE.Mesh(triGeo, mat)
+      m.position.set(0, 0.02, 0)
+      m.frustumCulled = false
+      m.castShadow = true
+      m.receiveShadow = true
+      prewarmGroup.add(m)
+    }
+
+    for (const val of Object.values(matLib)) {
+      addSample(val)
+    }
+
+    // Also prewarm common landmark material variants (flat-shaded, transparent ghost, basic, physical)
+    const extraPrewarmMats = [
+      new THREE.MeshStandardMaterial({ color: '#888888', roughness: 0.85, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: '#888888', roughness: 0.85, transparent: true, opacity: 0.5 }),
+      new THREE.MeshPhysicalMaterial({ color: '#a8c8dc', roughness: 0.25, metalness: 0.1, transmission: 0.2, transparent: true }),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5 }),
+    ]
+    for (const em of extraPrewarmMats) addSample(em)
+
+    targetParent.add(prewarmGroup)
+    return () => {
+      targetParent.remove(prewarmGroup)
+      triGeo.dispose()
+      for (const em of extraPrewarmMats) em.dispose()
+    }
+  }
+
   return {
     records,
     topRecords,
@@ -1016,6 +1059,7 @@ export function createPlanarLandmarksLayer(
     pickMeshes,
     childPickMeshes,
     preloadLocation,
+    attachPrewarmRig,
     setArchitecturalEraStates,
     setHistoricalWorldMask,
     isLocationVisibleInCurrentMap,

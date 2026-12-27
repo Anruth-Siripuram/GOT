@@ -62,6 +62,8 @@ export function createShadowCascades({ scene, sunLight, realismContext }) {
     scene.add(sunLight.target)
   }
 
+  const _snappedTarget = new THREE.Vector3()
+
   function update(focusX, focusZ, camDistance, sunPos) {
     if (!sunLight || !sunLight.castShadow) {
       realismContext.stats.activeCascades = 0
@@ -71,6 +73,8 @@ export function createShadowCascades({ scene, sunLight, realismContext }) {
     const inNearCascade = cfg.enabled && cascadeCount >= 2 && camDistance < 90
     realismContext.stats.activeCascades = inNearCascade ? cascadeCount : 1
 
+    // RS-S-05/08: NEVER toggle farShadowLight.visible at runtime (flipping NUM_DIR_LIGHT_SHADOWS
+    // forces 24+ scene materials to recompile mid-interaction!). Keep it visible and update position smoothly.
     if (!inNearCascade) {
       // Wide world overview: single full-world ±140 frustum (Section 6.5)
       const cam = sunLight.shadow.camera
@@ -83,7 +87,10 @@ export function createShadowCascades({ scene, sunLight, realismContext }) {
       }
       sunLight.target.position.set(0, 0, 0)
       if (sunPos) sunLight.position.copy(sunPos)
-      if (farShadowLight) farShadowLight.visible = false
+      if (farShadowLight) {
+        farShadowLight.position.copy(sunPos || sunLight.position)
+        farShadowLight.target.position.set(0, 0, 0)
+      }
       return
     }
 
@@ -101,13 +108,14 @@ export function createShadowCascades({ scene, sunLight, realismContext }) {
     const projX = Math.round(_snapped.dot(_right) / worldUnitsPerTexel) * worldUnitsPerTexel
     const projY = Math.round(_snapped.dot(_up) / worldUnitsPerTexel) * worldUnitsPerTexel
     const projZ = _snapped.dot(_dir)
-    const snappedTarget = new THREE.Vector3()
+    _snappedTarget
+      .set(0, 0, 0)
       .addScaledVector(_right, projX)
       .addScaledVector(_up, projY)
       .addScaledVector(_dir, projZ)
 
-    sunLight.target.position.copy(snappedTarget)
-    sunLight.position.copy(snappedTarget).addScaledVector(_dir, 145)
+    sunLight.target.position.copy(_snappedTarget)
+    sunLight.position.copy(_snappedTarget).addScaledVector(_dir, 145)
 
     const cam = sunLight.shadow.camera
     if (Math.abs(cam.right - halfSpan) > 0.35) {
@@ -119,7 +127,6 @@ export function createShadowCascades({ scene, sunLight, realismContext }) {
     }
 
     if (farShadowLight) {
-      farShadowLight.visible = true
       farShadowLight.position.copy(sunPos || sunLight.position)
       farShadowLight.target.position.set(0, 0, 0)
     }

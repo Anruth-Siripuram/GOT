@@ -131,9 +131,19 @@ export function createLakeReflectorSystem({ worldGroup, realismContext, sampleLa
     worldGroup.remove(group)
   }
 
+  function setPrewarm(active) {
+    for (let i = 0; i < lakes.length; i++) {
+      const item = lakes[i]
+      if (item.isReflector) {
+        item.mesh.userData._allowReflect = Boolean(active)
+      }
+    }
+  }
+
   return {
     buildLakes,
     update,
+    setPrewarm,
     getNearestVisibleLake,
     getLakes: () => lakes,
     dispose,

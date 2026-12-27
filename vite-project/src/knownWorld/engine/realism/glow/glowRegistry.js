@@ -30,18 +30,17 @@ export function createGlowRegistry() {
     if (isBasic) {
       // MeshBasicMaterial has no emissive property; scale linear HDR RGB directly above threshold
       material.color.copy(baseColor).multiplyScalar(Math.max(1.0, effectivePeak))
-      material.toneMapped = false
     } else if ('emissiveIntensity' in material) {
       material.emissiveIntensity = effectivePeak
-      if (effectivePeak > 1.2) {
-        material.toneMapped = true
-      }
     }
   }
 
   function register(id, material, options = {}) {
     if (!id || !material) return
     const isBasic = Boolean(material.isMeshBasicMaterial)
+    // Set toneMapped ONCE at registration so shader #define TONE_MAPPING never flips at runtime (RS-S-08)
+    if (isBasic) material.toneMapped = false
+    else material.toneMapped = true
     const baseColor = isBasic
       ? material.color.clone()
       : (material.emissive ? material.emissive.clone() : new THREE.Color('#ffbe66'))
