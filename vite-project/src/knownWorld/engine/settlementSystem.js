@@ -163,7 +163,8 @@ export function createSettlementSystem(worldGroup, isClearFn, quality = 'high') 
 
   wallMesh.receiveShadow = true
   farmMesh.receiveShadow = true
-  roofMesh.castShadow = quality === 'ultra' || quality === 'high'
+  // RS-S-16: Small village cottages do not cast shadows; keep watchtowers as shadow casters
+  roofMesh.castShadow = false
   towerMesh.castShadow = quality === 'ultra' || quality === 'high'
 
   const col = new THREE.Color()

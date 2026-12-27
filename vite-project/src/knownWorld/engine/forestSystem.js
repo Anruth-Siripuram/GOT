@@ -202,13 +202,13 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
     }
   }
 
-  // Fallback / crown silhouettes (kept for far overview & low-tier compatibility)
+  // Fallback / crown silhouettes (RS-S-16: distant/canopy shells do NOT cast shadows; only near-cascade lod0 trees cast!)
   const meshes = {}
   const col = new THREE.Color()
   for (const key of Object.keys(buckets)) {
     const items = buckets[key]
     const mesh = new THREE.InstancedMesh(geos[key], foliageMat, Math.max(1, items.length))
-    mesh.castShadow = quality === 'ultra' || quality === 'high'
+    mesh.castShadow = false
     for (let i = 0; i < items.length; i++) {
       col.set(items[i].color).multiplyScalar(items[i].ao)
       mesh.setColorAt(i, col)

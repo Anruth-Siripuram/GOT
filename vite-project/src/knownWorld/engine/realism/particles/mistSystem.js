@@ -183,6 +183,8 @@ export function createWaterfallMistSystem({ worldGroup, realismContext, sampleSu
         wf,
         x: xz.x,
         z: xz.z,
+        yNorm: typeof sampleSurfaceYFn === 'function' ? sampleSurfaceYFn(wf.lat, wf.lon, 1.0) : 0.4,
+        fadeAlpha: 0,
         emitterGroup,
         sprayGeo,
         sprayMat,
@@ -221,23 +223,34 @@ export function createWaterfallMistSystem({ worldGroup, realismContext, sampleSu
       localClock += Math.min(0.05, Math.max(0.001, dt))
     }
 
-    for (const e of emitters) {
+    for (let idx = 0; idx < emitters.length; idx++) {
+      const e = emitters[idx]
       const distFocus = Math.hypot(e.x - focusX, e.z - focusZ)
       const active = distFocus < 120
-      e.emitterGroup.visible = active
-      if (!active) continue
-
-      if (typeof sampleSurfaceYFn === 'function') {
-        e.emitterGroup.position.y = sampleSurfaceYFn(e.wf.lat, e.wf.lon, dispScale) + 0.14
+      // TR-07: Smooth 1.2s opacity ramp when entering/leaving the active zone!
+      const targetFade = active ? 1.0 : 0.0
+      const step = reducedMotion ? 1.0 : Math.min(1.0, (dt || 0.016) / 1.2)
+      e.fadeAlpha += (targetFade - e.fadeAlpha) * step
+      if (e.fadeAlpha <= 0.005) {
+        e.emitterGroup.visible = false
+        continue
       }
+      e.emitterGroup.visible = true
 
-      // RS-09-06: under reducedMotion, spray stops & mist stays static
-      e.sprayMat.uniforms.uShowSpray.value = reducedMotion ? 0.0 : 1.0
+      // RS-S-03: Use cached linear surface height norm (zero per-frame FBM calls!)
+      e.emitterGroup.position.y = (e.yNorm <= 0.051 ? 0.05 : e.yNorm * dispScale) + 0.14
+
+      // RS-09-06 / RS-S-19: Vertex-shader GPU spray motion; CPU updates uniforms only
+      e.sprayMat.uniforms.uShowSpray.value = reducedMotion ? 0.0 : e.fadeAlpha
       e.sprayMat.uniforms.uTime.value = localClock
       e.sprayMat.uniforms.uPixelRatio.value = dpr
+      if (e.mistMat) {
+        e.mistMat.opacity = 0.16 * e.fadeAlpha
+      }
 
       if (!reducedMotion) {
-        for (const m of e.mistSprites) {
+        for (let mIdx = 0; mIdx < e.mistSprites.length; mIdx++) {
+          const m = e.mistSprites[mIdx]
           const drift = Math.sin(localClock * 0.7 + m.phase)
           m.sprite.position.x = m.baseX + drift * 0.14
           m.sprite.position.y = m.baseY + Math.cos(localClock * 0.55 + m.phase) * 0.08

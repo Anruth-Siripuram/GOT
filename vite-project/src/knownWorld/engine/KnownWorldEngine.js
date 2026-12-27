@@ -39,6 +39,8 @@ import { createRippleSimulator } from './realism/water/rippleSim'
 import { disposeProceduralTextureCache } from './realism/materials/proceduralTextures'
 import { createPerfTelemetry } from './realism/perfTelemetry'
 
+const EMPTY_ARRAY = []
+
 function computeResponsiveFov(aspect) {
   // Desktop, laptop & ultrawide keep crisp 36° cinematic FOV;
   // narrow portrait tablets/phones gently widen FOV up to 44° so wide landmarks never crop horizontally.
@@ -121,6 +123,9 @@ export class KnownWorldEngine {
     this.renderer.toneMappingExposure = 1.0
     this.renderer.shadowMap.enabled = this.budgets.enableShadows
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    // RS-S-15: Manual shadow update cadence (near cascade on texel move, far cascade every 4 frames!)
+    this.renderer.shadowMap.autoUpdate = false
+    this.renderer.shadowMap.needsUpdate = true
     this.renderer.domElement.className = 'kw-canvas'
 
     // MS-01 Rolling 600-frame performance telemetry & shader compile tracker
@@ -305,9 +310,9 @@ export class KnownWorldEngine {
     this.governorHighAccum = 0
     this.governorLowAccum = 0
 
-    // RS-S-14: Ensure heatHaze & motionBlur default OFF on integrated/laptop GPUs
+    // RS-S-14 & RS-S-20: Disable heatHaze, motionBlur & heavy raymarched smoke on integrated/laptop GPUs
     if (this.isIntegratedGpu && !this.renderFeatures) {
-      this.realismContext.setFeatures({ heatHaze: 'off', motionBlur: 'off' })
+      this.realismContext.setFeatures({ heatHaze: 'off', motionBlur: 'off', smoke: 'off' })
     }
 
     this.pipeline.setSize(width, height, this.currentDpr, this.defaultRenderScale)
@@ -424,6 +429,7 @@ export class KnownWorldEngine {
     const startAfterCompile = () => {
       if (this.disposed) return
       try {
+        this.renderer.shadowMap.needsUpdate = true
         this.pipeline?.precompilePasses?.()
       } catch {
         // non-fatal
@@ -1306,28 +1312,7 @@ export class KnownWorldEngine {
       this.governorHighAccum = Math.max(0, this.governorHighAccum - rawDt * 0.4)
     }
 
-    // Dynamic GPU resolution governor: smoothly step down DPR on sustained slow frames
-    // and gently recover DPR if sustained headroom returns (zero scene reload!)
-    const targetMaxDpr = Math.min(window.devicePixelRatio || 1, this.budgets.maxDpr)
-    if (rawDt > 0.056 && this.currentDpr > 0.8) {
-      this.slowFrameAccum += rawDt
-      this.fastFrameAccum = 0
-      if (this.slowFrameAccum > 3.0) {
-        this.slowFrameAccum = 0
-        this.currentDpr = Math.max(0.8, Number((this.currentDpr - 0.18).toFixed(2)))
-        this.renderer.setPixelRatio(this.currentDpr)
-      }
-    } else if (rawDt < 0.022 && this.currentDpr < targetMaxDpr - 0.05) {
-      this.fastFrameAccum += rawDt
-      this.slowFrameAccum = Math.max(0, this.slowFrameAccum - rawDt * 0.5)
-      if (this.fastFrameAccum > 6.0) {
-        this.fastFrameAccum = 0
-        this.currentDpr = Math.min(targetMaxDpr, Number((this.currentDpr + 0.15).toFixed(2)))
-        this.renderer.setPixelRatio(this.currentDpr)
-      }
-    } else if (this.slowFrameAccum > 0) {
-      this.slowFrameAccum = Math.max(0, this.slowFrameAccum - rawDt * 0.5)
-    }
+    // Old DPR throttle replaced by RS-S-09 hysteretic render-scale governor above (zero oscillation!)
 
     // Smoothly interpolate UI panel viewport insets so open panels never cover the focused landmark
     const insetDamp = this.reducedMotion ? 1 : Math.min(1, dt * 8)
@@ -1346,28 +1331,23 @@ export class KnownWorldEngine {
 
     this.tour.update(dt)
 
-    const liveLight = this.atmosphere.getLiveLighting?.() || {
-      sunPos: this.atmosphere.sunLight.position,
-      sunColor: this.atmosphere.sunLight.color,
-      fogColor: new THREE.Color('#101d28'),
-      activeMode: this.lightingMode,
-      atmosphereScale: this.displaySettings.atmosphere,
-    }
+    // Reusable fallback lighting & fire arrays to guarantee zero per-frame allocations (RS-S-18)
+    const liveLight = this.atmosphere.getLiveLighting?.()
+    const emergenceCtx = this._emergenceCtx || (this._emergenceCtx = {})
+    emergenceCtx.camera = this.camera
+    emergenceCtx.focusX = this.cameraRig.state.x
+    emergenceCtx.focusZ = this.cameraRig.state.z
+    emergenceCtx.distance = this.cameraRig.state.distance
+    emergenceCtx.dpr = this.currentDpr
+    emergenceCtx.sunPos = liveLight?.sunPos || this.atmosphere.sunLight.position
+    emergenceCtx.sunColor = liveLight?.sunColor || this.atmosphere.sunLight.color
 
     const emergenceRes = this.terrain.updateEmergence(
       this.cameraRig.state.distance,
       dt,
       timeSec,
       this.reducedMotion,
-      {
-        camera: this.camera,
-        focusX: this.cameraRig.state.x,
-        focusZ: this.cameraRig.state.z,
-        distance: this.cameraRig.state.distance,
-        dpr: this.currentDpr,
-        sunPos: liveLight.sunPos,
-        sunColor: liveLight.sunColor,
-      }
+      emergenceCtx
     )
     const dispScale = typeof emergenceRes === 'number' ? emergenceRes : emergenceRes.dispScale
     const anyLakeVisible = typeof emergenceRes === 'object' ? Boolean(emergenceRes.anyLakeVisible) : false
@@ -1456,21 +1436,21 @@ export class KnownWorldEngine {
       if (nearestLake) this.rippleSim.setDomainCenter(nearestLake.x, nearestLake.z)
       this.rippleSim.step(this.reducedMotion, anyLakeVisible)
     }
-    this.shadowCascades?.update(focusGeo.x, focusGeo.z, focusGeo.distance, liveLight.sunPos)
+    this.shadowCascades?.update(focusGeo.x, focusGeo.z, focusGeo.distance, liveLight?.sunPos || this.atmosphere.sunLight.position, this.renderer)
 
-    const fireSources = this.terrain.smokeVolumes?.getActiveFireWorldPositions?.() || []
+    const fireSources = this.terrain.smokeVolumes?.getActiveFireWorldPositions?.() || EMPTY_ARRAY
     if (this.pipeline) {
-      this.pipeline.render(dt, {
-        camera: this.camera,
-        sunPos: liveLight.sunPos,
-        sunColor: liveLight.sunColor,
-        fogColor: liveLight.fogColor,
-        lightingMode: liveLight.activeMode,
-        atmosphereScale: liveLight.atmosphereScale,
-        distance: focusGeo.distance,
-        tilt: focusGeo.tilt,
-        fireSources,
-      })
+      const pCtx = this._pipelineCtx || (this._pipelineCtx = {})
+      pCtx.camera = this.camera
+      pCtx.sunPos = liveLight?.sunPos || this.atmosphere.sunLight.position
+      pCtx.sunColor = liveLight?.sunColor || this.atmosphere.sunLight.color
+      pCtx.fogColor = liveLight?.fogColor
+      pCtx.lightingMode = liveLight?.activeMode || this.lightingMode
+      pCtx.atmosphereScale = liveLight?.atmosphereScale ?? this.displaySettings.atmosphere
+      pCtx.distance = focusGeo.distance
+      pCtx.tilt = focusGeo.tilt
+      pCtx.fireSources = fireSources
+      this.pipeline.render(dt, pCtx)
     } else {
       this.renderer.render(this.scene, this.camera)
     }

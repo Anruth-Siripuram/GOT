@@ -93,8 +93,12 @@ export function createLakeReflectorSystem({ worldGroup, realismContext, sampleLa
     disposables.length = 0
   }
 
+  const _baseColor = new THREE.Color(0x1b4a66)
+  const _reflectColor = new THREE.Color(0x3b6078)
+  const _tmpCol = new THREE.Color()
+
   // Returns whether ANY lake is currently visible in camera frustum (shared with rippleSim per RS-X7-04!)
-  function update(camera, camDistance, dispScale = 1.0) {
+  function update(camera, camDistance, dispScale = 1.0, dt = 0.016) {
     frameCounter += 1
     const cfg = realismContext.getParams().reflections
     const withinRange = cfg.enabled && camDistance < cfg.maxDistance
@@ -105,21 +109,46 @@ export function createLakeReflectorSystem({ worldGroup, realismContext, sampleLa
       frustum.setFromProjectionMatrix(projScreenMatrix)
     }
 
-    for (const item of lakes) {
-      if (typeof sampleLakeWaterY === 'function') {
-        item.mesh.position.y = sampleLakeWaterY(item.lake, dispScale)
+    for (let i = 0; i < lakes.length; i++) {
+      const item = lakes[i]
+      if (item.yNorm === undefined) {
+        item.yNorm = typeof sampleLakeWaterY === 'function' ? sampleLakeWaterY(item.lake, 1.0) : 0.24
       }
+      item.mesh.position.y = Math.max(0.18, item.yNorm * dispScale)
       testSphere.center.set(item.x, item.mesh.position.y, item.z)
       testSphere.radius = item.radius * 1.25
       item.inFrustum = camera ? frustum.intersectsSphere(testSphere) : true
       if (item.inFrustum && camDistance < cfg.maxDistance) anyVisible = true
 
       if (item.isReflector) {
+        const active = Boolean(withinRange && item.inFrustum)
+        // TR-08: Smooth 0.8s reflection strength ramp when reflector activates
+        item.reflectFade = (item.reflectFade ?? 0) + ((active ? 1 : 0) - (item.reflectFade ?? 0)) * Math.min(1, dt / 0.8)
+        if (item.mesh.material?.uniforms?.color?.value) {
+          _tmpCol.copy(_baseColor).lerp(_reflectColor, item.reflectFade)
+          item.mesh.material.uniforms.color.value.copy(_tmpCol)
+        }
         const frameGate = !cfg.everyOtherFrame || frameCounter % 2 === 0
-        item.mesh.userData._allowReflect = Boolean(withinRange && item.inFrustum && frameGate)
+        item.mesh.userData._allowReflect = Boolean(active && frameGate)
       }
     }
     return anyVisible
+  }
+
+  function warmReflect(renderer, scene, camera) {
+    for (let i = 0; i < lakes.length; i++) {
+      const item = lakes[i]
+      if (item.isReflector && typeof item.mesh.onBeforeRender === 'function') {
+        item.mesh.userData._allowReflect = true
+        try {
+          item.mesh.onBeforeRender(renderer, scene, camera, item.mesh.geometry, item.mesh.material, null)
+        } catch {
+          // ignore
+        }
+        item.mesh.userData._allowReflect = false
+        break
+      }
+    }
   }
 
   function getNearestVisibleLake() {
@@ -144,6 +173,7 @@ export function createLakeReflectorSystem({ worldGroup, realismContext, sampleLa
     buildLakes,
     update,
     setPrewarm,
+    warmReflect,
     getNearestVisibleLake,
     getLakes: () => lakes,
     dispose,

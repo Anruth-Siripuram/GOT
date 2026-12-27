@@ -153,6 +153,13 @@ export function createSmokeVolumesSystem({ worldGroup, realismContext, sampleSur
     }
   }
 
+  // RS-S-18: Pre-allocated fire position pool & frustum scratch objects (zero per-frame allocations!)
+  const _firePosPool = Array.from({ length: 8 }, () => new THREE.Vector3())
+  const _firePosOut = []
+  const _frustum = new THREE.Frustum()
+  const _projScreen = new THREE.Matrix4()
+  const _sphere = new THREE.Sphere()
+
   function update(dt, camera, camDistance, reducedMotion = false) {
     const cfg = realismContext.getParams().smoke
     if (!cfg.enabled || activePlumes.length === 0 || camDistance >= 52) {
@@ -163,7 +170,18 @@ export function createSmokeVolumesSystem({ worldGroup, realismContext, sampleSur
     if (!reducedMotion) {
       localClock += Math.min(0.05, Math.max(0.001, dt))
     }
-    for (const p of activePlumes) {
+    if (camera) {
+      _projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      _frustum.setFromProjectionMatrix(_projScreen)
+    }
+    for (let i = 0; i < activePlumes.length; i++) {
+      const p = activePlumes[i]
+      if (camera) {
+        _sphere.center.set(p.x, p.mesh.position.y, p.z)
+        _sphere.radius = (p.src.scale || 2.0) * 1.8
+        p.mesh.visible = _frustum.intersectsSphere(_sphere)
+        if (!p.mesh.visible) continue
+      }
       if (p.volumetric) {
         p.material.uniforms.uTime.value = localClock
       } else if (camera) {
@@ -173,7 +191,13 @@ export function createSmokeVolumesSystem({ worldGroup, realismContext, sampleSur
   }
 
   function getActiveFireWorldPositions() {
-    return activePlumes.map((p) => new THREE.Vector3(p.x, p.mesh.position.y + 0.6, p.z))
+    _firePosOut.length = 0
+    for (let i = 0; i < activePlumes.length && i < _firePosPool.length; i++) {
+      const p = activePlumes[i]
+      _firePosPool[i].set(p.x, p.mesh.position.y + 0.6, p.z)
+      _firePosOut.push(_firePosPool[i])
+    }
+    return _firePosOut
   }
 
   function dispose() {

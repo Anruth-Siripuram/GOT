@@ -166,10 +166,14 @@ try {
   const cdp = await connectCDP(pageTarget.webSocketDebuggerUrl)
 
   const consoleErrors = []
+  const pageExceptions = []
   cdp.on('Runtime.consoleAPICalled', (p) => {
     if (p.type === 'error') {
       consoleErrors.push((p.args || []).map((a) => a.value ?? a.description ?? '').join(' '))
     }
+  })
+  cdp.on('Runtime.exceptionThrown', (p) => {
+    pageExceptions.push(p.exceptionDetails?.exception?.description || p.exceptionDetails?.text || 'exception')
   })
 
   await cdp.send('Page.enable')
