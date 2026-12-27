@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 export function createBloomPassController(realismContext) {
   let pass = null
   let userBloomScale = 1.0
+  let liveStrength = 0.0
 
   function isEnabled() {
     return realismContext.getParams().bloom.enabled
@@ -52,19 +53,22 @@ export function createBloomPassController(realismContext) {
     }
   }
 
-  function update(_dt, frameCtx) {
+  function update(dt, frameCtx) {
     if (!pass) return
     const cfg = realismContext.getParams().bloom
-    if (!cfg.enabled || userBloomScale <= 0.01) {
+    // TR-04 & TR-03: Smooth 0.4s uniform blend on preset/lighting toggles (zero abrupt pop!)
+    const modeMul = frameCtx?.lightingMode === 'night' ? 1.12 : frameCtx?.lightingMode === 'dusk' ? 1.05 : 0.88
+    const targetStrength = cfg.enabled && userBloomScale > 0.01 ? cfg.strength * userBloomScale * modeMul : 0
+    const step = Math.min(1, (dt || 0.016) / 0.4)
+    liveStrength += (targetStrength - liveStrength) * step
+    if (liveStrength <= 0.004) {
       pass.enabled = false
       return
     }
     pass.enabled = true
-    // Slight dusk/night bloom warmth without washing out bright daytime snow (AC-11-b)
-    const modeMul = frameCtx?.lightingMode === 'night' ? 1.12 : frameCtx?.lightingMode === 'dusk' ? 1.05 : 0.88
     pass.threshold = cfg.threshold
     pass.radius = cfg.radius
-    pass.strength = cfg.strength * userBloomScale * modeMul
+    pass.strength = liveStrength
   }
 
   function dispose() {

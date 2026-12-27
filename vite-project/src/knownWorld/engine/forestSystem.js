@@ -177,6 +177,7 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
   // RS-02: Recursive Fractal Tree Branching Geometries (3 LODs: LOD0 < 60, LOD1 60-120, LOD2 > 120)
   const useFractal = Boolean(rParams?.fractalTrees?.enabled)
   const treeDepth = rParams?.fractalTrees?.depth ?? 5
+  const isIGpuInit = Boolean(realismContext?.isIntegratedGpu)
   const fractalLods = {}
   const fractalMeshes = { lod0: {}, lod1: {}, lod2: {} }
 
@@ -184,7 +185,7 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
     for (const species of Object.keys(buckets)) {
       const seed = hashStringToSeed(`fractal-${species}`)
       const l0 = buildFractalTreeGeometry({ species, seed, depth: treeDepth, lod: 0 })
-      const l1 = buildFractalTreeGeometry({ species, seed, depth: treeDepth, lod: 1 })
+      const l1 = buildFractalTreeGeometry({ species, seed, depth: isIGpuInit ? 2 : treeDepth, lod: isIGpuInit ? 2 : 1 })
       const l2 = buildFractalTreeGeometry({ species, seed, depth: treeDepth, lod: 2 })
       fractalLods[species] = { l0, l1, l2 }
       disposables.push(l0.geometry, l1.geometry, l2.geometry)
@@ -380,14 +381,32 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
   let lastLift = -1
   let lastDisp = -1
   let activeLodKey = 'lod2'
+  let cardFadeAlpha = 0.0
+  let lastTimeSec = 0
 
   function update(dispScale, easedEmergence, timeSec = 0, reducedMotion = false, camDistance = 100, sunPos = null) {
+    const dt = Math.min(0.05, Math.max(0.001, lastTimeSec > 0 ? timeSec - lastTimeSec : 0.016))
+    lastTimeSec = timeSec
     const forestLift = THREE.MathUtils.clamp((easedEmergence - 0.16) / 0.62, 0.001, 1)
     const needsRebuild = Math.abs(forestLift - lastLift) > 0.014 || Math.abs(dispScale - lastDisp) > 0.04
 
-    // RS-02-05: 3-band LOD selection for recursive fractal trees (LOD0 < 60, LOD1 60..120, LOD2 > 120)
+    // RS-02-05 & TR-01: 3-band LOD selection with 0.1-unit hysteresis around thresholds
+    // Keep wide-view forests on lightweight lod2 until close approach so triangle count stays smooth
+    // on integrated GPUs while full branching fractal trees appear at close range!
     if (useFractal) {
-      const nextLod = camDistance < 60 ? 'lod0' : camDistance < 120 ? 'lod1' : 'lod2'
+      const isIGpu = Boolean(realismContext?.isIntegratedGpu)
+      const lod1Thresh = quality === 'ultra' && !isIGpu ? 120 : isIGpu ? 13 : 45
+      const lod0Thresh = quality === 'ultra' && !isIGpu ? 60 : isIGpu ? 8 : 18
+      const closeLod = quality === 'ultra' && !isIGpu ? 'lod0' : 'lod1'
+      let nextLod = activeLodKey
+      if (activeLodKey === closeLod) {
+        if (camDistance > lod0Thresh + 0.1) nextLod = camDistance > lod1Thresh + 0.1 ? 'lod2' : 'lod1'
+      } else if (activeLodKey === 'lod1') {
+        if (camDistance < lod0Thresh - 0.1) nextLod = closeLod
+        else if (camDistance > lod1Thresh + 0.1) nextLod = 'lod2'
+      } else {
+        if (camDistance < lod1Thresh - 0.1) nextLod = camDistance < lod0Thresh - 0.1 ? closeLod : 'lod1'
+      }
       if (nextLod !== activeLodKey) {
         activeLodKey = nextLod
         for (let sIdx = 0; sIdx < speciesKeys.length; sIdx++) {
@@ -473,10 +492,16 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
       }
     }
 
-    // Show detailed alpha cards cleanly in near/regional zones (< 85)
-    const showCards = camDistance < 85 && forestLift > 0.2
-    for (const layer of cardLayers) {
-      layer.mesh.visible = showCards
+    // TR-01: Smooth 0.4s dithered crossfade for alpha foliage cards with 0.1-unit hysteresis around 85
+    const wantCards = cardFadeAlpha > 0.5 ? camDistance < 85.1 && forestLift > 0.2 : camDistance < 84.9 && forestLift > 0.2
+    const targetFade = wantCards ? 1.0 : 0.0
+    cardFadeAlpha += (targetFade - cardFadeAlpha) * (reducedMotion ? 1.0 : Math.min(1.0, dt / 0.4))
+    const showCards = cardFadeAlpha > 0.01
+    for (let lIdx = 0; lIdx < cardLayers.length; lIdx++) {
+      cardLayers[lIdx].mesh.visible = showCards
+    }
+    if (cardMaterial?.userData?.windUniforms?.uCardFade) {
+      cardMaterial.userData.windUniforms.uCardFade.value = cardFadeAlpha
     }
 
     // RS-03-04 & C-7: GPU wind sway stops cleanly under reducedMotion!

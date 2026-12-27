@@ -115,14 +115,31 @@ export const REALISM_TIER_TABLE = {
 }
 
 // Device-specific overrides for Section 9.1 (mobile-high has AO off & no motion blur; mobile-mid has compact set)
-function applyDeviceOverrides(features, profile) {
+// RS-S-14 & RS-S-20: Integrated/laptop GPUs disable 2nd-pass planar Reflector (using RS-07 glossy PMREM fallback),
+// heatHaze, motionBlur & raymarched smoke so frame times stay smoothly inside the laptop 50ms p99 budget.
+function applyDeviceOverrides(features, profile, isIntegratedGpu = false) {
   const out = { ...features }
-  if (!profile) return out
-  if (profile.webglVersion === 1) {
+  if (!profile && !isIntegratedGpu) return out
+  if (profile?.webglVersion === 1) {
     for (const k of REALISM_FEATURE_KEYS) out[k] = 'off'
     return out
   }
-  if (profile.isMobile) {
+  if (isIntegratedGpu && !profile?.isMobile) {
+    out.heatHaze = 'off'
+    out.motionBlur = 'off'
+    out.smoke = 'off'
+    out.reflections = 'off'
+    if (out.shadows === 'ultra' || out.shadows === 'high') {
+      out.shadows = 'medium'
+    }
+    if (out.ao === 'ultra' || out.ao === 'high') {
+      out.ao = 'medium'
+    }
+    if (out.fractalTrees === 'ultra' || out.fractalTrees === 'high') {
+      out.fractalTrees = 'medium'
+    }
+  }
+  if (profile?.isMobile) {
     out.motionBlur = 'off' // RS-X11-04: off on mobile
     out.heatHaze = 'off'
     if (profile.tier === 'mobile-high') {
@@ -287,15 +304,19 @@ export function createRealismContext({
   quality = 'high',
   renderFeatures = null,
   reducedMotion = false,
+  isIntegratedGpu = false,
 } = {}) {
   const baseTier = resolveTierFromQuality(quality, deviceProfile)
   const baseTable = REALISM_TIER_TABLE[baseTier] || REALISM_TIER_TABLE.high
-  let features = applyDeviceOverrides(baseTable, deviceProfile)
+  let features = applyDeviceOverrides(baseTable, deviceProfile, isIntegratedGpu)
   if (renderFeatures && typeof renderFeatures === 'object') {
     for (const key of REALISM_FEATURE_KEYS) {
       if (renderFeatures[key] && REALISM_LEVELS.includes(renderFeatures[key])) {
         features[key] = renderFeatures[key]
       }
+    }
+    if (isIntegratedGpu && !deviceProfile?.isMobile) {
+      features = applyDeviceOverrides(features, deviceProfile, true)
     }
   }
 
@@ -368,7 +389,11 @@ export function createRealismContext({
   function applyVisualPreset(presetName) {
     const preset = VISUAL_QUALITY_PRESETS[presetName]
     if (!preset) return
-    const table = applyDeviceOverrides(REALISM_TIER_TABLE[preset.tier] || REALISM_TIER_TABLE.high, deviceProfile)
+    const table = applyDeviceOverrides(
+      REALISM_TIER_TABLE[preset.tier] || REALISM_TIER_TABLE.high,
+      deviceProfile,
+      isIntegratedGpu
+    )
     setFeatures(table)
   }
 
@@ -412,6 +437,7 @@ export function createRealismContext({
     subscribe,
     stats,
     deviceProfile,
+    isIntegratedGpu: Boolean(isIntegratedGpu),
     dispose,
   }
 }

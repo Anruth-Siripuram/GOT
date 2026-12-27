@@ -8,7 +8,6 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 
 export function createRenderPipeline({ renderer, scene, camera, realismContext }) {
-  const isMobile = Boolean(realismContext?.deviceProfile?.isMobile)
   const isWebGL2 = renderer.capabilities?.isWebGL2 !== false
 
   let composer = null
@@ -185,6 +184,8 @@ export function createRenderPipeline({ renderer, scene, camera, realismContext }
     }
     const prevRenderToScreen = outputPass ? outputPass.renderToScreen : true
     try {
+      // Run 2 warmup frames so even/odd cadence passes (e.g. GTAOPass copyMaterial on odd frames) compile at startup!
+      composer.render(0.016)
       composer.render(0.016)
     } catch {
       // ignore non-fatal warmup glitch
@@ -318,6 +319,7 @@ export function createRenderPipeline({ renderer, scene, camera, realismContext }
     render,
     onContextRestored,
     getDepthTexture: () => depthTexture,
+    getHdrTarget: () => hdrTarget,
     isActive: () => Boolean(composer && realismContext.isAnyPostPassEnabled()),
     dispose,
   }

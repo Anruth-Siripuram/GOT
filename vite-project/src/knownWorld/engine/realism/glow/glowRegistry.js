@@ -11,6 +11,10 @@ export function createGlowRegistry() {
   const entries = new Map()
   let lightingMode = 'day'
   let bloomScale = 1.0
+  let revealActive = false
+  let revealTimer = 1.0
+  const REVEAL_DURATION = 1.0 // TR-06: 1.0s lantern ignition ramp from 0 on first reveal
+  const LIGHT_LERP_RATE = 2.4 // TR-03: synchronized 1.5s lighting blend alongside sun & haze
 
   // Mode multipliers prevent lanterns from glowing harshly in bright noon daylight (R-12)
   // while guaranteeing linear peak >= 2.6 at dusk & night (RS-11-04).
@@ -20,18 +24,28 @@ export function createGlowRegistry() {
     night: 1.18,
   }
 
-  function applyEntry(entry) {
-    const { material, baseColor, peakIntensity, dayFactor, isBasic } = entry
-    if (!material) return
-    const modeMul = lightingMode === 'day' ? (dayFactor ?? MODE_SCALE.day) : (MODE_SCALE[lightingMode] ?? 1.0)
+  function computeTargetPeak(entry) {
+    const modeMul = lightingMode === 'day' ? (entry.dayFactor ?? MODE_SCALE.day) : (MODE_SCALE[lightingMode] ?? 1.0)
     const scale = THREE.MathUtils.clamp(bloomScale, 0, 1.5)
-    const effectivePeak = Math.max(0, peakIntensity * modeMul * (0.45 + scale * 0.55))
+    return Math.max(0, entry.peakIntensity * modeMul * (0.45 + scale * 0.55))
+  }
 
-    if (isBasic) {
-      // MeshBasicMaterial has no emissive property; scale linear HDR RGB directly above threshold
-      material.color.copy(baseColor).multiplyScalar(Math.max(1.0, effectivePeak))
-    } else if ('emissiveIntensity' in material) {
-      material.emissiveIntensity = effectivePeak
+  function writeMaterialPeak(entry, peak) {
+    if (!entry.material) return
+    if (entry.isBasic) {
+      entry.material.color.copy(entry.baseColor).multiplyScalar(Math.max(1.0, peak))
+    } else if ('emissiveIntensity' in entry.material) {
+      entry.material.emissiveIntensity = peak
+    }
+  }
+
+  function applyEntry(entry, immediate = true) {
+    if (!entry.material) return
+    entry.targetPeak = computeTargetPeak(entry)
+    if (immediate) {
+      entry.currentPeak = entry.targetPeak
+      const revealMul = revealActive ? THREE.MathUtils.clamp(revealTimer / REVEAL_DURATION, 0, 1) : 1.0
+      writeMaterialPeak(entry, entry.currentPeak * revealMul)
     }
   }
 
@@ -53,21 +67,46 @@ export function createGlowRegistry() {
       dayFactor: options.dayFactor ?? (options.alwaysBright ? 0.85 : 0.42),
       isBasic,
       isLantern: Boolean(options.isLantern),
+      currentPeak: 0,
+      targetPeak: 0,
     }
     entries.set(id, entry)
-    applyEntry(entry)
+    applyEntry(entry, true)
   }
 
-  function setLightingMode(mode, nextBloomScale) {
+  // TR-06: Ramp lanterns & beacons from 0 -> target over 1.0s on first scene reveal
+  function beginReveal(reducedMotion = false) {
+    revealActive = true
+    revealTimer = reducedMotion ? REVEAL_DURATION : 0
+    for (const entry of entries.values()) {
+      const mul = reducedMotion ? 1 : 0
+      writeMaterialPeak(entry, entry.currentPeak * mul)
+    }
+  }
+
+  function setLightingMode(mode, nextBloomScale, immediate = true) {
     if (mode) lightingMode = mode
     if (typeof nextBloomScale === 'number') bloomScale = nextBloomScale
-    for (const entry of entries.values()) applyEntry(entry)
+    for (const entry of entries.values()) applyEntry(entry, immediate)
   }
 
-  function setBloomScale(nextBloomScale) {
+  function setBloomScale(nextBloomScale, immediate = false) {
     if (typeof nextBloomScale === 'number') {
       bloomScale = nextBloomScale
-      for (const entry of entries.values()) applyEntry(entry)
+      for (const entry of entries.values()) applyEntry(entry, immediate)
+    }
+  }
+
+  // TR-03 & TR-06: Per-frame synchronized uniform interpolation (zero allocations!)
+  function update(dt = 0.016, reducedMotion = false) {
+    if (revealActive && revealTimer < REVEAL_DURATION) {
+      revealTimer = reducedMotion ? REVEAL_DURATION : Math.min(REVEAL_DURATION, revealTimer + dt)
+    }
+    const revealMul = revealActive ? THREE.MathUtils.clamp(revealTimer / REVEAL_DURATION, 0, 1) : 1.0
+    const k = reducedMotion ? 1.0 : Math.min(1.0, dt * LIGHT_LERP_RATE)
+    for (const entry of entries.values()) {
+      entry.currentPeak += (entry.targetPeak - entry.currentPeak) * k
+      writeMaterialPeak(entry, entry.currentPeak * revealMul)
     }
   }
 
@@ -92,8 +131,10 @@ export function createGlowRegistry() {
 
   return {
     register,
+    beginReveal,
     setLightingMode,
     setBloomScale,
+    update,
     getPeakLinearValue,
     listIds,
     dispose,

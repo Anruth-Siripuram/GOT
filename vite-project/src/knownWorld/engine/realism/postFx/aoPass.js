@@ -37,10 +37,11 @@ export function createAoPassController(realismContext) {
     if (!cfg.enabled && !prebuild) return null
     if (realismContext.deviceProfile?.isMobile) return null
 
-    // RS-S-11: Half-resolution GTAO reusing the main HDR DepthTexture (ZERO second scene render
-    // and ZERO MeshNormalMaterial shader compiles!) + every-2nd-frame update with temporal reuse!
-    const rw = Math.max(128, Math.floor(width * 0.5))
-    const rh = Math.max(128, Math.floor(height * 0.5))
+    // RS-S-11: Half-resolution GTAO (0.35x on integrated GPUs) reusing the main HDR DepthTexture
+    // (ZERO second scene render & ZERO MeshNormalMaterial compiles!) + every-2nd-frame temporal reuse!
+    const aoScale = realismContext.isIntegratedGpu ? 0.35 : 0.5
+    const rw = Math.max(128, Math.floor(width * aoScale))
+    const rh = Math.max(128, Math.floor(height * aoScale))
     pass = new GTAOPass(scene, camera, rw, rh)
     if (depthTexture) {
       pass.setGBuffer(depthTexture)
@@ -99,9 +100,10 @@ export function createAoPassController(realismContext) {
 
   function setSize(width, height) {
     if (!pass) return
+    const aoScale = realismContext.isIntegratedGpu ? 0.35 : 0.5
     pass.setSize(
-      Math.max(128, Math.floor(width * 0.5)),
-      Math.max(128, Math.floor(height * 0.5))
+      Math.max(128, Math.floor(width * aoScale)),
+      Math.max(128, Math.floor(height * aoScale))
     )
     hasCachedAo = false
   }

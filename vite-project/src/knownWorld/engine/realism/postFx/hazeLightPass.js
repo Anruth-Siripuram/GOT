@@ -90,6 +90,8 @@ const HAZE_SHADER = {
 
 export function createHazeLightPassController(realismContext) {
   let pass = null
+  let liveDensity = 0.0
+  let liveScatter = 0.0
 
   function isEnabled() {
     return realismContext.getParams().haze.enabled
@@ -107,19 +109,30 @@ export function createHazeLightPassController(realismContext) {
     return pass
   }
 
-  function update(_dt, frameCtx) {
+  function update(dt, frameCtx) {
     if (!pass) return
     const cfg = realismContext.getParams().haze
     const { camera, sunPos, sunColor, fogColor, lightingMode, atmosphereScale = 1.0, depthTexture } = frameCtx || {}
     if (depthTexture) pass.uniforms.tDepth.value = depthTexture
-    if (!cfg.enabled || atmosphereScale <= 0.02) {
+
+    const isNight = lightingMode === 'night'
+    const baseDensity = isNight ? 0.0014 : lightingMode === 'dusk' ? 0.0021 : 0.0015
+    const targetDensity = cfg.enabled && atmosphereScale > 0.02
+      ? baseDensity * THREE.MathUtils.clamp(atmosphereScale, 0, 1.4)
+      : 0
+    const targetScatter = !cfg.enabled || isNight ? 0.0 : lightingMode === 'dusk' ? 0.42 : 0.24
+
+    // TR-02 & TR-03: Smooth 0.8s haze & scatter transition (no abrupt fog pop!)
+    const step = Math.min(1, (dt || 0.016) / 0.8)
+    liveDensity += (targetDensity - liveDensity) * step
+    liveScatter += (targetScatter - liveScatter) * step
+
+    if (liveDensity <= 0.00003) {
       pass.enabled = false
       return
     }
     pass.enabled = true
-
-    const isNight = lightingMode === 'night'
-    pass.uniforms.uEnabled.value = atmosphereScale > 0.02 ? 1.0 : 0.0
+    pass.uniforms.uEnabled.value = 1.0
     if (camera) {
       pass.uniforms.uInvProjection.value.copy(camera.projectionMatrixInverse)
       pass.uniforms.uCameraWorldMatrix.value.copy(camera.matrixWorld)
@@ -128,11 +141,8 @@ export function createHazeLightPassController(realismContext) {
     if (sunPos) pass.uniforms.uSunDir.value.copy(sunPos).normalize()
     if (sunColor) pass.uniforms.uSunColor.value.copy(sunColor)
     if (fogColor) pass.uniforms.uFogColor.value.copy(fogColor)
-
-    const baseDensity = isNight ? 0.0014 : lightingMode === 'dusk' ? 0.0021 : 0.0015
-    pass.uniforms.uDensity.value = baseDensity * THREE.MathUtils.clamp(atmosphereScale, 0, 1.4)
-    // RS-10-05: disable sun forward scattering in night mode
-    pass.uniforms.uScatterStrength.value = isNight ? 0.0 : lightingMode === 'dusk' ? 0.42 : 0.24
+    pass.uniforms.uDensity.value = liveDensity
+    pass.uniforms.uScatterStrength.value = liveScatter
   }
 
   function dispose() {

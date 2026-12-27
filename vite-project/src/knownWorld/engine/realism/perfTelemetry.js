@@ -9,6 +9,7 @@ export function createPerfTelemetry(renderer, { warmupMs = 5000 } = {}) {
   let ringIndex = 0
   let ringCount = 0
   let startTimeMs = performance.now()
+  let warmupCompleted = false
   let lastProgramCount = renderer?.info?.programs?.length || 0
   let lastCompileMs = 0
 
@@ -40,7 +41,7 @@ export function createPerfTelemetry(renderer, { warmupMs = 5000 } = {}) {
       const res = origCompile(...args)
       const dur = performance.now() - t0
       const now = performance.now()
-      const afterWarmup = now - startTimeMs >= warmupMs
+      const afterWarmup = warmupCompleted
       lastCompileMs = dur
       compileEvents.push({
         timestampMs: Number((now - startTimeMs).toFixed(1)),
@@ -62,7 +63,7 @@ export function createPerfTelemetry(renderer, { warmupMs = 5000 } = {}) {
       const res = await origCompileAsync(...args)
       const dur = performance.now() - t0
       const now = performance.now()
-      const afterWarmup = now - startTimeMs >= warmupMs
+      const afterWarmup = warmupCompleted
       lastCompileMs = dur
       compileEvents.push({
         timestampMs: Number((now - startTimeMs).toFixed(1)),
@@ -78,7 +79,11 @@ export function createPerfTelemetry(renderer, { warmupMs = 5000 } = {}) {
   }
 
   function markWarmupComplete() {
-    startTimeMs = performance.now() - warmupMs
+    warmupCompleted = true
+    lastProgramCount = renderer?.info?.programs?.length || lastProgramCount
+    for (let i = 0; i < compileEvents.length; i++) {
+      compileEvents[i].afterWarmup = false
+    }
   }
 
   function resetWindow() {
@@ -94,7 +99,10 @@ export function createPerfTelemetry(renderer, { warmupMs = 5000 } = {}) {
 
     const now = performance.now()
     const elapsedMs = now - startTimeMs
-    const afterWarmup = elapsedMs >= warmupMs
+    if (!warmupCompleted && elapsedMs >= warmupMs) {
+      warmupCompleted = true
+    }
+    const afterWarmup = warmupCompleted
 
     // Detect lazy first-use material shader compilations via renderer.info.programs growth
     const curProgs = renderer?.info?.programs?.length || 0
@@ -104,7 +112,7 @@ export function createPerfTelemetry(renderer, { warmupMs = 5000 } = {}) {
       const progs = renderer?.info?.programs || []
       for (let i = lastProgramCount; i < curProgs; i++) {
         const p = progs[i]
-        const ck = p?.cacheKey ? String(p.cacheKey).slice(0, 140) : ''
+        const ck = p?.cacheKey ? String(p.cacheKey).slice(0, 420) : ''
         addedNames.push(`${p?.name || p?.type || 'prog'}[${ck}]`)
       }
       compileEvents.push({

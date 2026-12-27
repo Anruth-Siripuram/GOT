@@ -75,6 +75,7 @@ export default function KnownWorld() {
   const [hudDimmed, setHudDimmed] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [showRenderStats, setShowRenderStats] = useState(false)
+  const [sceneReady, setSceneReady] = useState(false)
 
   const [leftOpen, setLeftOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1100)
   const [rightOpen, setRightOpen] = useState(() => Boolean(initialLocParam))
@@ -330,6 +331,7 @@ export default function KnownWorld() {
           },
           onContextLost: () => setContextLost(true),
           onContextRestored: () => setContextLost(false),
+          onSceneReady: () => setSceneReady(true),
         },
       })
       engineRef.current = engine
@@ -808,8 +810,16 @@ export default function KnownWorld() {
       ref={rootRef}
       className={`kw-root ${isMobileViewport ? 'kw-root--mobile' : ''} ${isTabletViewport ? 'kw-root--tablet' : ''}`}
     >
-      {/* Live Full-Screen Flat 3D Geographical Map Canvas */}
-      <div ref={canvasHostRef} className="kw-viewport" aria-label="Interactive Flat 3D Known World Geographical Map" />
+      {/* Live Full-Screen Flat 3D Geographical Map Canvas (TR-10: 0.6s fade-in after compileAsync + 128px textures) */}
+      <div
+        ref={canvasHostRef}
+        className="kw-viewport"
+        aria-label="Interactive Flat 3D Known World Geographical Map"
+        style={{
+          opacity: sceneReady ? 1 : 0,
+          transition: reducedMotion ? 'none' : 'opacity 0.6s ease',
+        }}
+      />
 
       {/* Graceful WebGL Context Loss Recovery Overlay */}
       {contextLost && (

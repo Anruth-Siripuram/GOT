@@ -126,11 +126,13 @@ export function createCardCellGeometry(cellIndex = 0) {
   return geo
 }
 
-// RS-03-02, RS-03-04 & RS-X5: Alpha-masked foliage card material with GPU wind sway & leaf translucency
-export function createAlphaCardMaterial(atlasTex, { msaaActive = true, enableTranslucency = true } = {}) {
+// RS-03-02, RS-03-04, RS-X5 & TR-01: Alpha-masked foliage card material with GPU wind sway,
+// leaf translucency & screen-door dithered LOD crossfade (0.4s smooth fade, zero pop!)
+export function createAlphaCardMaterial(atlasTex, { msaaActive = false, enableTranslucency = true } = {}) {
   const windUniforms = {
     uWindTime: { value: 0 },
     uWindAmp: { value: 0.08 },
+    uCardFade: { value: 1.0 },
   }
 
   const mat = new THREE.MeshStandardMaterial({
@@ -144,7 +146,7 @@ export function createAlphaCardMaterial(atlasTex, { msaaActive = true, enableTra
   })
 
   mat.userData = { windUniforms }
-  mat.customProgramCacheKey = () => `alpha_card_wind_${enableTranslucency ? 'tr' : 'no'}`
+  mat.customProgramCacheKey = () => `alpha_card_wind_dither_${enableTranslucency ? 'tr' : 'no'}`
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, windUniforms)
     shader.vertexShader = shader.vertexShader
@@ -160,6 +162,16 @@ export function createAlphaCardMaterial(atlasTex, { msaaActive = true, enableTra
         float sway = sin(uWindTime * 1.85 + phase) * uWindAmp * cardTop;
         transformed.x += sway;
         transformed.z += cos(uWindTime * 1.4 + phase) * uWindAmp * 0.5 * cardTop;`
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform float uCardFade;`)
+      .replace(
+        '#include <alphatest_fragment>',
+        `#include <alphatest_fragment>
+        if (uCardFade < 0.995) {
+          float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (uCardFade < dither) discard;
+        }`
       )
   }
 

@@ -29,6 +29,7 @@ export function createPlanarLandmarksLayer(
 ) {
   const matLib = createArchitecturalMaterials(quality, realismContext, glowRegistry)
   const materials = matLib.materials
+  void budgets
   const extraMaterials = []
   const landmarksGroup = new THREE.Group()
   worldGroup.add(landmarksGroup)
@@ -605,6 +606,14 @@ export function createPlanarLandmarksLayer(
     if (rec) ensureBuilt(rec)
   }
 
+  // RS-S-05 / RS-S-08: Prebuild every top-level landmark once at startup (kept hidden until approached)
+  // so zero lazy geometry builds or lazy material shader compiles ever occur during pan, zoom or tour!
+  function preloadAllLandmarks() {
+    for (let i = 0; i < topRecords.length; i++) {
+      ensureBuilt(topRecords[i])
+    }
+  }
+
   function setLightingMode(mode) {
     currentLightingMode = mode || 'day'
     matLib.setLightingMode(mode, bloomScale)
@@ -651,8 +660,8 @@ export function createPlanarLandmarksLayer(
     })
   }
 
-  const maxLoaded = budgets?.maxLoadedCastles ?? (quality === 'low' ? 8 : quality === 'medium' ? 16 : 36)
-  const fineLodCutoff = quality === 'low' ? 24 : quality === 'medium' ? 30 : 38
+  const isIGpu = Boolean(realismContext?.isIntegratedGpu)
+  const fineLodCutoff = quality === 'low' ? 24 : isIGpu ? 24 : quality === 'medium' ? 30 : 38
   const frustum = new THREE.Frustum()
   const projScreenMatrix = new THREE.Matrix4()
   let pruneAccum = 0
@@ -737,7 +746,7 @@ export function createPlanarLandmarksLayer(
       const dist = cameraPos.distanceTo(rec.worldPos)
       const isDiscovered = !loc.secret || discoveredIds.has(loc.id)
 
-      const riseStart = isClusterActive ? 86 : 52
+      const riseStart = isClusterActive ? (isIGpu ? 72 : 86) : (isIGpu ? 36 : 52)
       const riseFull = isClusterActive ? 24 : 17
       const proximityTarget = THREE.MathUtils.clamp((riseStart - dist) / (riseStart - riseFull), 0, 1)
 
@@ -1030,8 +1039,11 @@ export function createPlanarLandmarksLayer(
       prewarmGroup.add(m)
     }
 
-    for (const val of Object.values(matLib)) {
+    for (const val of Object.values(materials)) {
       addSample(val)
+    }
+    for (let i = 0; i < extraMaterials.length; i++) {
+      addSample(extraMaterials[i])
     }
 
     // Also prewarm common landmark material variants (flat-shaded, transparent ghost, basic, physical)
@@ -1059,6 +1071,7 @@ export function createPlanarLandmarksLayer(
     pickMeshes,
     childPickMeshes,
     preloadLocation,
+    preloadAllLandmarks,
     attachPrewarmRig,
     setArchitecturalEraStates,
     setHistoricalWorldMask,

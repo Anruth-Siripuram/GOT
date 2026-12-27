@@ -69,6 +69,7 @@ function buildGodRaysShader(samples) {
 
 export function createGodRaysPassController(realismContext) {
   let pass = null
+  let liveIntensity = 0.0
   const _sunProj = new THREE.Vector3()
   const _camForward = new THREE.Vector3()
   const _toSun = new THREE.Vector3()
@@ -87,40 +88,41 @@ export function createGodRaysPassController(realismContext) {
     return pass
   }
 
-  function update(_dt, frameCtx) {
+  function update(dt, frameCtx) {
     if (!pass) return
     const cfg = realismContext.getParams().godRays
     const { camera, sunPos, sunColor, lightingMode, distance = 100, tilt = 0.04, atmosphereScale = 1.0, depthTexture } = frameCtx || {}
     if (depthTexture) pass.uniforms.tDepth.value = depthTexture
 
     // RS-10-05 & Section 6.5: skip when disabled, at night, in far world overview, or looking away from sun (AC-10-b)
-    if (!cfg.enabled || !camera || !sunPos || lightingMode === 'night' || distance >= 90 || atmosphereScale <= 0.05) {
-      pass.uniforms.uIntensity.value = 0.0
-      pass.enabled = false
-      return
+    let targetStrength = 0
+    if (cfg.enabled && camera && sunPos && lightingMode !== 'night' && distance < 90 && atmosphereScale > 0.05) {
+      _toSun.copy(sunPos).normalize()
+      const elevationDeg = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(_toSun.y, -1, 1)))
+      const elevFactor = THREE.MathUtils.smoothstep(elevationDeg, 4, 35)
+      camera.getWorldDirection(_camForward)
+      const lookDot = _camForward.dot(_toSun)
+      const facingSun = THREE.MathUtils.smoothstep(lookDot, -0.15, 0.65)
+      const tiltFactor = THREE.MathUtils.smoothstep(tilt, 0.28, 0.85)
+      targetStrength = elevFactor * facingSun * tiltFactor * (lightingMode === 'dusk' ? 0.62 : 0.38) * atmosphereScale
     }
 
-    _toSun.copy(sunPos).normalize()
-    const elevationDeg = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(_toSun.y, -1, 1)))
-    // RS-10-04: zero below 4 deg, full above 35 deg
-    const elevFactor = THREE.MathUtils.smoothstep(elevationDeg, 4, 35)
-    camera.getWorldDirection(_camForward)
-    const lookDot = _camForward.dot(_toSun)
-    const facingSun = THREE.MathUtils.smoothstep(lookDot, -0.15, 0.65)
-    const tiltFactor = THREE.MathUtils.smoothstep(tilt, 0.28, 0.85)
-
-    const strength = elevFactor * facingSun * tiltFactor * (lightingMode === 'dusk' ? 0.62 : 0.38) * atmosphereScale
-    if (strength <= 0.005) {
+    // TR-02: Smooth 0.8s intensity ramp when crossing zoom bands or sun angles!
+    const step = Math.min(1, (dt || 0.016) / 0.8)
+    liveIntensity += (targetStrength - liveIntensity) * step
+    if (liveIntensity <= 0.004) {
       pass.uniforms.uIntensity.value = 0.0
       pass.enabled = false
       return
     }
 
     pass.enabled = true
-    _sunProj.copy(sunPos).multiplyScalar(2.4).project(camera)
-    pass.uniforms.uSunScreenPos.value.set(_sunProj.x * 0.5 + 0.5, _sunProj.y * 0.5 + 0.5)
+    if (camera && sunPos) {
+      _sunProj.copy(sunPos).multiplyScalar(2.4).project(camera)
+      pass.uniforms.uSunScreenPos.value.set(_sunProj.x * 0.5 + 0.5, _sunProj.y * 0.5 + 0.5)
+    }
     if (sunColor) pass.uniforms.uSunColor.value.copy(sunColor)
-    pass.uniforms.uIntensity.value = strength
+    pass.uniforms.uIntensity.value = liveIntensity
   }
 
   function dispose() {

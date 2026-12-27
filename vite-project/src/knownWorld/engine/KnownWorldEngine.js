@@ -122,7 +122,9 @@ export class KnownWorldEngine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.0
     this.renderer.shadowMap.enabled = this.budgets.enableShadows
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    // Three.js r187 removed PCFSoftShadowMap and silently mutates type -> PCFShadowMap on first shadow pass;
+    // setting PCFShadowMap directly guarantees startup compile & runtime share identical shadowMapType=1!
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     // RS-S-15: Manual shadow update cadence (near cascade on texel move, far cascade every 4 frames!)
     this.renderer.shadowMap.autoUpdate = false
     this.renderer.shadowMap.needsUpdate = true
@@ -137,6 +139,8 @@ export class KnownWorldEngine {
           ...(this.perfTelemetry?.computeSnapshot?.() || {}),
         }),
         getCompileEvents: () => this.perfTelemetry?.getCompileEvents?.() || [],
+        getProgramKeys: () =>
+          (this.renderer?.info?.programs || []).map((p, i) => `${i}|${p?.name || p?.type}|${p?.cacheKey || ''}`),
         startRecording: (label, phase) => this.perfTelemetry?.startRecording?.(label, phase),
         setRecordingPhase: (phase) => this.perfTelemetry?.setRecordingPhase?.(phase),
         stopRecording: () => this.perfTelemetry?.stopRecording?.(),
@@ -144,11 +148,16 @@ export class KnownWorldEngine {
         resetWindow: () => this.perfTelemetry?.resetWindow?.(),
         panBy: (dx, dz) => this.cameraRig?.panBy?.(dx, dz),
         setCameraTarget: (x, z, dist, tilt) => {
-          if (!this.cameraRig?.target) return
-          if (typeof x === 'number') this.cameraRig.target.x = x
-          if (typeof z === 'number') this.cameraRig.target.z = z
-          if (typeof dist === 'number') this.cameraRig.target.distance = dist
-          if (typeof tilt === 'number') this.cameraRig.target.tilt = tilt
+          if (!this.cameraRig?.flyTo) return
+          this.cameraRig.flyTo(
+            {
+              x: typeof x === 'number' ? x : this.cameraRig.state.x,
+              z: typeof z === 'number' ? z : this.cameraRig.state.z,
+              distance: typeof dist === 'number' ? dist : this.cameraRig.state.distance,
+              tilt: typeof tilt === 'number' ? tilt : this.cameraRig.state.tilt,
+            },
+            { duration: 0.25, recordHistory: false, reducedMotion: false }
+          )
         },
         flyToLocation: (id) => this.flyToLocation(id),
         startTour: () => this.startFullTour(),
@@ -218,12 +227,29 @@ export class KnownWorldEngine {
     this.lastHeight = height
     this.camera = new THREE.PerspectiveCamera(computeResponsiveFov(initAspect), initAspect, 0.25, 650)
 
+    // RS-S-10: Detect integrated GPU BEFORE building realismContext & terrainWorld so iGPU-safe
+    // defaults (RS-07 PMREM water fallback, no 2nd-pass Reflector, no raymarched smoke) apply from frame 0!
+    const gl = this.renderer.getContext?.()
+    const dbgExt = gl?.getExtension?.('WEBGL_debug_renderer_info')
+    const gpuStr = dbgExt ? String(gl.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) || '') : ''
+    this.isIntegratedGpu = /intel|uhd|iris|vega|radeon\(tm\)\s*graphics|apple/i.test(gpuStr)
+    this.defaultRenderScale = this.deviceProfile?.isMobile
+      ? 0.6
+      : this.deviceProfile?.isTablet || this.isIntegratedGpu
+        ? 0.75
+        : 1.0
+    this.governorRenderScale = this.defaultRenderScale
+    this.governorTargetMs = this.deviceProfile?.isMobile ? 38 : this.isIntegratedGpu ? 28 : 22
+    this.governorHighAccum = 0
+    this.governorLowAccum = 0
+
     // SRS v2.0 Phase P0-P5: Realism Context, HDR Glow Registry & Post-Processing Pipeline
     this.realismContext = createRealismContext({
       deviceProfile: this.deviceProfile,
       quality: this.quality,
       renderFeatures: this.renderFeatures,
       reducedMotion: this.reducedMotion,
+      isIntegratedGpu: this.isIntegratedGpu,
     })
     this.glowRegistry = createGlowRegistry()
     this.glowRegistry.setLightingMode(this.lightingMode, this.displaySettings.bloom)
@@ -294,26 +320,6 @@ export class KnownWorldEngine {
     this.pipeline.registerPassSlot('heatHaze', createHeatHazePassController(this.realismContext))
     this.pipeline.registerPassSlot('bloom', this.bloomPassCtrl)
     this.pipeline.registerPassSlot('fxaa', createFxaaPassController(this.realismContext))
-
-    // RS-S-10: Hardware-appropriate default render scale (1.0 discrete desktop, 0.75 laptop/iGPU/tablet, 0.6 mobile)
-    const gl = this.renderer.getContext?.()
-    const dbgExt = gl?.getExtension?.('WEBGL_debug_renderer_info')
-    const gpuStr = dbgExt ? String(gl.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) || '') : ''
-    this.isIntegratedGpu = /intel|uhd|iris|vega|radeon\(tm\)\s*graphics|apple/i.test(gpuStr)
-    this.defaultRenderScale = this.deviceProfile?.isMobile
-      ? 0.6
-      : this.deviceProfile?.isTablet || this.isIntegratedGpu
-        ? 0.75
-        : 1.0
-    this.governorRenderScale = this.defaultRenderScale
-    this.governorTargetMs = this.deviceProfile?.isMobile ? 38 : this.isIntegratedGpu ? 30 : 22
-    this.governorHighAccum = 0
-    this.governorLowAccum = 0
-
-    // RS-S-14 & RS-S-20: Disable heatHaze, motionBlur & heavy raymarched smoke on integrated/laptop GPUs
-    if (this.isIntegratedGpu && !this.renderFeatures) {
-      this.realismContext.setFeatures({ heatHaze: 'off', motionBlur: 'off', smoke: 'off' })
-    }
 
     this.pipeline.setSize(width, height, this.currentDpr, this.defaultRenderScale)
     this.cameraRig = createPlanarCameraRig(this.camera, this.renderer.domElement, {
@@ -391,71 +397,109 @@ export class KnownWorldEngine {
     window.addEventListener('orientationchange', this.onOrientationOrViewportChange)
     window.visualViewport?.addEventListener('resize', this.onOrientationOrViewportChange)
 
-    // RS-S-05 / RS-S-07 / RS-S-08 / TR-10: Precompile ALL scene, weather, creature, landmark & post-FX shaders
-    // BEFORE starting the render loop and presenting the first frame!
+    // RS-S-05 / RS-S-07 / RS-S-08 / TR-10: Prebuild ALL landmarks & synchronously precompile EVERY
+    // scene, weather, creature, landmark, shadow-depth & post-FX shader in BOTH srgb-linear (HDR
+    // EffectComposer target) and srgb (screen) BEFORE starting the render loop so ZERO shader
+    // compiles ever occur after warm-up!
+    this.landmarks.preloadAllLandmarks?.()
     const removePrewarm = this.landmarks.attachPrewarmRig?.(this.scene)
-    this.landmarks.preloadLocation?.('lands-of-always-winter')
-    this.landmarks.preloadLocation?.('fist-of-the-first-men')
-    this.landmarks.preloadLocation?.('hardhome')
-    this.landmarks.preloadLocation?.('frostfangs')
-    this.landmarks.preloadLocation?.('haunted-forest')
-    this.landmarks.preloadLocation?.('the-wall')
-    this.landmarks.preloadLocation?.('castle-black')
-    this.landmarks.preloadLocation?.('eastwatch-by-the-sea')
-    this.landmarks.preloadLocation?.('last-hearth')
-    this.landmarks.preloadLocation?.('winterfell')
-    this.landmarks.preloadLocation?.('kings-landing')
 
-    // Place camera at valid elevated overview BEFORE compileAsync + precompilePasses so the
-    // prewarm rig at (0,0.02,0) & full map sit cleanly inside the near/far planes!
-    this.camera.position.set(0, 120, 45)
-    this.camera.lookAt(0, 0, 0)
+    this.camera.position.set(-37, 26, -20)
+    this.camera.lookAt(-37, 0.25, -28)
     this.camera.updateMatrixWorld(true)
 
     const hiddenBeforeCompile = []
+    const hiddenLightsBeforeCompile = []
     const culledBeforeCompile = []
-    this.scene.traverse((obj) => {
-      if (!obj.visible) {
-        hiddenBeforeCompile.push(obj)
-        obj.visible = true
+    const zeroOpacityMats = []
+    const seenOpacityMats = new Set()
+
+    // First record lights whose effective ancestor chain is currently hidden (e.g. DoomOfValyria magmaLight
+    // inside historyGroup) so un-hiding meshes for shader precompile NEVER changes NUM_POINT_LIGHTS!
+    const isEffectivelyHidden = (node) => {
+      let cur = node
+      while (cur) {
+        if (!cur.visible) return true
+        cur = cur.parent
       }
-      if (obj.isMesh && obj.frustumCulled) {
-        culledBeforeCompile.push(obj)
-        obj.frustumCulled = false
+      return false
+    }
+    this.scene.traverse((obj) => {
+      if (obj.isLight && isEffectivelyHidden(obj)) {
+        hiddenLightsBeforeCompile.push([obj, obj.visible])
       }
     })
 
+    this.scene.traverse((obj) => {
+      if (!obj.isLight && !obj.visible) {
+        hiddenBeforeCompile.push(obj)
+        obj.visible = true
+      }
+      if ((obj.isMesh || obj.isPoints || obj.isSprite || obj.isLine) && obj.frustumCulled) {
+        culledBeforeCompile.push(obj)
+        obj.frustumCulled = false
+      }
+      const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : []
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i]
+        if (m && !seenOpacityMats.has(m) && m.transparent && m.opacity === 0) {
+          seenOpacityMats.add(m)
+          zeroOpacityMats.push([m, m.opacity])
+          m.opacity = 0.5
+        }
+      }
+    })
+    for (let i = 0; i < hiddenLightsBeforeCompile.length; i++) {
+      hiddenLightsBeforeCompile[i][0].visible = false
+    }
+
     this.terrain.lakeReflectors?.setPrewarm?.(true)
+    const hdrTarget = this.pipeline?.getHdrTarget?.() || null
     const startAfterCompile = () => {
       if (this.disposed) return
       try {
+        // Compile EVERY object in BOTH srgb-linear (HDR target) and srgb (screen) + shadows + post-FX
+        // using the exact runtime light count (numPointLights=3) and shadowMapType (PCFShadowMap=1)!
+        if (hdrTarget) {
+          this.renderer.setRenderTarget(hdrTarget)
+          this.renderer.compile(this.scene, this.camera)
+        }
+        this.renderer.setRenderTarget(null)
+        this.renderer.compile(this.scene, this.camera)
         this.renderer.shadowMap.needsUpdate = true
+        this.rippleSim?.step?.(false, true)
         this.pipeline?.precompilePasses?.()
+        // Run one real shadow + HDR composer render while all meshes are visible/un-culled so
+        // MeshDepthMaterial shadow variants (including alpha-tested leaves/cards) compile at startup!
+        this.renderer.shadowMap.needsUpdate = true
+        this.renderer.setRenderTarget(null)
+        this.renderer.render(this.scene, this.camera)
       } catch {
         // non-fatal
       }
       this.terrain.lakeReflectors?.setPrewarm?.(false)
+      for (let i = 0; i < zeroOpacityMats.length; i++) {
+        zeroOpacityMats[i][0].opacity = zeroOpacityMats[i][1]
+      }
       for (let i = 0; i < hiddenBeforeCompile.length; i++) {
         hiddenBeforeCompile[i].visible = false
+      }
+      for (let i = 0; i < hiddenLightsBeforeCompile.length; i++) {
+        hiddenLightsBeforeCompile[i][0].visible = hiddenLightsBeforeCompile[i][1]
       }
       for (let i = 0; i < culledBeforeCompile.length; i++) {
         culledBeforeCompile[i].frustumCulled = true
       }
       removePrewarm?.()
+      // TR-06: Begin 1.0s lantern & beacon ignition ramp on first reveal
+      this.glowRegistry?.beginReveal?.(this.reducedMotion)
       this.lastTime = performance.now()
       this.callbacks.onSceneReady?.()
       this.loop()
     }
 
-    if (typeof this.renderer.compileAsync === 'function') {
-      this.renderer
-        .compileAsync(this.scene, this.camera)
-        .then(startAfterCompile)
-        .catch(startAfterCompile)
-    } else {
-      this.renderer.compile(this.scene, this.camera)
-      startAfterCompile()
-    }
+    // Run precompile after first paint so loading screen renders cleanly before shader compile
+    requestAnimationFrame(startAfterCompile)
   }
 
   setViewportInsets(insets = {}) {
@@ -783,7 +827,8 @@ export class KnownWorldEngine {
     this.atmosphere?.setLightingMode(mode, false)
     this.landmarks?.setLightingMode(mode)
     this.envAnimator?.setLightingMode?.(mode)
-    this.glowRegistry?.setLightingMode(mode, this.displaySettings.bloom)
+    // TR-03: Synchronized 1.5s emissive lerp alongside sun & haze (immediate = false)
+    this.glowRegistry?.setLightingMode(mode, this.displaySettings.bloom, false)
   }
 
   setDisplaySettings(next = {}) {
@@ -1383,6 +1428,7 @@ export class KnownWorldEngine {
     )
 
     this.atmosphere.update(dt, focusGeo.distance, timeSec, this.reducedMotion, regionKey)
+    this.glowRegistry?.update?.(dt, this.reducedMotion)
     this.landmarks.update(
       this.camera,
       dispScale,
