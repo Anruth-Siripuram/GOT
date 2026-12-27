@@ -8,12 +8,22 @@ class WesterosAudioEngine {
     this.ctx = null
     this.ambienceNodes = null
     this.ambienceActive = false
-    const saved = typeof window !== 'undefined' ? loadSoundPrefs() : { sound: true, ambience: false, volume: 0.75 }
+    const saved = typeof window !== 'undefined' ? loadSoundPrefs() : { sound: true, music: true, ambience: false, vo: true, captions: true, volume: 0.75, busVolumes: { music: 0.72, ambience: 0.55, sfx: 0.78, vo: 0.95 } }
     this.settings = {
       sound: saved.sound ?? true,
+      music: saved.music ?? true,
       ambience: saved.ambience ?? false,
+      vo: saved.vo ?? true,
+      captions: saved.captions ?? true,
       uiSounds: true,
       volume: typeof saved.volume === 'number' ? saved.volume : 0.75,
+      busVolumes: {
+        music: 0.72,
+        ambience: 0.55,
+        sfx: 0.78,
+        vo: 0.95,
+        ...(saved.busVolumes || {}),
+      },
     }
   }
 
@@ -35,12 +45,30 @@ class WesterosAudioEngine {
   }
 
   configure(settings) {
-    this.settings = { ...this.settings, ...settings }
-    if (typeof settings.sound === 'boolean' || typeof settings.ambience === 'boolean' || typeof settings.volume === 'number') {
+    this.settings = {
+      ...this.settings,
+      ...settings,
+      busVolumes: settings.busVolumes
+        ? { ...this.settings.busVolumes, ...settings.busVolumes }
+        : this.settings.busVolumes,
+    }
+    if (
+      typeof settings.sound === 'boolean' ||
+      typeof settings.music === 'boolean' ||
+      typeof settings.ambience === 'boolean' ||
+      typeof settings.vo === 'boolean' ||
+      typeof settings.captions === 'boolean' ||
+      typeof settings.volume === 'number' ||
+      settings.busVolumes
+    ) {
       saveSoundPrefs({
         sound: this.settings.sound,
+        music: this.settings.music,
         ambience: this.settings.ambience,
+        vo: this.settings.vo,
+        captions: this.settings.captions,
         volume: this.getVolume(),
+        busVolumes: this.settings.busVolumes,
       })
     }
     if (!this.settings.sound || !this.settings.ambience) {

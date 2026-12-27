@@ -70,12 +70,55 @@ export function saveGameAchievement(id) {
   return list
 }
 
+const DEFAULT_SOUND_PREFS = {
+  sound: true,
+  music: true,
+  ambience: false,
+  vo: true,
+  captions: true,
+  volume: 0.75,
+  busVolumes: {
+    music: 0.72,
+    ambience: 0.55,
+    sfx: 0.78,
+    vo: 0.95,
+  },
+}
+
 export function loadSoundPrefs() {
-  return readJson(SOUND_KEY, { sound: true, ambience: false, volume: 0.75 })
+  const reducedMotion =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+
+  const stored = readJson(SOUND_KEY, null)
+  if (!stored) {
+    // FR-A-052: If prefers-reduced-motion is set, default VO to on and ambience to off
+    return {
+      ...DEFAULT_SOUND_PREFS,
+      vo: true,
+      ambience: reducedMotion ? false : DEFAULT_SOUND_PREFS.ambience,
+      busVolumes: { ...DEFAULT_SOUND_PREFS.busVolumes },
+    }
+  }
+  return {
+    ...DEFAULT_SOUND_PREFS,
+    ...stored,
+    busVolumes: {
+      ...DEFAULT_SOUND_PREFS.busVolumes,
+      ...(stored.busVolumes || {}),
+    },
+  }
 }
 
 export function saveSoundPrefs(patch) {
-  const next = { ...loadSoundPrefs(), ...patch }
+  const cur = loadSoundPrefs()
+  const next = {
+    ...cur,
+    ...patch,
+    busVolumes: patch?.busVolumes
+      ? { ...cur.busVolumes, ...patch.busVolumes }
+      : cur.busVolumes,
+  }
   writeJson(SOUND_KEY, next)
   return next
 }

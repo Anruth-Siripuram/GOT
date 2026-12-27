@@ -32,6 +32,27 @@ function ToggleRow({ label, desc, checked, onChange }) {
   )
 }
 
+function BusSliderRow({ label, value, onChange }) {
+  return (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--parchment)' }}>
+      <span style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-heading)', letterSpacing: '0.16em' }}>
+        <span>{label}</span>
+        <strong style={{ color: 'var(--gold-bright)' }}>{Math.round(value * 100)}%</strong>
+      </span>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{ width: '100%', accentColor: '#c9a84c' }}
+        aria-label={`${label} volume`}
+      />
+    </label>
+  )
+}
+
 export default function SettingsModal() {
   const {
     settingsOpen,
@@ -56,6 +77,9 @@ export default function SettingsModal() {
   if (!settingsOpen) return null
 
   const s = chronicle.settings
+  const bus = s.busVolumes || { music: 0.72, ambience: 0.55, sfx: 0.78, vo: 0.95 }
+  const speechAvailable = typeof window !== 'undefined' && 'speechSynthesis' in window
+  const updateBus = (key, val) => updateSettings({ busVolumes: { ...bus, [key]: val } })
 
   return (
     <div className="realm-modal-backdrop" onClick={() => setSettingsOpen(false)}>
@@ -83,11 +107,50 @@ export default function SettingsModal() {
           onChange={(v) => updateSettings({ sound: v })}
         />
         <ToggleRow
-          label="Castle Ambience"
-          desc="Low resonant wind and hall drone while exploring."
+          label="Original Era Soundtrack (Music)"
+          desc="Original modal themes that crossfade smoothly across historical eras."
+          checked={s.music !== false}
+          onChange={(v) => updateSettings({ music: v, sound: v ? true : s.sound })}
+        />
+        <ToggleRow
+          label="Biome & Castle Ambience"
+          desc="Seamless regional wind, sea waves, hearth crackle, and northern snow."
           checked={s.ambience}
           onChange={(v) => updateSettings({ ambience: v, sound: v ? true : s.sound })}
         />
+        <ToggleRow
+          label="Narrated Voice-Over (VO)"
+          desc="Chronicler voice narration during the 3D Historical Time Machine."
+          checked={s.vo !== false}
+          onChange={(v) => updateSettings({ vo: v, sound: v ? true : s.sound })}
+        />
+        <ToggleRow
+          label="Narration Captions"
+          desc="Accessible live subtitles for every historical scene (works even with audio off)."
+          checked={s.captions !== false}
+          onChange={(v) => updateSettings({ captions: v })}
+        />
+        {!speechAvailable && (
+          <p style={{ margin: '8px 0 4px', fontSize: 12, color: '#fde68a', fontStyle: 'italic' }}>
+            Browser speech synthesis is unavailable on this device — narration will display captions only when pre-recorded VO files are absent.
+          </p>
+        )}
+
+        {/* 4-Bus Mixer Volume Controls (FR-A-050) */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+            gap: 12,
+            padding: '14px 0',
+            borderBottom: '1px solid rgba(201, 168, 76, 0.12)',
+          }}
+        >
+          <BusSliderRow label="MUSIC BUS" value={bus.music ?? 0.72} onChange={(v) => updateBus('music', v)} />
+          <BusSliderRow label="AMBIENCE BUS" value={bus.ambience ?? 0.55} onChange={(v) => updateBus('ambience', v)} />
+          <BusSliderRow label="SFX BUS" value={bus.sfx ?? 0.78} onChange={(v) => updateBus('sfx', v)} />
+          <BusSliderRow label="VOICE-OVER BUS" value={bus.vo ?? 0.95} onChange={(v) => updateBus('vo', v)} />
+        </div>
         <ToggleRow
           label="UI & Transition Sounds"
           desc="Parchment rustle, steel chimes, and raven calls."
