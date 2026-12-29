@@ -5,7 +5,6 @@ import { loadGameAchievements, loadGameScores, loadSoundPrefs, markGameCompleted
 import { getAchievementById } from './achievements'
 import { getRankInfo } from './progression'
 import { soundEngine } from './sound'
-import { soundMixer } from './soundMixer'
 import { getRouteMeta, getRouteWeather } from './weather'
 import { getHouseById } from '../data/houses'
 
@@ -68,12 +67,12 @@ export function RealmProvider({ children }) {
       settings: {
         ...base.settings,
         sound: savedSound.sound ?? base.settings.sound,
-        music: savedSound.music ?? true,
-        ambience: savedSound.ambience ?? base.settings.ambience,
-        vo: savedSound.vo ?? true,
+        music: false,
+        ambience: false,
+        vo: false,
         captions: savedSound.captions ?? true,
         volume: typeof savedSound.volume === 'number' ? savedSound.volume : 0.75,
-        busVolumes: savedSound.busVolumes || { music: 0.72, ambience: 0.55, sfx: 0.78, vo: 0.95 },
+        busVolumes: savedSound.busVolumes || { music: 0, ambience: 0, sfx: 0.78, vo: 0 },
       },
     }
   })
@@ -131,22 +130,14 @@ export function RealmProvider({ children }) {
 
   useEffect(() => {
     soundEngine.configure(chronicle.settings)
-    soundMixer.configure(chronicle.settings)
-    const onGesture = () => soundMixer.markUserGesture()
+    soundEngine.stopAmbience()
     const onVis = () => {
       if (document.hidden) {
         soundEngine.stopAmbience()
-        soundMixer.stopAmbience(0.25)
-      } else if (chronicle.settings.sound && chronicle.settings.ambience) {
-        soundEngine.startAmbience()
       }
     }
-    window.addEventListener('pointerdown', onGesture, { once: true, passive: true })
-    window.addEventListener('keydown', onGesture, { once: true, passive: true })
     document.addEventListener('visibilitychange', onVis)
     return () => {
-      window.removeEventListener('pointerdown', onGesture)
-      window.removeEventListener('keydown', onGesture)
       document.removeEventListener('visibilitychange', onVis)
     }
   }, [chronicle.settings])

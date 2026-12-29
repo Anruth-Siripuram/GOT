@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { X, Volume2, Sparkles, RotateCcw, BookOpen } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { X, Sparkles, RotateCcw, BookOpen } from 'lucide-react'
 import { useRealm } from '../../systems/RealmContext'
 import { GREAT_HOUSES } from '../../data/houses'
 
@@ -32,27 +32,6 @@ function ToggleRow({ label, desc, checked, onChange }) {
   )
 }
 
-function BusSliderRow({ label, value, onChange }) {
-  return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--parchment)' }}>
-      <span style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-heading)', letterSpacing: '0.16em' }}>
-        <span>{label}</span>
-        <strong style={{ color: 'var(--gold-bright)' }}>{Math.round(value * 100)}%</strong>
-      </span>
-      <input
-        type="range"
-        min={0}
-        max={1}
-        step={0.05}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        style={{ width: '100%', accentColor: '#c9a84c' }}
-        aria-label={`${label} volume`}
-      />
-    </label>
-  )
-}
-
 export default function SettingsModal() {
   const {
     settingsOpen,
@@ -64,23 +43,6 @@ export default function SettingsModal() {
     resetChronicle,
   } = useRealm()
   const [confirmReset, setConfirmReset] = useState(false)
-  const [localBus, setLocalBus] = useState(null)
-  const settingsDebounceRef = useRef(null)
-
-  useEffect(() => {
-    return () => {
-      if (settingsDebounceRef.current) clearTimeout(settingsDebounceRef.current)
-    }
-  }, [])
-
-  // RS-S-22: Debounce continuous settings writes (e.g. slider drags) by 150ms
-  const debouncedUpdateSettings = (patch) => {
-    if (settingsDebounceRef.current) clearTimeout(settingsDebounceRef.current)
-    settingsDebounceRef.current = setTimeout(() => {
-      settingsDebounceRef.current = null
-      updateSettings(patch)
-    }, 150)
-  }
 
   useEffect(() => {
     if (!settingsOpen) return
@@ -94,12 +56,6 @@ export default function SettingsModal() {
   if (!settingsOpen) return null
 
   const s = chronicle.settings
-  const bus = localBus || s.busVolumes || { music: 0.72, ambience: 0.55, sfx: 0.78 }
-  const updateBus = (key, val) => {
-    const nextBus = { ...bus, [key]: val }
-    setLocalBus(nextBus)
-    debouncedUpdateSettings({ busVolumes: nextBus })
-  }
 
   return (
     <div className="realm-modal-backdrop" onClick={() => setSettingsOpen(false)}>
@@ -122,37 +78,10 @@ export default function SettingsModal() {
 
         <ToggleRow
           label="Master Sound"
-          desc="Original procedural Web Audio effects (no copyrighted tracks)."
+          desc="Subtle interactive UI clicks and chimes (map ambience and music tracks disabled)."
           checked={s.sound}
           onChange={(v) => updateSettings({ sound: v })}
         />
-        <ToggleRow
-          label="Original Era Soundtrack (Music)"
-          desc="Original modal themes that crossfade smoothly across historical eras."
-          checked={s.music !== false}
-          onChange={(v) => updateSettings({ music: v, sound: v ? true : s.sound })}
-        />
-        <ToggleRow
-          label="Biome & Castle Ambience"
-          desc="Seamless regional wind, sea waves, hearth crackle, and northern snow."
-          checked={s.ambience}
-          onChange={(v) => updateSettings({ ambience: v, sound: v ? true : s.sound })}
-        />
-
-        {/* Audio Bus Mixer Volume Controls */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: 12,
-            padding: '14px 0',
-            borderBottom: '1px solid rgba(201, 168, 76, 0.12)',
-          }}
-        >
-          <BusSliderRow label="MUSIC BUS" value={bus.music ?? 0.72} onChange={(v) => updateBus('music', v)} />
-          <BusSliderRow label="AMBIENCE BUS" value={bus.ambience ?? 0.55} onChange={(v) => updateBus('ambience', v)} />
-          <BusSliderRow label="SFX BUS" value={bus.sfx ?? 0.78} onChange={(v) => updateBus('sfx', v)} />
-        </div>
         <ToggleRow
           label="UI & Transition Sounds"
           desc="Parchment rustle, steel chimes, and raven calls."
@@ -355,9 +284,6 @@ export default function SettingsModal() {
           )}
         </div>
 
-        <p style={{ marginTop: 16, fontSize: 12, color: 'var(--ash-dim)', display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Volume2 size={12} /> Optional custom audio files may also be placed in <code>public/audio/</code> for future use.
-        </p>
       </div>
     </div>
   )

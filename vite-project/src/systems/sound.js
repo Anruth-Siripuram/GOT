@@ -71,11 +71,7 @@ class WesterosAudioEngine {
         busVolumes: this.settings.busVolumes,
       })
     }
-    if (!this.settings.sound || !this.settings.ambience) {
-      this.stopAmbience()
-    } else if (this.settings.sound && this.settings.ambience && !this.ambienceActive) {
-      this.startAmbience()
-    }
+    this.stopAmbience()
   }
 
   ensureContext() {
@@ -249,47 +245,9 @@ class WesterosAudioEngine {
     })
   }
 
-  // Subtle low castle wind & hearth drone
+  // Ambient drone disabled (kept as safe no-op for compatibility)
   startAmbience() {
-    if (!this.settings.sound || !this.settings.ambience || this.ambienceActive) return
-    const ctx = this.ensureContext()
-    if (!ctx) return
-    try {
-      const osc1 = ctx.createOscillator()
-      const osc2 = ctx.createOscillator()
-      const lfo = ctx.createOscillator()
-      const lfoGain = ctx.createGain()
-      const master = ctx.createGain()
-      const filter = ctx.createBiquadFilter()
-
-      osc1.type = 'sine'
-      osc1.frequency.value = 55 // Low A1 drone
-      osc2.type = 'triangle'
-      osc2.frequency.value = 82.41 // E2 fifth
-
-      filter.type = 'lowpass'
-      filter.frequency.value = 180
-
-      lfo.type = 'sine'
-      lfo.frequency.value = 0.14
-      lfoGain.gain.value = 0.01
-
-      master.gain.value = 0.022
-
-      lfo.connect(lfoGain).connect(master.gain)
-      osc1.connect(filter)
-      osc2.connect(filter)
-      filter.connect(master).connect(ctx.destination)
-
-      osc1.start()
-      osc2.start()
-      lfo.start()
-
-      this.ambienceNodes = { osc1, osc2, lfo, master }
-      this.ambienceActive = true
-    } catch {
-      this.ambienceActive = false
-    }
+    this.stopAmbience()
   }
 
   stopAmbience() {

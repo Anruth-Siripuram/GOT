@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import { Map, ArrowLeft, RefreshCw, AlertTriangle, Globe, Crosshair, Layers, ChevronRight, X } from 'lucide-react'
 import { useRealm } from '../systems/RealmContext'
 import { soundEngine } from '../systems/sound'
-import { soundMixer } from '../systems/soundMixer'
 import { WORLD_CONTINENTS } from '../knownWorld/data/knownWorldGeography'
 import { KNOWN_WORLD_LOCATIONS, getLocationRevealSubtitle } from '../knownWorld/data/knownWorldLocations'
 import { DEFAULT_DISPLAY_SETTINGS } from '../knownWorld/engine/oceanAndAtmosphere'
@@ -394,56 +393,9 @@ export default function KnownWorld() {
     }
   }, [])
 
-  // P1 Audio Integration: Era music crossfade, biome/weather ambience & timelapse ANIMATION_RUNNING SFX
-  const lastSfxKeyRef = useRef(null)
+  // Ensure no background drone or ambient loop plays while exploring the 3D map
   useEffect(() => {
-    if (showOpening) return
-    if (historyState?.active && historyState?.currentEvent) {
-      const ev = historyState.currentEvent
-      soundMixer.playMusicForEra(ev.eraId)
-      const isDoom = ev.id?.startsWith('doom-')
-      const hasDragons = (ev.dragons?.length || 0) > 0
-      const hasBattle = (ev.battleMarkers?.length || 0) > 0
-      soundMixer.playAmbienceForContext({
-        weather: telemetry.weatherType,
-        regionId: ev.locationId,
-        isFire: isDoom,
-        isBattle: hasBattle,
-        isNight: lightingMode === 'night',
-      })
-      if (historyState.phase === 'ANIMATION_RUNNING') {
-        const sfxToken = `${ev.id}-anim`
-        if (lastSfxKeyRef.current !== sfxToken) {
-          lastSfxKeyRef.current = sfxToken
-          if (isDoom) soundMixer.playEventSfx('fire-whoosh')
-          else if (hasDragons) soundMixer.playEventSfx('dragon-roar')
-          else if (hasBattle) soundMixer.playEventSfx('horn')
-          else if ((ev.armies?.length || 0) > 0) soundMixer.playEventSfx('army-march')
-          else soundMixer.playEventSfx('throne-chime')
-        }
-      }
-    } else {
-      soundMixer.playAmbienceForContext({
-        weather: telemetry.weatherType,
-        regionId: selectedLocation?.id || null,
-        isNight: lightingMode === 'night',
-      })
-    }
-  }, [
-    showOpening,
-    historyState?.active,
-    historyState?.currentEvent,
-    historyState?.phase,
-    telemetry.weatherType,
-    selectedLocation?.id,
-    lightingMode,
-  ])
-
-  useEffect(() => {
-    return () => {
-      soundMixer.stopMusic(0.4)
-      soundMixer.stopAmbience(0.4)
-    }
+    soundEngine.stopAmbience?.()
   }, [])
 
   const tourActive = Boolean(tourState?.active)
