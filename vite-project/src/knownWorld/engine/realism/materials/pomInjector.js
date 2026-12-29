@@ -70,7 +70,7 @@ export function applyPomToMaterial(material, heightTexture, { steps = 16, depthS
           }
           float hFinal = texture2D(uPomHeightMap, curUv).r;
           float fade = 1.0 - smoothstep(uPomMaxDist * 0.65, uPomMaxDist, camDist);
-          return mix(1.0, 0.74 + hFinal * 0.32, fade);
+          return mix(1.0, 0.66 + hFinal * 0.38, fade);
         }`
       )
       .replace(

@@ -96,9 +96,9 @@ export function createCliffCrackBumpTexture(size = 256, seed = 7919) {
           }
         }
       }
-      const edge = Math.min(1, (f2 - f1) / 0.24)
+      const edge = Math.min(1, (f2 - f1) / 0.26)
       // Sharp dark fissures (low height) bordered by bright rock plates (high height)
-      const h = Math.round(Math.pow(edge, 0.55) * 255)
+      const h = Math.round(Math.pow(edge, 0.72) * 255)
       const idx = (y * size + x) * 4
       data[idx] = h
       data[idx + 1] = h

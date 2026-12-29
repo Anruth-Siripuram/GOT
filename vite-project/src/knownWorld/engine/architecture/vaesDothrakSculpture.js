@@ -8,7 +8,7 @@
 //   wooden watchtowers, ornamental hedges, animal pens & khalasar camps.
 
 import * as THREE from 'three'
-import { addPart, addSmokeColumn } from './architecturePrimitives'
+import { addPart, addSmokeColumn } from './architecturePrimitives.js'
 
 // Reusable Organic Variable-Radius Lofted Tube Mesh along a 3D CatmullRomCurve3
 // Enables sculpted equine necks, barrels, articulated limbs, flowing tails, and warrior anatomy.
@@ -48,7 +48,8 @@ export function createTaperedTubeGeometry(points, radiusFn, tubularSegs = 20, ra
       const b = (i + 1) * stride + j
       const c = (i + 1) * stride + (j + 1)
       const d = i * stride + (j + 1)
-      indices.push(a, b, d, b, c, d)
+      // Outward CCW winding: (d - a) x (b - a) = B x T = +N (ensures front-face normals & lighting face outward!)
+      indices.push(a, d, b, b, d, c)
     }
   }
 
@@ -132,10 +133,10 @@ function buildBronzeStallion(m, side, gateZ) {
   )
   addSubMesh(horse, torsoGeo, bronzeMain)
 
-  // Sculpted shoulder & haunch muscle reliefs + engraved Dothraki bronze breastcollar
-  addSubMesh(horse, new THREE.SphereGeometry(0.18, 12, 10), bronzeMain, s * 1.24, 0.96, gateZ, { scale: [1.15, 0.95, 0.88] })
-  addSubMesh(horse, new THREE.SphereGeometry(0.19, 12, 10), bronzeMain, s * 0.76, 1.44, gateZ, { scale: [1.05, 1.1, 0.94] })
-  addSubMesh(horse, new THREE.TorusGeometry(0.19, 0.024, 6, 18), bronzePatina, s * 0.7, 1.5, gateZ, {
+  // Smoothly blended anatomical shoulder & haunch contours + engraved Dothraki bronze breastcollar
+  addSubMesh(horse, new THREE.SphereGeometry(0.165, 14, 12), bronzeMain, s * 1.24, 0.96, gateZ, { scale: [1.18, 0.88, 0.76] })
+  addSubMesh(horse, new THREE.SphereGeometry(0.175, 14, 12), bronzeMain, s * 0.76, 1.44, gateZ, { scale: [1.08, 1.04, 0.8] })
+  addSubMesh(horse, new THREE.TorusGeometry(0.195, 0.022, 7, 20), bronzePatina, s * 0.7, 1.5, gateZ, {
     ry: Math.PI / 2,
     rx: 0.42 * s,
     noShadow: true,

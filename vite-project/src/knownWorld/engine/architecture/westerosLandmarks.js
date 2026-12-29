@@ -16,8 +16,41 @@ import {
   addBannerAndTorch,
   addSmokeColumn,
   addClockworkArmillary,
-} from './architecturePrimitives'
-import { addBrokenTower, addCollapsedArch, addRubbleField, addOvergrownVines } from './ruinGenerator'
+  addArchedStoneBridge,
+  addFlyingButtressRing,
+  addRibbedDome,
+  addCoveredSkyBridge,
+  addSuspensionBridge,
+  addTimberSwitchbackStairs,
+  addColonnadePavilion,
+  addBeaconLightBeam,
+  createSculptedFoundationGeometry,
+} from './architecturePrimitives.js'
+import { addBrokenTower, addCollapsedArch, addRubbleField, addOvergrownVines } from './ruinGenerator.js'
+
+// Sculpted multi-ridge alpine or volcanic peak massif (eliminates primitive 7-sided cones on Dragonstone & Eyrie!)
+function createSculptedMountainCragGeometry(radius, height, seed = 1.0, flatTop = false) {
+  const topR = flatTop ? radius * 0.28 : radius * 0.06
+  const geo = new THREE.CylinderGeometry(topR, radius * 1.15, height, 18, 6)
+  const pos = geo.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)
+    const y = pos.getY(i)
+    const z = pos.getZ(i)
+    const r = Math.hypot(x, z)
+    if (r < 0.01) continue
+    const a = Math.atan2(z, x)
+    const hNorm = (y + height * 0.5) / height
+    const ridge =
+      Math.sin(a * 5 + seed) * 0.16 +
+      Math.cos(a * 8 - seed * 1.5) * 0.09 +
+      Math.sin(a * 12 + y * 4.5) * 0.045
+    const s = 1 + ridge * (1 - hNorm * 0.35)
+    pos.setXYZ(i, x * s, y, z * s)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
 
 export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = null) {
   const g = new THREE.Group()
@@ -26,9 +59,9 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
   switch (type) {
     case 'winterfell': {
       addMechanicalBase(g, m, 1.56, m.granite)
-      // Double concentric crenellated granite curtain walls with moat & Hunter's Gate
-      addCrenellatedWall(g, m, 0, 0.24, -0.94, 1.96, 0.28, 0.12, m.granite, 0.12, 0)
-      addCrenellatedWall(g, m, 0, 0.24, 0.94, 1.96, 0.28, 0.12, m.granite, 0.12, 0)
+      // Double concentric crenellated granite curtain walls with moat, braziers & Hunter's Gate
+      addCrenellatedWall(g, m, 0, 0.24, -0.94, 1.96, 0.28, 0.12, m.granite, 0.12, 0, { braziers: true })
+      addCrenellatedWall(g, m, 0, 0.24, 0.94, 1.96, 0.28, 0.12, m.granite, 0.12, 0, { braziers: true })
       addCrenellatedWall(g, m, -0.94, 0.24, 0, 1.88, 0.28, 0.12, m.granite, 0.14, Math.PI / 2)
       addCrenellatedWall(g, m, 0.94, 0.24, 0, 1.88, 0.28, 0.12, m.granite, 0.14, Math.PI / 2)
       // Taller inner curtain wall enclosing inner bailey
@@ -40,27 +73,47 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
       addGatehouse(g, m, 0, 0.24, 0.96, m.darkStone, 0.28, { drawbridge: true })
       // 4 snow-capped outer corner towers
       ;[[-0.94, -0.94], [0.94, -0.94], [-0.94, 0.94], [0.94, 0.94]].forEach(([cx, cz], i) => {
-        addDetailedTower(g, m, cx, 0.14, cz, 0.15, 0.56, m.granite, 'snow', 0.32 + i * 0.04)
+        addDetailedTower(g, m, cx, 0.14, cz, 0.15, 0.58, m.granite, 'snow', 0.32 + i * 0.04)
       })
-      // Great Keep, Great Hall, Bell Tower & First Keep
-      addMedievalHall(g, m, -0.22, 0.14, -0.08, 0.5, 0.62, 0.56, m.granite, m.snow, 0.44, { chimney: true })
-      addMedievalHall(g, m, -0.24, 0.14, 0.42, 0.54, 0.32, 0.28, m.darkStone, m.roofSlate, 0.4)
-      addDetailedTower(g, m, 0.26, 0.14, 0.18, 0.16, 0.96, m.darkStone, 'slate', 0.52, { twist: -0.8 })
+      // Great Keep, Great Hall with portico, Bell Tower (linked by covered sky-bridge!), Library Tower & First Keep
+      addMedievalHall(g, m, -0.22, 0.14, -0.08, 0.54, 0.68, 0.6, m.granite, m.snow, 0.44, { chimney: true, portico: true })
+      addMedievalHall(g, m, -0.24, 0.14, 0.42, 0.56, 0.36, 0.3, m.darkStone, m.roofSlate, 0.4, { chimney: true })
+      addDetailedTower(g, m, 0.26, 0.14, 0.18, 0.165, 1.06, m.darkStone, 'slate', 0.52, { twist: -0.8 })
+      addDetailedTower(g, m, -0.52, 0.14, -0.36, 0.135, 0.86, m.granite, 'snow', 0.5) // First Keep
+      addDetailedTower(g, m, 0.06, 0.14, -0.44, 0.125, 0.78, m.darkStone, 'slate', 0.52) // Library Tower
+      addCoveredSkyBridge(g, m, -0.04, 0.68, 0.06, 0.22, 0.74, 0.16, m.granite, m.snow, 0.56)
+      addCoveredSkyBridge(g, m, -0.28, 0.58, -0.24, -0.48, 0.62, -0.34, m.granite, m.snow, 0.58)
+      // Maester's Turret with bronze rookery cage dome
+      addDetailedTower(g, m, 0.32, 0.14, -0.44, 0.11, 0.7, m.granite, 'copper-dome', 0.5)
       // Broken Tower (leaning scarred stone cylinder)
       addDetailedTower(g, m, -0.46, 0.14, 0.36, 0.12, 0.66, m.darkStone, 'ruined', 0.54, { rz: 0.09, noWindows: true })
-      // Heated Glass Gardens & steaming hot-spring pool
-      addPart(g, new THREE.BoxGeometry(0.38, 0.18, 0.24), m.glass, -0.74, 0.22, -0.34, 0.58, { detailLevel: 'fine' })
-      addPart(g, new THREE.CylinderGeometry(0.18, 0.2, 0.05, 10), m.water, 0.72, 0.15, 0.36, 0.56, { detailLevel: 'fine' })
-      // Godswood enclosure + ancient gnarled crimson Heart Tree
-      addPart(g, new THREE.CylinderGeometry(0.28, 0.32, 0.06, 12), m.greenery, 0.34, 0.14, -0.32, 0.48)
-      addWeirwoodTree(g, m, 0.34, 0.17, -0.32, 1.05, 0.62)
+      // Ribbed Heated Glass Gardens (with dark iron structural arch ribs!) & steaming hot-spring pool
+      addPart(g, new THREE.BoxGeometry(0.42, 0.2, 0.28), m.glass, -0.74, 0.22, -0.34, 0.58, { detailLevel: 'fine' })
+      addPart(g, new THREE.CylinderGeometry(0.14, 0.14, 0.42, 12, 1, false, 0, Math.PI), m.glass, -0.74, 0.32, -0.34, 0.6, {
+        rz: Math.PI / 2,
+        detailLevel: 'fine',
+        noShadow: true,
+      })
+      for (const ribOff of [-0.14, 0, 0.14]) {
+        addPart(g, new THREE.TorusGeometry(0.142, 0.012, 5, 12, Math.PI), m.iron, -0.74 + ribOff, 0.32, -0.34, 0.62, {
+          ry: Math.PI / 2,
+          detailLevel: 'fine',
+          noShadow: true,
+        })
+      }
+      addPart(g, new THREE.CylinderGeometry(0.2, 0.22, 0.05, 12), m.water, 0.72, 0.15, 0.36, 0.56, { detailLevel: 'fine' })
+      // Godswood enclosure + ancient gnarled branching crimson Heart Tree
+      addPart(g, new THREE.CylinderGeometry(0.32, 0.36, 0.06, 12), m.greenery, 0.34, 0.14, -0.32, 0.48)
+      addWeirwoodTree(g, m, 0.34, 0.17, -0.32, 1.12, 0.62)
       // Winter Town snow-roofed cottages outside south gate
       addCityDistrict(
         g,
         m,
         [
-          [-0.58, 0.14, 1.18, 0.2, 0.14, 0.16],
-          [0.54, 0.14, 1.2, 0.22, 0.14, 0.18],
+          [-0.64, 0.14, 1.22, 0.22, 0.15, 0.18],
+          [-0.36, 0.14, 1.28, 0.18, 0.13, 0.16],
+          [0.54, 0.14, 1.22, 0.22, 0.15, 0.18],
+          [0.8, 0.14, 1.18, 0.18, 0.13, 0.16],
         ],
         m.timber,
         m.snow,
@@ -150,38 +203,53 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
 
       // 5. VISENYA'S HILL & GREAT SEPT OF BAELOR (161 - 171 AC, destroyed 303 AC TV)
       mark = g.children.length
-      addPart(g, new THREE.CylinderGeometry(0.46, 0.6, 0.24, 12), m.sandstone, -0.84, 0.36, 0.22, 0.18)
-      addPart(g, new THREE.CylinderGeometry(0.36, 0.42, 0.26, 7), m.paleMarble, -0.84, 0.58, 0.22, 0.38, { twist: 0.7 })
-      addPart(g, new THREE.SphereGeometry(0.31, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), m.goldStone, -0.84, 0.72, 0.22, 0.52)
+      addPart(g, createSculptedFoundationGeometry(0.5, 0.66, 0.26, 16, 3.4), m.sandstone, -0.84, 0.36, 0.22, 0.18)
+      // Grand stepped white marble plaza & ceremonial staircase
+      addPart(g, new THREE.CylinderGeometry(0.44, 0.48, 0.08, 7), m.paleMarble, -0.84, 0.48, 0.22, 0.28)
+      addPart(g, new THREE.CylinderGeometry(0.36, 0.42, 0.28, 7), m.paleMarble, -0.84, 0.62, 0.22, 0.38, { twist: 0.7 })
+      addFlyingButtressRing(g, m, -0.84, 0.48, 0.22, 0.36, 0.34, 7, m.paleMarble, 0.44)
+      addRibbedDome(g, m, -0.84, 0.76, 0.22, 0.32, m.goldStone, m.brassGear, 0.52, { ribs: 8 })
       for (let s = 0; s < 7; s++) {
         const a = (s / 7) * Math.PI * 2
-        addDetailedTower(g, m, -0.84 + Math.cos(a) * 0.35, 0.48, 0.22 + Math.sin(a) * 0.35, 0.042, 0.5, m.paleMarble, 'gold-dome', 0.56, { noWindows: true })
+        addDetailedTower(g, m, -0.84 + Math.cos(a) * 0.37, 0.48, 0.22 + Math.sin(a) * 0.37, 0.044, 0.54, m.paleMarble, 'gold-dome', 0.56, { noWindows: true })
       }
       tagAdded(mark, 'kl-great-sept')
 
       // 6. RHAENYS'S HILL & THE DRAGONPIT (50 - 56 AC, shattered 130 AC)
       mark = g.children.length
-      addPart(g, new THREE.CylinderGeometry(0.48, 0.62, 0.24, 12), m.sandstone, -0.18, 0.36, -0.94, 0.18)
-      addPart(g, new THREE.CylinderGeometry(0.36, 0.42, 0.28, 14), m.darkStone, -0.18, 0.58, -0.94, 0.38)
-      addPart(g, new THREE.TorusGeometry(0.34, 0.06, 6, 18), m.obsidian, -0.18, 0.72, -0.94, 0.52, { rx: Math.PI / 2 })
-      addPart(g, new THREE.ConeGeometry(0.28, 0.18, 10, 1, true), m.obsidian, -0.18, 0.78, -0.94, 0.58, { rz: 0.08, detailLevel: 'fine' })
+      addPart(g, createSculptedFoundationGeometry(0.5, 0.66, 0.26, 16, 5.7), m.sandstone, -0.18, 0.36, -0.94, 0.18)
+      addPart(g, new THREE.CylinderGeometry(0.36, 0.42, 0.28, 16), m.darkStone, -0.18, 0.58, -0.94, 0.38)
+      addFlyingButtressRing(g, m, -0.18, 0.46, -0.94, 0.35, 0.28, 6, m.obsidian, 0.44)
+      addPart(g, new THREE.TorusGeometry(0.34, 0.06, 8, 22), m.obsidian, -0.18, 0.72, -0.94, 0.52, { rx: Math.PI / 2 })
+      addPart(g, new THREE.ConeGeometry(0.28, 0.18, 12, 1, true), m.obsidian, -0.18, 0.78, -0.94, 0.58, { rz: 0.08, detailLevel: 'fine' })
       tagAdded(mark, 'kl-dragonpit')
 
       // 7. AEGON'S HIGH HILL & THE RED KEEP (35 - 45 AC, replacing Aegonfort)
       mark = g.children.length
-      addPart(g, new THREE.CylinderGeometry(0.62, 0.8, 0.48, 10), m.redStone, 0.96, 0.42, 0.14, 0.22)
-      addCrenellatedWall(g, m, 0.96, 0.72, 0.56, 0.88, 0.22, 0.09, m.redStone, 0.34, 0)
-      addCrenellatedWall(g, m, 0.96, 0.72, -0.28, 0.88, 0.22, 0.09, m.redStone, 0.34, 0)
-      addGatehouse(g, m, 0.52, 0.68, 0.14, m.redStone, 0.38, { scale: 0.65, ry: -Math.PI / 2 })
-      addMedievalHall(g, m, 0.98, 0.64, 0.14, 0.44, 0.46, 0.42, m.redStone, m.roofSlate, 0.44, { chimney: true })
-      addPart(g, new THREE.BoxGeometry(0.26, 0.38, 0.26), m.redStone, 1.18, 0.84, -0.02, 0.5)
-      ;[[-0.28, -0.26, 0.78], [0.28, -0.26, 0.86], [-0.28, 0.26, 0.74], [0.28, 0.26, 0.72]].forEach(([tx, tz, th], idx) => {
-        const body = idx === 3 ? m.paleMarble : m.redStone
-        addDetailedTower(g, m, 0.96 + tx, 0.62, 0.14 + tz, 0.078, th, body, 'slate', 0.56 + idx * 0.03)
+      addPart(g, createSculptedFoundationGeometry(0.66, 0.88, 0.52, 18, 8.2), m.redStone, 0.96, 0.42, 0.14, 0.22)
+      addCrenellatedWall(g, m, 0.96, 0.72, 0.56, 0.88, 0.24, 0.09, m.redStone, 0.34, 0, { braziers: true })
+      addCrenellatedWall(g, m, 0.96, 0.72, -0.28, 0.88, 0.24, 0.09, m.redStone, 0.34, 0, { braziers: true })
+      addGatehouse(g, m, 0.52, 0.68, 0.14, m.redStone, 0.38, { scale: 0.68, ry: -Math.PI / 2, drawbridge: true })
+      // Throne Room Great Hall with gothic portico, flying buttresses & Maegor's Holdfast via covered sky-bridge
+      addMedievalHall(g, m, 0.98, 0.64, 0.14, 0.48, 0.52, 0.46, m.redStone, m.roofSlate, 0.44, { chimney: true, portico: true })
+      addPart(g, new THREE.BoxGeometry(0.3, 0.46, 0.3), m.redStone, 1.24, 0.88, -0.04, 0.5)
+      addCoveredSkyBridge(g, m, 1.04, 0.94, 0.06, 1.2, 0.98, -0.02, m.redStone, m.roofSlate, 0.54)
+      // All 7 iconic slender crimson drum towers of the Red Keep (+ White Sword Tower!)
+      ;[
+        [-0.3, -0.28, 0.86, false],
+        [0.28, -0.28, 0.96, false],
+        [-0.3, 0.28, 0.8, false],
+        [0.28, 0.28, 0.82, true], // White Sword Tower
+        [0.0, -0.34, 0.92, false], // Tower of the Hand
+        [0.42, 0.0, 0.78, false], // Seaward cliff bastion tower
+        [-0.08, 0.34, 0.72, false], // Maidenvault tower
+      ].forEach(([tx, tz, th, isWhite], idx) => {
+        const body = isWhite ? m.paleMarble : m.redStone
+        addDetailedTower(g, m, 0.96 + tx, 0.62, 0.14 + tz, 0.078, th, body, 'slate', 0.54 + idx * 0.025)
       })
-      addPart(g, new THREE.SphereGeometry(0.11, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), m.goldStone, 0.76, 0.78, 0.34, 0.64, { detailLevel: 'fine' })
-      addWeirwoodTree(g, m, 1.24, 0.64, 0.34, 0.55, 0.66)
-      extraMaterials.push(addBannerAndTorch(g, m, 0.96, 1.38, 0.14, 'lannister'))
+      addRibbedDome(g, m, 0.76, 0.78, 0.34, 0.12, m.goldStone, m.brassGear, 0.64, { ribs: 6 })
+      addWeirwoodTree(g, m, 1.24, 0.64, 0.34, 0.62, 0.66)
+      extraMaterials.push(addBannerAndTorch(g, m, 0.96, 1.48, 0.14, 'lannister'))
       tagAdded(mark, 'kl-red-keep')
       return g
     }
@@ -200,35 +268,38 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
     }
 
     case 'dragonstone': {
-      addMechanicalBase(g, m, 1.44, m.obsidian)
-      // Jagged volcanic basalt cliffs & Dragonmont smoking caldera
-      addPart(g, new THREE.ConeGeometry(1.28, 0.88, 7), m.obsidian, 0, 0.44, 0, 0.08)
-      addPart(g, new THREE.SphereGeometry(0.13, 8, 6), m.lava, 0.36, 0.48, 0.46, 0.72, { isTorch: true, noShadow: true })
-      addSmokeColumn(g, m, 0.36, 0.54, 0.46)
+      addMechanicalBase(g, m, 1.48, m.obsidian)
+      // Sculpted jagged volcanic basalt sea-cliffs & smoking Dragonmont caldera peak
+      addPart(g, createSculptedMountainCragGeometry(1.18, 0.92, 2.3, true), m.obsidian, 0, 0.44, 0, 0.08)
+      addPart(g, createSculptedMountainCragGeometry(0.56, 0.96, 5.1, false), m.obsidian, 0.52, 0.56, 0.48, 0.12)
+      addPart(g, new THREE.CylinderGeometry(0.12, 0.09, 0.05, 10), m.lava, 0.52, 0.94, 0.48, 0.72, { isTorch: true, noShadow: true })
+      addSmokeColumn(g, m, 0.52, 0.98, 0.48)
       if (eraState === 'outpost') {
-        // Pre-114 BC western Valyrian Freehold outpost before House Targaryen's exodus
         addHarborComplex(g, m, -0.82, 0.13, 0.82, 0.74, 0.28, 1)
         addDetailedTower(g, m, 0, 0.46, 0, 0.26, 0.62, m.obsidian, 'valyrian-horn', 0.36)
         addDetailedTower(g, m, -0.32, 0.44, -0.2, 0.09, 0.54, m.obsidian, 'valyrian-horn', 0.48)
         return g
       }
-      addHarborComplex(g, m, -0.82, 0.13, 0.82, 0.96, 0.34, 2)
-      // Iconic curved basalt stone bridge spanning the chasm
-      addPart(g, new THREE.BoxGeometry(1.06, 0.12, 0.18), m.darkStone, -0.84, 0.42, 0.28, 0.24, { ry: 0.38, rz: 0.28 })
-      // Central Stone Drum keep + curved dragon-horned basalt spires (Sea Dragon & Windwyrm)
-      addDetailedTower(g, m, 0, 0.46, 0, 0.32, 0.76, m.obsidian, 'ruined', 0.36)
-      ;[[-0.4, -0.24, 0.88], [0.42, -0.18, 0.96], [0.1, 0.38, 0.78], [-0.24, 0.32, 0.82]].forEach(([sx, sz, sh], idx) => {
-        addDetailedTower(g, m, sx, 0.44, sz, 0.11, sh * 0.75, m.obsidian, 'valyrian-horn', 0.48 + idx * 0.06, { twist: -0.7 })
+      addHarborComplex(g, m, -0.82, 0.13, 0.82, 0.98, 0.34, 2)
+      // Iconic arched basalt stone dragon-bridge spanning the chasm with cast-shadow parapets & braziers!
+      addArchedStoneBridge(g, m, -0.78, 0.14, 0.28, 1.12, 0.22, 0.34, m.obsidian, 0.24, { ry: 0.38, arches: 3 })
+      // Central Stone Drum keep + flying dragon-wing obsidian buttresses + Painted Table ribbed dome + horned dragon towers
+      addFlyingButtressRing(g, m, 0, 0.52, 0, 0.36, 0.62, 6, m.obsidian, 0.32)
+      addDetailedTower(g, m, 0, 0.46, 0, 0.34, 0.82, m.obsidian, 'battlement', 0.36)
+      addRibbedDome(g, m, 0, 1.32, 0, 0.23, m.obsidian, m.brassGear, 0.56, { ribs: 6 })
+      ;[[-0.44, -0.24, 0.96], [0.44, -0.18, 1.04], [0.1, 0.38, 0.86], [-0.26, 0.32, 0.9]].forEach(([sx, sz, sh], idx) => {
+        addDetailedTower(g, m, sx, 0.44, sz, 0.118, sh * 0.8, m.obsidian, 'valyrian-horn', 0.48 + idx * 0.06, { twist: -0.7 })
       })
-      extraMaterials.push(addBannerAndTorch(g, m, 0, 1.24, 0, 'targaryen'))
+      extraMaterials.push(addBannerAndTorch(g, m, 0, 1.62, 0, 'targaryen'))
       return g
     }
 
     case 'eyrie': {
-      addMechanicalBase(g, m, 1.48, m.granite)
-      // Towering Giant's Lance peak + stepped Waycastles (Stone, Snow, Sky) on switchback slope
-      addPart(g, new THREE.ConeGeometry(1.18, 1.66, 7), m.granite, 0, 0.82, 0, 0.08)
-      addPart(g, new THREE.ConeGeometry(0.76, 0.56, 7), m.snow, 0, 1.36, 0, 0.22)
+      addMechanicalBase(g, m, 1.5, m.granite)
+      // Sculpted jagged alpine Giant's Lance massif + snowy crag shoulders (NO primitive 7-sided cone!)
+      addPart(g, createSculptedMountainCragGeometry(1.16, 1.68, 4.4, true), m.granite, 0, 0.82, 0, 0.08)
+      addPart(g, createSculptedMountainCragGeometry(0.76, 0.62, 6.2, true), m.snow, 0, 1.38, 0, 0.22)
+      addPart(g, createSculptedMountainCragGeometry(0.56, 1.08, 1.9, false), m.granite, 0.62, 0.52, -0.44, 0.14)
       // GATES OF THE MOON fortress nested at the foot of Giant's Lance (local -0.92, 0.58)
       addCrenellatedWall(g, m, -0.92, 0.24, 0.82, 0.66, 0.22, 0.08, m.granite, 0.18, 0)
       addMedievalHall(g, m, -0.92, 0.14, 0.58, 0.38, 0.34, 0.34, m.granite, m.roofSlate, 0.24)
@@ -238,14 +309,19 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
       addPart(g, new THREE.BoxGeometry(0.24, 0.14, 0.18), m.paleMarble, -0.34, 1.02, 0.48, 0.34, { detailLevel: 'fine' })
       // Jutting Sky Cells balcony overhang
       addPart(g, new THREE.BoxGeometry(0.26, 0.14, 0.34), m.paleMarble, 0.36, 1.46, 0.22, 0.46, { detailLevel: 'fine' })
-      // Crescent Chamber & 7 slender pale-marble alpine towers with blue-slate spires
-      addPart(g, new THREE.CylinderGeometry(0.36, 0.42, 0.36, 8), m.paleMarble, 0, 1.62, 0, 0.4)
+      // Crescent Chamber & 7 slender pale-marble alpine towers linked by covered sky-bridges
+      addPart(g, new THREE.CylinderGeometry(0.38, 0.44, 0.36, 8), m.paleMarble, 0, 1.62, 0, 0.4)
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2
-        addDetailedTower(g, m, Math.cos(a) * 0.27, 1.62, Math.sin(a) * 0.27, 0.056, 0.66, m.paleMarble, 'slate', 0.54)
+        const tx = Math.cos(a) * 0.28
+        const tz = Math.sin(a) * 0.28
+        addDetailedTower(g, m, tx, 1.62, tz, 0.058, 0.7, m.paleMarble, 'slate', 0.54)
+        if (i % 2 === 0) {
+          addCoveredSkyBridge(g, m, tx, 2.02, tz, 0, 2.08, 0, m.paleMarble, m.roofSlate, 0.58)
+        }
       }
-      addDetailedTower(g, m, 0, 1.72, 0, 0.085, 0.88, m.paleMarble, 'slate', 0.64)
-      extraMaterials.push(addBannerAndTorch(g, m, 0, 2.74, 0, 'arryn'))
+      addDetailedTower(g, m, 0, 1.72, 0, 0.09, 0.92, m.paleMarble, 'slate', 0.64)
+      extraMaterials.push(addBannerAndTorch(g, m, 0, 2.82, 0, 'arryn'))
       return g
     }
 
@@ -306,9 +382,9 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
       addMedievalHall(g, m, -0.56, 0.84, 0.1, 0.4, 0.42, 0.38, m.darkStone, m.roofSlate, 0.4)
       addDetailedTower(g, m, 0.52, 0.74, -0.16, 0.15, 0.62, m.darkStone, 'ruined', 0.46)
       addDetailedTower(g, m, 0.08, 0.64, 0.52, 0.14, 0.46, m.darkStone, 'slate', 0.5)
-      // Swaying rope & timber bridges spanning sea chasms
-      addPart(g, new THREE.BoxGeometry(1.1, 0.045, 0.08), m.timber, -0.02, 0.86, -0.02, 0.64, { ry: 0.24 })
-      addPart(g, new THREE.BoxGeometry(0.82, 0.045, 0.08), m.timber, -0.22, 0.78, 0.31, 0.68, { ry: -0.62 })
+      // Swaying catenary rope & timber suspension bridges spanning sea chasms
+      addSuspensionBridge(g, m, -0.46, 0.94, 0.06, 0.44, 0.86, -0.14, m.timber, 0.62)
+      addSuspensionBridge(g, m, -0.44, 0.88, 0.16, 0.06, 0.78, 0.48, m.timber, 0.66)
       // LORDSPORT stone harbor town & longship docks (local 0.42, 1.06)
       addHarborComplex(g, m, 0.28, 0.14, 1.06, 1.15, 0.36, 2)
       addCityDistrict(
@@ -352,13 +428,14 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
       addPart(g, new THREE.CylinderGeometry(1.1, 1.1, 0.24, 16), m.greenery, 0, 0.23, 0, 0.2)
       addPart(g, new THREE.CylinderGeometry(0.8, 0.86, 0.36, 14), m.paleMarble, 0, 0.4, 0, 0.32)
       addPart(g, new THREE.CylinderGeometry(0.68, 0.68, 0.38, 14), m.greenery, 0, 0.42, 0, 0.38)
-      // Fountain pool & slender gilded-roof marble towers
-      addPart(g, new THREE.CylinderGeometry(0.22, 0.24, 0.06, 12), m.water, 0.44, 0.38, 0.44, 0.5, { detailLevel: 'fine' })
+      // Fountain pool, open marble rose-garden colonnade pavilion & slender gilded-dome towers
+      addPart(g, new THREE.CylinderGeometry(0.24, 0.26, 0.06, 12), m.water, 0.44, 0.38, 0.44, 0.5, { detailLevel: 'fine' })
+      addColonnadePavilion(g, m, -0.46, 0.36, 0.42, 0.2, 0.24, 6, m.paleMarble, m.goldStone, 0.52)
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + 0.4
-        addDetailedTower(g, m, Math.cos(a) * 0.74, 0.32, Math.sin(a) * 0.74, 0.095, 0.68, m.paleMarble, 'gold-dome', 0.48)
+        addDetailedTower(g, m, Math.cos(a) * 0.74, 0.32, Math.sin(a) * 0.74, 0.098, 0.7, m.paleMarble, 'gold-dome', 0.48)
       }
-      addDetailedTower(g, m, 0, 0.46, 0, 0.28, 0.84, m.paleMarble, 'gold-dome', 0.56)
+      addDetailedTower(g, m, 0, 0.46, 0, 0.28, 0.86, m.paleMarble, 'gold-dome', 0.56)
       extraMaterials.push(addBannerAndTorch(g, m, 0, 1.62, 0, 'tyrell'))
       return g
     }
@@ -391,11 +468,11 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
       addCrenellatedWall(g, m, 1.38, 0.28, -0.24, 1.85, 0.28, 0.12, m.sandstone, 0.14, Math.PI / 2)
       addGatehouse(g, m, -0.08, 0.24, -1.5, m.sandstone, 0.22, { scale: 0.85, ry: Math.PI })
 
-      // Quill and Tankard River Island mid-stream in the Honeywine + Arched Stone Bridges
+      // Quill and Tankard River Island mid-stream in the Honeywine + Vaulted Arched Stone Bridges with Lanterns!
       addPart(g, new THREE.CylinderGeometry(0.24, 0.28, 0.12, 10), m.sandstone, -0.22, 0.16, 0.1, 0.18)
       addMedievalHall(g, m, -0.22, 0.2, 0.1, 0.22, 0.16, 0.18, m.timber, m.terracotta, 0.32, { detailLevel: 'fine' })
-      addPart(g, new THREE.BoxGeometry(0.92, 0.1, 0.16), m.paleMarble, -0.22, 0.22, 0.1, 0.26, { ry: -0.34 })
-      addPart(g, new THREE.BoxGeometry(0.9, 0.1, 0.16), m.paleMarble, -0.62, 0.22, -0.74, 0.26, { ry: -0.34 })
+      addArchedStoneBridge(g, m, -0.22, 0.14, 0.1, 0.94, 0.18, 0.12, m.paleMarble, 0.26, { ry: -0.34, arches: 3 })
+      addArchedStoneBridge(g, m, -0.62, 0.14, -0.74, 0.92, 0.18, 0.12, m.paleMarble, 0.26, { ry: -0.34, arches: 3 })
 
       // Dense Stone-Paved Oldtown Merchant Markets, Guildhalls & Residential Quarters
       addCityDistrict(
@@ -420,30 +497,34 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
       // THE CITADEL OF THE MAESTERS (local -0.78, -0.76) — Spanning BOTH banks of the upper Honeywine!
       addPart(g, new THREE.BoxGeometry(0.56, 0.32, 0.78), m.sandstone, -0.96, 0.3, -0.76, 0.28)
       addPart(g, new THREE.BoxGeometry(0.44, 0.3, 0.68), m.paleMarble, -0.26, 0.3, -0.92, 0.3)
-      addPart(g, new THREE.SphereGeometry(0.28, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), m.terracotta, -0.96, 0.46, -0.76, 0.44)
+      addRibbedDome(g, m, -0.96, 0.46, -0.76, 0.28, m.terracotta, m.brassGear, 0.44, { ribs: 8 })
       addDetailedTower(g, m, -0.68, 0.3, -1.04, 0.11, 0.68, m.paleMarble, 'gold-dome', 0.48)
       addDetailedTower(g, m, -1.16, 0.3, -0.52, 0.1, 0.64, m.granite, 'slate', 0.52) // Ravenry Tower
-      addClockworkArmillary(g, m, -0.78, 0.86, -0.76, 0.28, 0.64)
+      addClockworkArmillary(g, m, -0.78, 0.9, -0.76, 0.28, 0.64)
 
       // THE STARRY SEPT (local -0.74, 0.34) — Downstream grand black-and-white marble religious complex!
       addPart(g, new THREE.CylinderGeometry(0.42, 0.48, 0.16, 8), m.darkStone, -0.74, 0.2, 0.34, 0.26)
       addPart(g, new THREE.CylinderGeometry(0.32, 0.36, 0.34, 8), m.paleMarble, -0.74, 0.42, 0.34, 0.36)
-      addPart(g, new THREE.SphereGeometry(0.28, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), m.darkStone, -0.74, 0.6, 0.34, 0.48)
+      addFlyingButtressRing(g, m, -0.74, 0.28, 0.34, 0.32, 0.32, 6, m.paleMarble, 0.42)
+      addRibbedDome(g, m, -0.74, 0.6, 0.34, 0.28, m.obsidian, m.brassGear, 0.48, { ribs: 8 })
       for (let t = 0; t < 4; t++) {
         const a = (t / 4) * Math.PI * 2 + Math.PI / 4
-        addDetailedTower(g, m, -0.74 + Math.cos(a) * 0.32, 0.28, 0.34 + Math.sin(a) * 0.32, 0.055, 0.54, m.paleMarble, 'slate', 0.54, { noWindows: true })
+        addDetailedTower(g, m, -0.74 + Math.cos(a) * 0.34, 0.28, 0.34 + Math.sin(a) * 0.34, 0.055, 0.56, m.paleMarble, 'slate', 0.54, { noWindows: true })
       }
 
-      // THE HIGHTOWER ON BATTLE ISLE (local 0.48, 0.78) — Fused black-stone base + 800ft stepped lighthouse!
+      // THE HIGHTOWER ON BATTLE ISLE (local 0.48, 0.78) — Fused black-stone base + 800ft stepped lighthouse
+      // crowned by blazing emerald-green / gold beacon & RuneCharted sweeping volumetric light beam!
       addPart(g, new THREE.CylinderGeometry(0.68, 0.74, 0.08, 12), m.water, 0.48, 0.135, 0.78, 0.06)
-      addPart(g, new THREE.BoxGeometry(0.86, 0.3, 0.86), m.obsidian, 0.48, 0.26, 0.78, 0.14) // Ancient fused black-stone labyrinth base
-      addPart(g, new THREE.BoxGeometry(0.64, 0.52, 0.64), m.paleMarble, 0.48, 0.64, 0.78, 0.28)
-      addPart(g, new THREE.CylinderGeometry(0.34, 0.4, 0.52, 12), m.paleMarble, 0.48, 1.14, 0.78, 0.42, { twist: 0.45 })
-      addPart(g, new THREE.CylinderGeometry(0.24, 0.29, 0.5, 12), m.paleMarble, 0.48, 1.62, 0.78, 0.54, { twist: -0.45 })
-      addDetailedTower(g, m, 0.48, 1.86, 0.78, 0.15, 0.44, m.paleMarble, 'ruined', 0.66)
-      addPart(g, new THREE.SphereGeometry(0.16, 10, 8), m.beacon, 0.48, 2.38, 0.78, 0.78, { isTorch: true, noShadow: true })
-      extraMaterials.push(addBannerAndTorch(g, m, 0.48, 2.52, 0.78, 'hightower'))
-      addSmokeColumn(g, m, 0.48, 2.48, 0.78)
+      addPart(g, new THREE.BoxGeometry(0.88, 0.32, 0.88), m.obsidian, 0.48, 0.26, 0.78, 0.14) // Ancient fused black-stone labyrinth base
+      addPart(g, new THREE.BoxGeometry(0.66, 0.52, 0.66), m.paleMarble, 0.48, 0.64, 0.78, 0.28)
+      addFlyingButtressRing(g, m, 0.48, 0.42, 0.78, 0.36, 0.46, 4, m.paleMarble, 0.34)
+      addPart(g, new THREE.CylinderGeometry(0.34, 0.42, 0.54, 12), m.paleMarble, 0.48, 1.14, 0.78, 0.42, { twist: 0.45 })
+      addPart(g, new THREE.CylinderGeometry(0.24, 0.3, 0.52, 12), m.paleMarble, 0.48, 1.62, 0.78, 0.54, { twist: -0.45 })
+      addDetailedTower(g, m, 0.48, 1.86, 0.78, 0.155, 0.46, m.paleMarble, 'battlement', 0.66)
+      addPart(g, new THREE.SphereGeometry(0.17, 10, 8), m.emeraldBeacon, 0.48, 2.42, 0.78, 0.78, { isTorch: true, noShadow: true })
+      extraMaterials.push(addBeaconLightBeam(g, m, 0.48, 2.44, 0.78, '#52f2a8', 2.8, 0.52, 0.82, { spinSpeed: 0.24, opacity: 0.22 }))
+      extraMaterials.push(addBannerAndTorch(g, m, 0.48, 2.58, 0.78, 'hightower'))
+      addSmokeColumn(g, m, 0.48, 2.52, 0.78)
       return g
     }
 
@@ -529,12 +610,12 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
     case 'twins': {
       addMechanicalBase(g, m, 1.44, m.granite)
       addPart(g, new THREE.BoxGeometry(0.46, 0.08, 1.8), m.water, 0, 0.14, 0, 0.06)
-      // Fortified arched bridge + central Water Tower + identical Twin Keeps
-      addPart(g, new THREE.BoxGeometry(1.68, 0.24, 0.32), m.granite, 0, 0.34, 0, 0.22)
-      addCrenellatedWall(g, m, 0, 0.46, 0.15, 1.56, 0.1, 0.06, m.darkStone, 0.34, 0)
-      addMedievalHall(g, m, -0.82, 0.14, 0, 0.5, 0.68, 0.58, m.darkStone, m.roofSlate, 0.38)
-      addMedievalHall(g, m, 0.82, 0.14, 0, 0.5, 0.68, 0.58, m.darkStone, m.roofSlate, 0.4)
-      addDetailedTower(g, m, 0, 0.42, 0, 0.16, 0.62, m.granite, 'slate', 0.56)
+      // Fortified multi-arch vaulted stone bridge + central Water Tower + identical Twin Keeps
+      addArchedStoneBridge(g, m, 0, 0.14, 0, 1.68, 0.34, 0.26, m.granite, 0.22, { arches: 3 })
+      addCrenellatedWall(g, m, 0, 0.48, 0.16, 1.56, 0.11, 0.06, m.darkStone, 0.34, 0)
+      addMedievalHall(g, m, -0.82, 0.14, 0, 0.52, 0.7, 0.6, m.darkStone, m.roofSlate, 0.38, { chimney: true })
+      addMedievalHall(g, m, 0.82, 0.14, 0, 0.52, 0.7, 0.6, m.darkStone, m.roofSlate, 0.4, { chimney: true })
+      addDetailedTower(g, m, 0, 0.44, 0, 0.17, 0.66, m.granite, 'slate', 0.56)
       extraMaterials.push(addBannerAndTorch(g, m, -0.82, 1.18, 0, 'frey'))
       return g
     }
@@ -635,46 +716,53 @@ export function buildWesterosArchitecture(loc, m, extraMaterials, eraState = nul
     }
 
     case 'wall': {
-      addPart(g, new THREE.BoxGeometry(5.8, 1.18, 0.44), m.ice, 0, 0.38, 0, 0.08)
-      addPart(g, new THREE.BoxGeometry(5.76, 0.12, 0.48), m.snow, 0, 0.98, 0, 0.26)
-      for (let i = -2.2; i <= 2.2; i += 0.88) {
-        addPart(g, new THREE.BoxGeometry(0.3, 1.1, 0.58), m.ice, i, 0.34, 0.08, 0.38)
-      }
+      // The monumental continuous coast-to-coast ice barrier is rendered by theWallSystem.js;
+      // this central anchor adds the historic Nightfort watch-spur, timber parapet walk & Watch banner.
+      addDetailedTower(g, m, 0, 0.14, 0.44, 0.16, 0.92, m.darkStone, 'snow', 0.24)
+      addMedievalHall(g, m, 0.34, 0.14, 0.56, 0.42, 0.26, 0.3, m.granite, m.snow, 0.34, { chimney: true })
+      addPart(g, new THREE.BoxGeometry(0.86, 0.055, 0.055), m.timber, 0, 1.32, 0.18, 0.42, { detailLevel: 'fine' })
+      extraMaterials.push(addBannerAndTorch(g, m, 0, 1.38, 0.44, 'nights-watch'))
+      addSmokeColumn(g, m, 0.24, 0.6, 0.56)
       return g
     }
 
     case 'castle-black': {
-      addMechanicalBase(g, m, 1.34, m.snow)
-      addPart(g, new THREE.BoxGeometry(2.7, 0.98, 0.36), m.ice, 0, 0.52, -0.5, 0.08)
-      // Timber elevator scaffold + animated rising & descending iron-cage winch elevator!
-      addPart(g, new THREE.BoxGeometry(0.16, 0.96, 0.12), m.timber, 0, 0.52, -0.25, 0.24)
-      addPart(g, new THREE.BoxGeometry(0.15, 0.14, 0.14), m.brassGear, 0, 0.22, -0.18, 0.55, {
+      // Natural snow-covered craggy rock earthworks (NO floating circular brass coaster against The Wall!)
+      addPart(g, createSculptedFoundationGeometry(1.16, 1.48, 0.72, 20, 4.2), m.erodedGranite, 0, -0.24, 0.22, 0.0)
+      addPart(g, createSculptedFoundationGeometry(1.08, 1.18, 0.16, 18, 6.1), m.snow, 0, 0.08, 0.22, 0.04)
+      // Castle Black's iconic timber elevator scaffold, double guide rails, wooden winch-house, rising iron cage & 5-flight switchback stairs
+      addPart(g, new THREE.BoxGeometry(0.18, 1.14, 0.12), m.timber, 0, 0.58, -0.22, 0.24)
+      addPart(g, new THREE.BoxGeometry(0.24, 0.18, 0.2), m.timber, 0, 1.24, -0.2, 0.36, { detailLevel: 'fine' }) // Top winch-house
+      addPart(g, new THREE.BoxGeometry(0.15, 0.14, 0.14), m.iron || m.brassGear, 0, 0.24, -0.15, 0.55, {
         isElevator: true,
-        elevatorSpan: 0.72,
+        elevatorSpan: 0.84,
         detailLevel: 'fine',
       })
-      addPart(g, new THREE.TorusGeometry(0.11, 0.022, 5, 12), m.brassGear, 0, 1.04, -0.24, 0.48, {
+      addPart(g, new THREE.TorusGeometry(0.11, 0.022, 5, 12), m.brassGear, 0, 1.18, -0.21, 0.48, {
         isGear: true,
         spinSpeed: 1.4,
         detailLevel: 'fine',
         noShadow: true,
       })
-      addPart(g, new THREE.BoxGeometry(0.6, 0.06, 0.08), m.timber, 0.42, 0.54, -0.24, 0.34, { rz: 0.48, detailLevel: 'fine' })
-      // Hardin's Tower, Lord Commander's Tower & Common Hall
-      addDetailedTower(g, m, -0.54, 0.14, 0.28, 0.15, 0.7, m.darkStone, 'snow', 0.38)
-      addMedievalHall(g, m, 0.26, 0.14, 0.34, 0.62, 0.32, 0.4, m.granite, m.snow, 0.46, { chimney: true })
-      extraMaterials.push(addBannerAndTorch(g, m, -0.54, 1.1, 0.28, 'nights-watch'))
-      addSmokeColumn(g, m, 0.12, 0.62, 0.34)
+      addTimberSwitchbackStairs(g, m, 0.62, 0.14, -0.24, 0.54, 1.02, 5, m.timber, 0.32)
+      // Hardin's Tower, King's Tower, Lord Commander's Tower, Shieldhall & Stone Courtyard Barracks
+      addDetailedTower(g, m, -0.58, 0.14, 0.28, 0.155, 0.78, m.darkStone, 'snow', 0.38)
+      addDetailedTower(g, m, -0.24, 0.14, 0.54, 0.135, 0.68, m.granite, 'slate', 0.42)
+      addMedievalHall(g, m, 0.34, 0.14, 0.34, 0.66, 0.36, 0.44, m.granite, m.snow, 0.46, { chimney: true, portico: true })
+      addMedievalHall(g, m, -0.44, 0.14, 0.68, 0.38, 0.24, 0.28, m.timber, m.snow, 0.5, { detailLevel: 'fine' })
+      extraMaterials.push(addBannerAndTorch(g, m, -0.58, 1.2, 0.28, 'nights-watch'))
+      addSmokeColumn(g, m, 0.14, 0.66, 0.34)
       return g
     }
 
     case 'eastwatch': {
-      addMechanicalBase(g, m, 1.34, m.darkStone)
-      addPart(g, new THREE.BoxGeometry(1.75, 0.92, 0.34), m.ice, -0.52, 0.48, -0.44, 0.08)
+      // Natural coastal black-rock headland anchoring the eastern terminus of the continuous Wall on the Bay of Seals
+      addPart(g, createSculptedFoundationGeometry(1.16, 1.46, 0.72, 18, 9.1), m.erodedGranite, 0.06, -0.24, 0.24, 0.0)
+      addPart(g, createSculptedFoundationGeometry(1.06, 1.16, 0.15, 16, 2.7), m.darkStone, 0.06, 0.08, 0.24, 0.04)
       addHarborComplex(g, m, 0.36, 0.13, 0.84, 1.15, 0.38, 2)
-      addDetailedTower(g, m, 0.44, 0.14, -0.28, 0.18, 0.84, m.darkStone, 'snow', 0.36)
-      addMedievalHall(g, m, -0.24, 0.14, 0.22, 0.54, 0.32, 0.38, m.granite, m.snow, 0.44)
-      extraMaterials.push(addBannerAndTorch(g, m, 0.44, 1.28, -0.28, 'nights-watch'))
+      addDetailedTower(g, m, 0.44, 0.14, -0.14, 0.185, 0.88, m.darkStone, 'snow', 0.36)
+      addMedievalHall(g, m, -0.24, 0.14, 0.26, 0.56, 0.34, 0.4, m.granite, m.snow, 0.44, { chimney: true })
+      extraMaterials.push(addBannerAndTorch(g, m, 0.44, 1.32, -0.14, 'nights-watch'))
       return g
     }
 

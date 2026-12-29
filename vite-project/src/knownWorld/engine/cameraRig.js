@@ -8,14 +8,11 @@
 // - Zero accidental mobile page scroll or Safari rubber-banding
 
 import * as THREE from 'three'
-import { WORLD_WIDTH, WORLD_DEPTH, lonLatToXZ, xzToLonLat } from '../data/knownWorldGeography'
+import { WORLD_WIDTH, WORLD_DEPTH, lonLatToXZ, xzToLonLat } from '../data/knownWorldGeography.js'
+import { resolveMultiScaleZoom } from './multiScaleClusterer.js'
 
 export function getZoomLevelMeta(distance) {
-  if (distance > 125) return { level: 1, name: 'KNOWN WORLD', label: 'The Entire Known World' }
-  if (distance > 65) return { level: 2, name: 'CONTINENTS', label: 'Continents & Mountain Relief' }
-  if (distance > 32) return { level: 3, name: 'REGIONS', label: 'Regions, Forests & Roads' }
-  if (distance > 15) return { level: 4, name: 'CASTLES & CITIES', label: 'Architectural Emergence' }
-  return { level: 5, name: 'CLOSE EXPLORATION', label: 'Close Citadel Inspection' }
+  return resolveMultiScaleZoom(distance)
 }
 
 const MAX_X = WORLD_WIDTH * 0.48
@@ -543,9 +540,10 @@ export function createPlanarCameraRig(camera, domElement, callbacks = {}) {
     const camZ = state.z + offsetZ
     let camY = state.y + camHeight
 
-    // Terrain & structure floor collision prevention so camera never clips underground or through cliffs
+    // Terrain & structure floor collision prevention so camera never clips underground, through cliffs,
+    // or inside tall castles/spires during Level 5 Close Inspection!
     const groundAtCam = typeof sampleGroundAtXZ === 'function' ? sampleGroundAtXZ(camX, camZ) : 0.2
-    const safeMinY = Math.max(groundAtCam + 0.72, 0.85)
+    const safeMinY = Math.max(groundAtCam + 0.78, 0.92)
     if (camY < safeMinY) {
       camY = safeMinY
     }

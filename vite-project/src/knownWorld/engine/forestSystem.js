@@ -185,7 +185,7 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
     for (const species of Object.keys(buckets)) {
       const seed = hashStringToSeed(`fractal-${species}`)
       const l0 = buildFractalTreeGeometry({ species, seed, depth: treeDepth, lod: 0 })
-      const l1 = buildFractalTreeGeometry({ species, seed, depth: isIGpuInit ? 2 : treeDepth, lod: isIGpuInit ? 2 : 1 })
+      const l1 = buildFractalTreeGeometry({ species, seed, depth: isIGpuInit ? Math.max(3, treeDepth - 1) : treeDepth, lod: 1 })
       const l2 = buildFractalTreeGeometry({ species, seed, depth: treeDepth, lod: 2 })
       fractalLods[species] = { l0, l1, l2 }
       disposables.push(l0.geometry, l1.geometry, l2.geometry)
@@ -395,8 +395,8 @@ export function createForestSystem(worldGroup, isClearFn, quality = 'high', real
     // on integrated GPUs while full branching fractal trees appear at close range!
     if (useFractal) {
       const isIGpu = Boolean(realismContext?.isIntegratedGpu)
-      const lod1Thresh = quality === 'ultra' && !isIGpu ? 120 : isIGpu ? 13 : 45
-      const lod0Thresh = quality === 'ultra' && !isIGpu ? 60 : isIGpu ? 8 : 18
+      const lod1Thresh = quality === 'ultra' && !isIGpu ? 120 : isIGpu ? 38 : 55
+      const lod0Thresh = quality === 'ultra' && !isIGpu ? 60 : isIGpu ? 14 : 24
       const closeLod = quality === 'ultra' && !isIGpu ? 'lod0' : 'lod1'
       let nextLod = activeLodKey
       if (activeLodKey === closeLod) {

@@ -109,6 +109,8 @@ export function createLakeReflectorSystem({ worldGroup, realismContext, sampleLa
       frustum.setFromProjectionMatrix(projScreenMatrix)
     }
 
+    let nearestIdx = -1
+    let nearestDistSq = Infinity
     for (let i = 0; i < lakes.length; i++) {
       const item = lakes[i]
       if (item.yNorm === undefined) {
@@ -118,10 +120,26 @@ export function createLakeReflectorSystem({ worldGroup, realismContext, sampleLa
       testSphere.center.set(item.x, item.mesh.position.y, item.z)
       testSphere.radius = item.radius * 1.25
       item.inFrustum = camera ? frustum.intersectsSphere(testSphere) : true
-      if (item.inFrustum && camDistance < cfg.maxDistance) anyVisible = true
+      if (item.inFrustum && camDistance < cfg.maxDistance) {
+        anyVisible = true
+        if (camera) {
+          const dSq = camera.position.distanceToSquared(testSphere.center)
+          if (dSq < nearestDistSq) {
+            nearestDistSq = dSq
+            nearestIdx = i
+          }
+        } else if (nearestIdx === -1) {
+          nearestIdx = i
+        }
+      }
+    }
 
+    for (let i = 0; i < lakes.length; i++) {
+      const item = lakes[i]
       if (item.isReflector) {
-        const active = Boolean(withinRange && item.inFrustum)
+        // Gate active mirror pass to the single nearest visible lake on medium/iGPU to guarantee smooth frame times
+        const singleLakeOk = !cfg.everyOtherFrame || i === nearestIdx
+        const active = Boolean(withinRange && item.inFrustum && singleLakeOk)
         // TR-08: Smooth 0.8s reflection strength ramp when reflector activates
         item.reflectFade = (item.reflectFade ?? 0) + ((active ? 1 : 0) - (item.reflectFade ?? 0)) * Math.min(1, dt / 0.8)
         if (item.mesh.material?.uniforms?.color?.value) {

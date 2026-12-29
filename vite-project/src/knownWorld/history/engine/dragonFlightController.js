@@ -11,6 +11,7 @@
 import * as THREE from 'three'
 import { xzToLonLat } from '../../data/knownWorldGeography.js'
 import { sampleSurfaceY } from '../../engine/heightmapGenerator.js'
+import { buildAnatomicalDragonRig } from '../../engine/dragonModelBuilder.js'
 
 export const DRAGON_BEHAVIORS = {
   CRUISING: 'CRUISING',
@@ -83,177 +84,7 @@ export function buildSmoothDragonLoop(vA, vB, baseLift = 4.6, orbitRadius = 4.2,
 }
 
 export function buildArticulatedDragonRig(cfg) {
-  const root = new THREE.Group()
-  const scale = (cfg.scale || 1.15) * 0.92
-  root.scale.setScalar(scale)
-
-  // Inner body group allows gentle torso heave & pitch relative to root flight orientation
-  const bodyGroup = new THREE.Group()
-  root.add(bodyGroup)
-
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: cfg.bodyColor || '#19171a',
-    roughness: 0.44,
-    metalness: 0.28,
-  })
-  const wingMat = new THREE.MeshStandardMaterial({
-    color: cfg.wingColor || '#8b1d1d',
-    roughness: 0.56,
-    metalness: 0.14,
-    side: THREE.DoubleSide,
-  })
-  const ridgeMat = new THREE.MeshStandardMaterial({
-    color: cfg.wingColor || '#b45309',
-    roughness: 0.46,
-    metalness: 0.34,
-  })
-
-  // Heavy muscular chest + tapered hindquarters
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.27, 8, 7), bodyMat)
-  chest.scale.set(0.86, 0.76, 1.48)
-  chest.position.set(0, 0.02, 0.14)
-  bodyGroup.add(chest)
-
-  const body = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.38, 7), bodyMat)
-  body.rotation.x = Math.PI / 2
-  body.position.set(0, 0, -0.06)
-  bodyGroup.add(body)
-
-  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.14, 1.05), ridgeMat)
-  spine.position.set(0, 0.16, -0.04)
-  bodyGroup.add(spine)
-
-  // Articulated neck + separate head pivot for natural look-ahead & dive posture
-  const neckPivot = new THREE.Group()
-  neckPivot.position.set(0, 0.07, 0.56)
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.145, 0.82, 6), bodyMat)
-  neck.rotation.x = Math.PI / 2.25
-  neck.position.set(0, 0.08, 0.36)
-  neckPivot.add(neck)
-
-  const headPivot = new THREE.Group()
-  headPivot.position.set(0, 0.17, 0.76)
-  const head = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.48, 5), bodyMat)
-  head.rotation.x = Math.PI / 2
-  headPivot.add(head)
-
-  const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.25, 4), ridgeMat)
-  hornL.position.set(0.075, 0.09, -0.14)
-  hornL.rotation.set(-0.6, 0, -0.28)
-  const hornR = hornL.clone()
-  hornR.position.x = -0.075
-  hornR.rotation.z = 0.28
-  headPivot.add(hornL, hornR)
-  neckPivot.add(headPivot)
-  bodyGroup.add(neckPivot)
-
-  // Two-segment articulated tail for delayed sinusoidal follow-through
-  const tailPivot = new THREE.Group()
-  tailPivot.position.set(0, 0.01, -0.64)
-  const tailBase = new THREE.Mesh(new THREE.ConeGeometry(0.115, 1.18, 5), bodyMat)
-  tailBase.rotation.x = -Math.PI / 2
-  tailBase.position.set(0, 0, -0.54)
-  tailPivot.add(tailBase)
-
-  const tailTipPivot = new THREE.Group()
-  tailTipPivot.position.set(0, 0, -1.06)
-  const tailTip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.9, 5), bodyMat)
-  tailTip.rotation.x = -Math.PI / 2
-  tailTip.position.set(0, 0, -0.4)
-  tailTipPivot.add(tailTip)
-  tailPivot.add(tailTipPivot)
-  bodyGroup.add(tailPivot)
-
-  // Sculpted shoulder mounts + 2-segment articulated leathery wings (physically anchored to torso)
-  const innerShape = new THREE.Shape()
-  innerShape.moveTo(0, 0.14)
-  innerShape.lineTo(0.92, 0.36)
-  innerShape.lineTo(0.84, -0.48)
-  innerShape.lineTo(0.28, -0.36)
-  innerShape.lineTo(0, -0.32)
-  innerShape.closePath()
-  const innerGeo = new THREE.ShapeGeometry(innerShape)
-  innerGeo.rotateX(-Math.PI / 2)
-
-  const outerShape = new THREE.Shape()
-  outerShape.moveTo(0, 0.28)
-  outerShape.lineTo(1.16, 0.42)
-  outerShape.lineTo(0.92, -0.18)
-  outerShape.lineTo(0.45, -0.46)
-  outerShape.lineTo(0, -0.44)
-  outerShape.closePath()
-  const outerGeo = new THREE.ShapeGeometry(outerShape)
-  outerGeo.rotateX(-Math.PI / 2)
-
-  // Leading-edge wing spar bone visually anchors shoulder -> elbow -> wingtip
-  const innerSparGeo = new THREE.CylinderGeometry(0.028, 0.042, 0.94, 5)
-  innerSparGeo.rotateZ(-Math.PI / 2)
-  innerSparGeo.translate(0.46, 0.02, 0.12)
-
-  const outerSparGeo = new THREE.CylinderGeometry(0.016, 0.028, 1.12, 5)
-  outerSparGeo.rotateZ(-Math.PI / 2)
-  outerSparGeo.translate(0.55, 0.02, 0.14)
-
-  const leftInnerPivot = new THREE.Group()
-  leftInnerPivot.position.set(0.14, 0.09, 0.18)
-  leftInnerPivot.add(new THREE.Mesh(innerGeo, wingMat), new THREE.Mesh(innerSparGeo, bodyMat))
-  const leftOuterPivot = new THREE.Group()
-  leftOuterPivot.position.set(0.86, 0, -0.04)
-  leftOuterPivot.add(new THREE.Mesh(outerGeo, wingMat), new THREE.Mesh(outerSparGeo, bodyMat))
-  leftInnerPivot.add(leftOuterPivot)
-  bodyGroup.add(leftInnerPivot)
-
-  const rightInnerPivot = new THREE.Group()
-  rightInnerPivot.position.set(-0.14, 0.09, 0.18)
-  const rightInnerWing = new THREE.Mesh(innerGeo, wingMat)
-  rightInnerWing.scale.x = -1
-  const rightInnerSpar = new THREE.Mesh(innerSparGeo, bodyMat)
-  rightInnerSpar.scale.x = -1
-  rightInnerPivot.add(rightInnerWing, rightInnerSpar)
-  const rightOuterPivot = new THREE.Group()
-  rightOuterPivot.position.set(-0.86, 0, -0.04)
-  const rightOuterWing = new THREE.Mesh(outerGeo, wingMat)
-  rightOuterWing.scale.x = -1
-  const rightOuterSpar = new THREE.Mesh(outerSparGeo, bodyMat)
-  rightOuterSpar.scale.x = -1
-  rightOuterPivot.add(rightOuterWing, rightOuterSpar)
-  rightInnerPivot.add(rightOuterPivot)
-  bodyGroup.add(rightInnerPivot)
-
-  // Smooth volumetric fire/ice breath cone attached to head pivot
-  let breathMesh = null
-  if (cfg.breathColor) {
-    const breathGeo = new THREE.ConeGeometry(0.44, 3.0, 10, 1, true)
-    breathGeo.rotateX(-Math.PI / 2)
-    breathGeo.translate(0, 0, 1.55)
-    const breathMat = new THREE.MeshBasicMaterial({
-      color: cfg.breathColor,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-    breathMesh = new THREE.Mesh(breathGeo, breathMat)
-    breathMesh.position.set(0, -0.02, 0.24)
-    breathMesh.visible = false
-    headPivot.add(breathMesh)
-  }
-
-  return {
-    root,
-    bodyGroup,
-    neckPivot,
-    headPivot,
-    tailPivot,
-    tailTipPivot,
-    leftInnerPivot,
-    leftOuterPivot,
-    rightInnerPivot,
-    rightOuterPivot,
-    breathMesh,
-    breathColor: cfg.breathColor || '#ff6b1a',
-  }
+  return buildAnatomicalDragonRig(cfg)
 }
 
 export function createDragonFlightActor({
@@ -465,15 +296,28 @@ export function createDragonFlightActor({
     const desiredBank = reducedMotion ? 0 : THREE.MathUtils.clamp(signedTurn * 4.2, -0.46, 0.46)
     state.bankAngle = dampVal(state.bankAngle, desiredBank, 2.8, animDt)
 
-    // Delayed tail counter-sway & subtle vertical balance
+    // Delayed 3-segment whip-tail ripple, 2-segment sinuous neck tracking & leg tuck/extend
     if (!reducedMotion) {
       const tailTurnBias = -state.bankAngle * 0.38
       rig.tailPivot.rotation.y = tailTurnBias + Math.sin(state.tailPhase) * 0.14
-      rig.tailTipPivot.rotation.y = tailTurnBias * 0.6 + Math.sin(state.tailPhase - 0.85) * 0.22
+      if (rig.tailMidPivot) {
+        rig.tailMidPivot.rotation.y = tailTurnBias * 0.55 + Math.sin(state.tailPhase - 0.65) * 0.18
+      }
+      rig.tailTipPivot.rotation.y = tailTurnBias * 0.45 + Math.sin(state.tailPhase - 1.3) * 0.24
       rig.tailPivot.rotation.x = -state.pitchAngle * 0.35 + Math.cos(state.wingPhase - 0.6) * state.wingAmp * 0.12
-      rig.neckPivot.rotation.x = -state.pitchAngle * 0.25 + attackIntensity * 0.14 + Math.sin(state.tailPhase * 0.7) * 0.04
-      rig.neckPivot.rotation.y = -state.bankAngle * 0.28
+      rig.neckPivot.rotation.x = -state.pitchAngle * 0.22 + attackIntensity * 0.12 + Math.sin(state.tailPhase * 0.7) * 0.04
+      rig.neckPivot.rotation.y = -state.bankAngle * 0.24
+      if (rig.neckMidPivot) {
+        rig.neckMidPivot.rotation.y = -state.bankAngle * 0.22 + Math.sin(state.tailPhase * 0.65) * 0.05
+        rig.neckMidPivot.rotation.x = -state.pitchAngle * 0.14 + attackIntensity * 0.08
+      }
       rig.headPivot.rotation.x = attackIntensity * 0.12
+      // Tuck rear legs aerodynamically during cruise; extend talons downward when diving/hovering/attacking!
+      const legTuck = THREE.MathUtils.lerp(0.85, 0.18, Math.max(attackIntensity, diveIntensity * 0.8, isRoyalCircle ? 0.65 : 0))
+      if (rig.leftLegPivot && rig.rightLegPivot) {
+        rig.leftLegPivot.rotation.x = legTuck
+        rig.rightLegPivot.rotation.x = legTuck
+      }
     }
 
     // 8. Authoritative Quaternion-Slerped Root Orientation (zero Euler snapping / gimbal jitter!)
@@ -509,6 +353,10 @@ export function createDragonFlightActor({
           : 0
 
     state.breathLevel = dampVal(state.breathLevel, desiredBreath, 3.8, animDt)
+    // Open hinged lower dragon jaw cleanly as fire/ice breath intensifies!
+    if (rig.jawPivot) {
+      rig.jawPivot.rotation.x = 0.06 + state.breathLevel * 0.56
+    }
     if (rig.breathMesh) {
       const b = state.breathLevel
       rig.breathMesh.visible = b > 0.02
@@ -516,6 +364,9 @@ export function createDragonFlightActor({
         const flicker = reducedMotion ? 1 : 0.92 + Math.sin(state.tailPhase * 4.2) * 0.08
         rig.breathMesh.scale.set(0.55 + b * 0.65, 0.55 + b * 0.65, (0.35 + b * 1.15) * flicker)
         rig.breathMesh.material.opacity = Math.min(0.84, b * 0.88)
+        if (rig.breathCore) {
+          rig.breathCore.material.opacity = Math.min(0.95, b * 0.98)
+        }
       }
     }
 

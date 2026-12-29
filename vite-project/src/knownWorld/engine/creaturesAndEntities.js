@@ -11,6 +11,8 @@
 import * as THREE from 'three'
 import { WORLD_ROADS, lonLatToXZ } from '../data/knownWorldGeography'
 import { sampleSurfaceY } from './heightmapGenerator'
+import { buildAnatomicalDragonRig } from './dragonModelBuilder'
+import { createMedievalShipHullGeometry, createBillowedSailGeometry } from './architecture/architecturePrimitives'
 
 // Sea lane routes (lon, lat) in open water
 const NAVAL_ROUTES = [
@@ -159,57 +161,10 @@ const DRAGON_PATROLS = [
 ]
 
 function buildDragonActor(cfg, shared) {
-  const root = new THREE.Group()
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: cfg.bodyColor,
-    roughness: 0.55,
-    metalness: 0.22,
+  const rig = buildAnatomicalDragonRig({
+    ...cfg,
+    scale: (cfg.scale || 1.0) * 0.56,
   })
-  const wingMat = new THREE.MeshStandardMaterial({
-    color: cfg.wingColor,
-    roughness: 0.68,
-    metalness: 0.12,
-    side: THREE.DoubleSide,
-  })
-  const breathMat = new THREE.MeshBasicMaterial({
-    color: cfg.breathColor,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-  })
-
-  // Torso, elongated neck, horned skull & sweeping tail
-  const body = new THREE.Mesh(shared.dragonBodyGeo, bodyMat)
-  body.castShadow = true
-  const neck = new THREE.Mesh(shared.dragonNeckGeo, bodyMat)
-  neck.position.set(0, 0.08, 0.36)
-  neck.rotation.x = 0.28
-  const head = new THREE.Mesh(shared.dragonHeadGeo, bodyMat)
-  head.position.set(0, 0.14, 0.54)
-  const tail = new THREE.Mesh(shared.dragonTailGeo, bodyMat)
-  tail.position.set(0, -0.02, -0.42)
-
-  // Hinged left & right bat-like leathery wings
-  const leftWingPivot = new THREE.Group()
-  leftWingPivot.position.set(-0.08, 0.04, 0.06)
-  const leftWing = new THREE.Mesh(shared.dragonWingGeo, wingMat)
-  leftWing.scale.x = -1
-  leftWing.castShadow = true
-  leftWingPivot.add(leftWing)
-
-  const rightWingPivot = new THREE.Group()
-  rightWingPivot.position.set(0.08, 0.04, 0.06)
-  const rightWing = new THREE.Mesh(shared.dragonWingGeo, wingMat)
-  rightWing.castShadow = true
-  rightWingPivot.add(rightWing)
-
-  // Flame breath cone emitting from dragon maw
-  const breath = new THREE.Mesh(shared.breathGeo, breathMat)
-  breath.position.set(0, 0.09, 0.92)
-  breath.rotation.x = -Math.PI * 0.58
-
-  root.add(body, neck, head, tail, leftWingPivot, rightWingPivot, breath)
-  root.scale.setScalar(cfg.scale)
 
   // Soft ground shadow oval sliding over the landscape below the dragon
   const shadow = new THREE.Mesh(shared.shadowGeo, shared.shadowMat)
@@ -217,21 +172,17 @@ function buildDragonActor(cfg, shared) {
 
   return {
     cfg,
+    rig,
     center: lonLatToXZ(cfg.lon, cfg.lat),
-    root,
+    root: rig.root,
     shadow,
-    leftWingPivot,
-    rightWingPivot,
-    tail,
-    breath,
-    breathMat,
     orbitAngle: Math.abs(cfg.lon) * 0.37,
     wingPhase: Math.abs(cfg.lat) * 0.41,
     glidePhase: Math.abs(cfg.lon) * 0.23,
     tailPhase: Math.abs(cfg.lat) * 0.19,
     glideBlend: 0,
     breathLevel: 0,
-    materials: [bodyMat, wingMat, breathMat],
+    materials: rig.materials || [],
   }
 }
 
@@ -239,25 +190,27 @@ function buildShipActor(route, shared, tOffset) {
   const root = new THREE.Group()
   const sailMat = new THREE.MeshStandardMaterial({
     color: route.sailColor,
-    roughness: 0.72,
+    roughness: 0.78,
     side: THREE.DoubleSide,
   })
 
   const hull = new THREE.Mesh(shared.shipHullGeo, shared.hullMat)
   hull.castShadow = true
-  const prow = new THREE.Mesh(shared.shipProwGeo, shared.hullMat)
-  prow.position.set(0, 0.04, 0.24)
+  const stern = new THREE.Mesh(shared.shipSternGeo, shared.hullMat)
+  stern.position.set(0, 0.085, -0.14)
   const mast = new THREE.Mesh(shared.shipMastGeo, shared.hullMat)
-  mast.position.set(0, 0.22, 0.02)
+  mast.position.set(0, 0.24, 0.02)
+  const yard = new THREE.Mesh(shared.shipYardGeo, shared.hullMat)
+  yard.position.set(0, 0.34, 0.03)
   const sail = new THREE.Mesh(shared.shipSailGeo, sailMat)
-  sail.position.set(0, 0.24, 0.05)
+  sail.position.set(0, 0.25, 0.05)
 
   // White foaming V-wake trailing behind the stern
   const wake = new THREE.Mesh(shared.wakeGeo, shared.wakeMat)
   wake.rotation.x = -Math.PI / 2
   wake.position.set(0, -0.02, -0.44)
 
-  root.add(hull, prow, mast, sail, wake)
+  root.add(hull, stern, mast, yard, sail, wake)
 
   const pts = route.points.map(([lon, lat]) => {
     const xz = lonLatToXZ(lon, lat)
@@ -283,29 +236,8 @@ export function createCreaturesAndEntities(scene, quality = 'high', budgets = nu
   const disposables = []
   const isLow = quality === 'low' || budgets?.simplifiedAtmosphere
 
-  // --- Shared Procedural Geometries & Materials ---
-  const wingShape = new THREE.Shape()
-  wingShape.moveTo(0, 0)
-  wingShape.lineTo(0.45, 0.24)
-  wingShape.lineTo(0.95, 0.1)
-  wingShape.lineTo(0.72, -0.18)
-  wingShape.lineTo(0.42, -0.12)
-  wingShape.lineTo(0.24, -0.26)
-  wingShape.lineTo(0, -0.14)
-  wingShape.closePath()
-  const dragonWingGeo = new THREE.ShapeGeometry(wingShape)
-  dragonWingGeo.rotateX(-Math.PI / 2)
-
-  const dragonBodyGeo = new THREE.ConeGeometry(0.11, 0.56, 6)
-  dragonBodyGeo.rotateX(Math.PI / 2)
-  const dragonNeckGeo = new THREE.CylinderGeometry(0.036, 0.06, 0.34, 6)
-  dragonNeckGeo.rotateX(Math.PI / 2)
-  const dragonHeadGeo = new THREE.ConeGeometry(0.06, 0.18, 5)
-  dragonHeadGeo.rotateX(Math.PI / 2)
-  const dragonTailGeo = new THREE.ConeGeometry(0.045, 0.58, 5)
-  dragonTailGeo.rotateX(-Math.PI / 2)
-  const breathGeo = new THREE.ConeGeometry(0.18, 0.72, 7, 1, true)
-  const shadowGeo = new THREE.CircleGeometry(0.65, 14)
+  // --- Shared Sculpted Geometries & Materials ---
+  const shadowGeo = new THREE.CircleGeometry(0.75, 16)
   const shadowMat = new THREE.MeshBasicMaterial({
     color: '#040608',
     transparent: true,
@@ -313,11 +245,12 @@ export function createCreaturesAndEntities(scene, quality = 'high', budgets = nu
     depthWrite: false,
   })
 
-  const shipHullGeo = new THREE.BoxGeometry(0.16, 0.08, 0.44)
-  const shipProwGeo = new THREE.ConeGeometry(0.08, 0.16, 4)
-  shipProwGeo.rotateX(Math.PI / 2)
-  const shipMastGeo = new THREE.CylinderGeometry(0.011, 0.014, 0.42, 5)
-  const shipSailGeo = new THREE.PlaneGeometry(0.24, 0.24)
+  const shipHullGeo = createMedievalShipHullGeometry(0.56, 0.2, 0.14)
+  const shipSternGeo = new THREE.BoxGeometry(0.14, 0.095, 0.14)
+  const shipMastGeo = new THREE.CylinderGeometry(0.012, 0.016, 0.44, 6)
+  const shipYardGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.28, 5)
+  shipYardGeo.rotateZ(Math.PI / 2)
+  const shipSailGeo = createBillowedSailGeometry(0.26, 0.25)
   const wakeGeo = new THREE.ConeGeometry(0.2, 0.62, 3)
   const hullMat = new THREE.MeshStandardMaterial({ color: '#4d331d', roughness: 0.88 })
   const wakeMat = new THREE.MeshBasicMaterial({
@@ -329,34 +262,24 @@ export function createCreaturesAndEntities(scene, quality = 'high', budgets = nu
   })
 
   const shared = {
-    dragonWingGeo,
-    dragonBodyGeo,
-    dragonNeckGeo,
-    dragonHeadGeo,
-    dragonTailGeo,
-    breathGeo,
     shadowGeo,
     shadowMat,
     shipHullGeo,
-    shipProwGeo,
+    shipSternGeo,
     shipMastGeo,
+    shipYardGeo,
     shipSailGeo,
     wakeGeo,
     hullMat,
     wakeMat,
   }
   disposables.push(
-    dragonWingGeo,
-    dragonBodyGeo,
-    dragonNeckGeo,
-    dragonHeadGeo,
-    dragonTailGeo,
-    breathGeo,
     shadowGeo,
     shadowMat,
     shipHullGeo,
-    shipProwGeo,
+    shipSternGeo,
     shipMastGeo,
+    shipYardGeo,
     shipSailGeo,
     wakeGeo,
     hullMat,
@@ -587,18 +510,40 @@ export function createCreaturesAndEntities(scene, quality = 'high', budgets = nu
       const bank = Math.sign(d.cfg.speed) * -0.26
       d.root.rotation.set(0, heading, bank)
 
-      d.leftWingPivot.rotation.z = flap
-      d.rightWingPivot.rotation.z = -flap
-      d.tail.rotation.y = reducedMotion ? 0 : Math.sin(d.tailPhase) * 0.16
+      // 2-segment articulated wing flap + delayed outer wingtip flexion + sinuous neck & 3-segment tail ripple
+      const outerStroke = Math.sin(d.wingPhase - 0.65) + 0.2 * Math.sin((d.wingPhase - 0.65) * 2 - 0.5)
+      const outerFlap = outerStroke * wingAmp * 0.72
+      const sweepY = -Math.cos(d.wingPhase) * wingAmp * 0.16
+      d.rig.leftInnerPivot.rotation.set(0, sweepY, flap)
+      d.rig.leftOuterPivot.rotation.set(0, 0, outerFlap)
+      d.rig.rightInnerPivot.rotation.set(0, -sweepY, -flap)
+      d.rig.rightOuterPivot.rotation.set(0, 0, -outerFlap)
+      d.rig.bodyGroup.position.y = reducedMotion ? 0 : -Math.sin(d.wingPhase - 0.35) * wingAmp * 0.12
 
-      // Smoothly ramped fire-breath glow (no harsh toggling)
+      if (!reducedMotion) {
+        d.rig.tailPivot.rotation.y = Math.sin(d.tailPhase) * 0.15
+        if (d.rig.tailMidPivot) d.rig.tailMidPivot.rotation.y = Math.sin(d.tailPhase - 0.65) * 0.2
+        d.rig.tailTipPivot.rotation.y = Math.sin(d.tailPhase - 1.3) * 0.25
+        d.rig.neckPivot.rotation.y = -bank * 0.35 + Math.sin(d.tailPhase * 0.6) * 0.05
+        if (d.rig.neckMidPivot) d.rig.neckMidPivot.rotation.y = -bank * 0.25
+        if (d.rig.leftLegPivot && d.rig.rightLegPivot) {
+          d.rig.leftLegPivot.rotation.x = 0.82
+          d.rig.rightLegPivot.rotation.x = 0.82
+        }
+      }
+
+      // Smoothly ramped fire-breath glow synced with hinged lower jaw opening
       const breathWave = Math.sin(d.glidePhase * 0.75 + i * 1.3)
       const targetBreath = !reducedMotion && distance < 72 && breathWave > 0.86 ? (breathWave - 0.86) / 0.14 : 0
       d.breathLevel = THREE.MathUtils.lerp(d.breathLevel, targetBreath, 1 - Math.exp(-3.5 * animDt))
-      d.breathMat.opacity = d.breathLevel * 0.78
-      d.breath.visible = d.breathLevel > 0.02
-      if (d.breath.visible) {
-        d.breath.scale.set(0.65 + d.breathLevel * 0.45, 0.65 + d.breathLevel * 0.55, 0.65 + d.breathLevel * 0.45)
+      if (d.rig.jawPivot) d.rig.jawPivot.rotation.x = 0.06 + d.breathLevel * 0.54
+      if (d.rig.breathMesh) {
+        d.rig.breathMesh.visible = d.breathLevel > 0.02
+        if (d.rig.breathMesh.visible) {
+          d.rig.breathMesh.material.opacity = d.breathLevel * 0.82
+          if (d.rig.breathCore) d.rig.breathCore.material.opacity = d.breathLevel * 0.94
+          d.rig.breathMesh.scale.set(0.55 + d.breathLevel * 0.5, 0.55 + d.breathLevel * 0.5, 0.4 + d.breathLevel * 0.85)
+        }
       }
 
       d.shadow.position.set(dx + 0.45, 0.32 + dispScale * 0.22, dz + 0.45)
@@ -723,6 +668,9 @@ export function createCreaturesAndEntities(scene, quality = 'high', budgets = nu
 
   function dispose() {
     for (const d of dragons) {
+      d.root.traverse((obj) => {
+        if (obj.isMesh) obj.geometry?.dispose?.()
+      })
       for (const m of d.materials) m.dispose()
     }
     for (const s of ships) {

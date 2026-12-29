@@ -82,6 +82,8 @@ export function createHistoricalWorldStateEngine({
       klSubstructures: snap.klSubstructures,
     })
     terrain?.setHistoricalWorldMask?.({
+      year: snap.year,
+      structures: snap.structures,
       roadStates: snap.roadStates,
       settlementDensity: snap.env.settlementDensity,
       forestDensity: snap.env.forestDensity,

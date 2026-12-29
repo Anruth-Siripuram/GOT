@@ -24,14 +24,45 @@ import {
   addHarborComplex,
   addCityDistrict,
   addSmokeColumn,
-} from './architecturePrimitives'
+  addFlyingButtressRing,
+  createSculptedFoundationGeometry,
+} from './architecturePrimitives.js'
 import {
   addBrokenTower,
   addCollapsedArch,
   addRubbleField,
   addFallenStatue,
   addVolcanicFissure,
-} from './ruinGenerator'
+} from './ruinGenerator.js'
+
+// Sculpted Hollow-Crater Volcanic Caldera Peak (eroded basalt slopes + jagged sunken crater rim — NO pointy cone + orange golf ball!)
+function createVolcanicCalderaGeometry(baseRadius = 0.54, height = 1.25, seed = 1.0) {
+  const profile = [
+    new THREE.Vector2(baseRadius * 1.15, 0.0),
+    new THREE.Vector2(baseRadius * 0.9, height * 0.25),
+    new THREE.Vector2(baseRadius * 0.62, height * 0.58),
+    new THREE.Vector2(baseRadius * 0.36, height * 0.88),
+    new THREE.Vector2(baseRadius * 0.28, height * 1.0), // Jagged crater rim
+    new THREE.Vector2(baseRadius * 0.19, height * 0.86), // Sunken inner caldera bowl
+    new THREE.Vector2(0.01, height * 0.82),
+  ]
+  const geo = new THREE.LatheGeometry(profile, 16)
+  const pos = geo.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)
+    const y = pos.getY(i)
+    const z = pos.getZ(i)
+    const r = Math.hypot(x, z)
+    if (r < 0.015) continue
+    const a = Math.atan2(z, x)
+    const hNorm = y / height
+    const rib = Math.sin(a * 5 + seed) * 0.14 + Math.cos(a * 8 - seed * 1.3) * 0.08
+    const rimJagged = hNorm > 0.78 ? Math.sin(a * 6 + seed * 2) * height * 0.07 : 0
+    pos.setXYZ(i, x * (1 + rib), y + rimJagged, z * (1 + rib))
+  }
+  geo.computeVertexNormals()
+  return geo
+}
 
 export function buildValyriaArchitecture(g, m, eraState = 'ruined') {
   const isPristine = eraState === 'pristine'
@@ -39,21 +70,21 @@ export function buildValyriaArchitecture(g, m, eraState = 'ruined') {
 
   addMechanicalBase(g, m, 2.02, isPristine ? m.darkStone : m.obsidian)
 
-  // Volcanic archipelago foundation vs. intact Freehold peninsula
+  // Volcanic archipelago foundation vs. intact Freehold peninsula (sculpted jagged basalt cliffs!)
   if (isPristine) {
-    addPart(g, new THREE.CylinderGeometry(1.76, 1.9, 0.2, 16), m.darkStone, 0, 0.16, 0, 0.06)
-    addPart(g, new THREE.CylinderGeometry(1.38, 1.54, 0.12, 16), m.sandstone, 0, 0.28, 0.04, 0.1)
+    addPart(g, createSculptedFoundationGeometry(1.76, 1.94, 0.24, 20, 2.2), m.darkStone, 0, 0.16, 0, 0.06)
+    addPart(g, createSculptedFoundationGeometry(1.38, 1.56, 0.12, 18, 4.1), m.sandstone, 0, 0.28, 0.04, 0.1)
   } else {
-    // Fractured Smoking Sea straits & jagged black basalt peninsula islands
-    addPart(g, new THREE.CylinderGeometry(1.88, 1.96, 0.08, 16), m.water, 0, 0.11, 0, 0.04)
-    addPart(g, new THREE.CylinderGeometry(1.06, 1.24, 0.2, 10), m.obsidian, -0.14, 0.18, -0.06, 0.08)
-    addPart(g, new THREE.CylinderGeometry(0.62, 0.76, 0.18, 9), m.obsidian, -0.96, 0.17, 0.24, 0.1)
-    addPart(g, new THREE.CylinderGeometry(0.58, 0.72, 0.16, 9), m.obsidian, 0.84, 0.16, 0.84, 0.12)
-    addPart(g, new THREE.CylinderGeometry(0.52, 0.68, 0.18, 8), m.obsidian, 1.04, 0.16, -0.44, 0.12)
+    // Fractured Smoking Sea straits & sculpted black basalt peninsula islands
+    addPart(g, new THREE.CylinderGeometry(1.9, 1.98, 0.08, 24), m.water, 0, 0.11, 0, 0.04)
+    addPart(g, createSculptedFoundationGeometry(1.06, 1.28, 0.24, 14, 1.5), m.obsidian, -0.14, 0.18, -0.06, 0.08)
+    addPart(g, createSculptedFoundationGeometry(0.62, 0.78, 0.2, 12, 3.3), m.obsidian, -0.96, 0.17, 0.24, 0.1)
+    addPart(g, createSculptedFoundationGeometry(0.58, 0.74, 0.18, 12, 5.2), m.obsidian, 0.84, 0.16, 0.84, 0.12)
+    addPart(g, createSculptedFoundationGeometry(0.52, 0.7, 0.2, 12, 6.8), m.obsidian, 1.04, 0.16, -0.44, 0.12)
   }
 
   // =========================================================================
-  // 1. THE FOURTEEN FLAMES (north volcanic arc at local ~0.04, -1.16)
+  // 1. THE FOURTEEN FLAMES (sculpted hollow-crater volcanic calderas at local ~0.04, -1.16)
   // =========================================================================
   const peaks = [
     [-0.86, -1.04, 0.44, 0.94],
@@ -64,23 +95,36 @@ export function buildValyriaArchitecture(g, m, eraState = 'ruined') {
   ]
   peaks.forEach(([px, pz, pr, ph], idx) => {
     const peakMat = isPristine ? m.darkStone : m.obsidian
-    addPart(g, new THREE.ConeGeometry(pr, ph, 7), peakMat, px, 0.16 + ph * 0.5, pz, 0.12 + idx * 0.03)
-    // Caldera lava vents: subtle simmer in pristine, violent glow in cataclysm, dull magma ember in ruins
+    addPart(g, createVolcanicCalderaGeometry(pr, ph, idx * 2.1 + 0.7), peakMat, px, 0.12, pz, 0.12 + idx * 0.03)
+    // Recessed molten magma pool nested INSIDE the hollow volcanic caldera bowl (no floating orange golf balls!)
     if (isCataclysm || idx === 2 || (!isPristine && idx % 2 === 0)) {
-      const ventR = isCataclysm ? pr * 0.42 : isPristine ? pr * 0.2 : pr * 0.28
+      const poolR = isCataclysm ? pr * 0.28 : isPristine ? pr * 0.16 : pr * 0.22
       addPart(
         g,
-        new THREE.SphereGeometry(ventR, 8, 6),
+        new THREE.CylinderGeometry(poolR, poolR * 0.85, 0.05, 12),
         m.lava,
         px,
-        0.16 + ph * 0.96,
+        0.12 + ph * 0.86,
         pz,
         0.48 + idx * 0.04,
         { isTorch: true, noShadow: true }
       )
+      // Glowing molten lava fissure running down the caldera flank
+      if (!isPristine) {
+        addPart(
+          g,
+          new THREE.BoxGeometry(0.045, ph * 0.72, 0.045),
+          m.lava,
+          px + (idx % 2 === 0 ? 0.04 : -0.04),
+          0.14 + ph * 0.44,
+          pz + pr * 0.46,
+          0.52 + idx * 0.04,
+          { rx: 0.46, isTorch: true, detailLevel: 'fine', noShadow: true }
+        )
+      }
     }
     if (isCataclysm || idx === 2) {
-      addSmokeColumn(g, m, px, 0.24 + ph, pz)
+      addSmokeColumn(g, m, px, 0.22 + ph, pz)
     }
   })
 
@@ -88,8 +132,9 @@ export function buildValyriaArchitecture(g, m, eraState = 'ruined') {
   // 2. SPIRES OF THE FORTY DRAGONLORDS (central Valyrian capital at 0, -0.06)
   // =========================================================================
   if (isPristine) {
-    // Grand intact fused-black-stone dragonlord towers crowned with gilded domes & sky-bridges
-    addPart(g, new THREE.CylinderGeometry(0.68, 0.78, 0.24, 12), m.obsidian, 0, 0.34, -0.06, 0.18)
+    // Grand intact fused-black-stone dragonlord towers crowned with gilded domes & dragon-wing flying buttresses
+    addPart(g, new THREE.CylinderGeometry(0.68, 0.78, 0.24, 16), m.obsidian, 0, 0.34, -0.06, 0.18)
+    addFlyingButtressRing(g, m, 0, 0.42, -0.06, 0.28, 0.72, 6, m.obsidian, 0.28)
     addDetailedTower(g, m, 0, 0.42, -0.06, 0.22, 1.62, m.obsidian, 'gold-dome', 0.3)
     ;[
       [-0.48, -0.34, 1.28],

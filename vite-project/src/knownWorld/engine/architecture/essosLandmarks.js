@@ -14,11 +14,20 @@ import {
   addCityDistrict,
   addHarborComplex,
   addSmokeColumn,
+  addArchedStoneBridge,
+  addRibbedDome,
+  addColonnadePavilion,
 } from './architecturePrimitives'
-import { buildVaesDothrakArchitecture } from './vaesDothrakSculpture'
-import { buildBraavosArchitecture } from './braavosTitanSculpture'
-import { buildValyriaArchitecture } from './valyriaArchitecture'
-import { addBrokenTower, addCollapsedArch, addFallenStatue, addOvergrownVines, addRubbleField } from './ruinGenerator'
+import { buildVaesDothrakArchitecture } from './vaesDothrakSculpture.js'
+import { buildBraavosArchitecture } from './braavosTitanSculpture.js'
+import { buildValyriaArchitecture } from './valyriaArchitecture.js'
+import {
+  buildMeereenArchitecture,
+  buildYunkaiArchitecture,
+  buildAstaporArchitecture,
+  buildQarthArchitecture,
+} from './essosCitiesBuilder.js'
+import { addBrokenTower, addCollapsedArch, addFallenStatue, addOvergrownVines, addRubbleField } from './ruinGenerator.js'
 
 export function buildEssosArchitecture(loc, m, eraState = null) {
   const g = new THREE.Group()
@@ -49,26 +58,26 @@ export function buildEssosArchitecture(loc, m, eraState = null) {
       ;[[-0.5, -0.38, 0.92], [0.52, -0.34, 1.0], [-0.46, 0.4, 0.8], [0.52, 0.38, 0.86]].forEach(([tx, tz, th], i) => {
         addDetailedTower(g, m, tx, 0.16, tz, 0.14, th, m.redStone, 'terracotta', 0.32 + i * 0.06, { sides: 4 })
       })
-      // Prince's Palace & gilded central dome
-      addMedievalHall(g, m, 0, 0.16, -0.08, 0.56, 0.46, 0.5, m.paleMarble, m.goldStone, 0.44)
-      addPart(g, new THREE.SphereGeometry(0.24, 10, 8), m.goldStone, 0, 0.88, -0.08, 0.62)
+      // Prince's Palace & gilded ribbed central dome
+      addMedievalHall(g, m, 0, 0.16, -0.08, 0.58, 0.48, 0.52, m.paleMarble, m.goldStone, 0.44, { portico: true })
+      addRibbedDome(g, m, 0, 0.86, -0.08, 0.25, m.goldStone, m.brassGear, 0.62, { ribs: 8 })
       return g
     }
 
     case 'volantis': {
       addMechanicalBase(g, m, 1.6, m.sandstone)
-      // Broad mouth of the Great Rhoyne + crowded multi-arched Long Bridge
+      // Broad mouth of the Great Rhoyne + crowded multi-arched vaulted Long Bridge with lanterns!
       addPart(g, new THREE.BoxGeometry(0.52, 0.08, 1.9), m.water, 0, 0.14, 0, 0.06)
-      addPart(g, new THREE.BoxGeometry(1.58, 0.24, 0.28), m.sandstone, 0, 0.28, 0.12, 0.22)
+      addArchedStoneBridge(g, m, 0, 0.14, 0.12, 1.62, 0.3, 0.24, m.sandstone, 0.22, { arches: 4 })
       addPart(g, new THREE.BoxGeometry(1.48, 0.14, 0.24), m.terracotta, 0, 0.46, 0.12, 0.36)
-      addDetailedTower(g, m, -0.58, 0.34, 0.12, 0.11, 0.52, m.sandstone, 'terracotta', 0.42)
-      addDetailedTower(g, m, 0.58, 0.34, 0.12, 0.11, 0.52, m.obsidian, 'terracotta', 0.44)
+      addDetailedTower(g, m, -0.58, 0.34, 0.12, 0.11, 0.54, m.sandstone, 'terracotta', 0.42)
+      addDetailedTower(g, m, 0.58, 0.34, 0.12, 0.11, 0.54, m.obsidian, 'terracotta', 0.44)
       // Old Volantis behind the fused Valyrian Black Walls (east bank)
-      addCrenellatedWall(g, m, 0.72, 0.32, -0.58, 0.72, 0.4, 0.14, m.obsidian, 0.26, 0)
+      addCrenellatedWall(g, m, 0.72, 0.32, -0.58, 0.72, 0.4, 0.14, m.obsidian, 0.26, 0, { braziers: true })
       addPart(g, new THREE.BoxGeometry(0.7, 0.38, 1.08), m.obsidian, 0.72, 0.32, -0.04, 0.28)
-      // Monumental Temple of the Lord of Light (red pillars & blazing eternal brazier)
-      addDetailedTower(g, m, 0.72, 0.5, -0.04, 0.26, 0.62, m.redStone, 'ruined', 0.5)
-      addPart(g, new THREE.SphereGeometry(0.16, 8, 8), m.lava, 0.72, 1.2, -0.04, 0.74, { isTorch: true, noShadow: true })
+      // Monumental Temple of the Lord of Light (red pillars, ribbed temple base & blazing eternal brazier)
+      addDetailedTower(g, m, 0.72, 0.5, -0.04, 0.26, 0.64, m.redStone, 'battlement', 0.5)
+      addPart(g, new THREE.SphereGeometry(0.17, 8, 8), m.lava, 0.72, 1.24, -0.04, 0.74, { isTorch: true, noShadow: true })
       // Western Merchant District & harbor
       addCityDistrict(
         g,
@@ -87,17 +96,7 @@ export function buildEssosArchitecture(loc, m, eraState = null) {
     }
 
     case 'qarth': {
-      addMechanicalBase(g, m, 1.48, m.sandstone)
-      addHarborComplex(g, m, 0, 0.13, 1.06, 1.26, 0.36, 2)
-      // Triple concentric carved walls (Red Sandstone -> Grey Granite -> Black Marble)
-      addPart(g, new THREE.TorusGeometry(1.04, 0.11, 6, 24), m.redStone, 0, 0.22, -0.04, 0.12, { rx: Math.PI / 2, twist: 0.6 })
-      addPart(g, new THREE.TorusGeometry(0.72, 0.1, 6, 22), m.granite, 0, 0.32, -0.04, 0.28, { rx: Math.PI / 2, twist: -0.6 })
-      addPart(g, new THREE.TorusGeometry(0.42, 0.09, 6, 20), m.obsidian, 0, 0.42, -0.04, 0.44, { rx: Math.PI / 2, twist: 0.6 })
-      // Gilded Pureborn palaces & windowless black House of the Undying spire
-      addDetailedTower(g, m, 0, 0.2, -0.04, 0.14, 1.08, m.obsidian, 'valyrian-horn', 0.62, { noWindows: true })
-      addDetailedTower(g, m, -0.38, 0.18, 0.24, 0.18, 0.46, m.paleMarble, 'gold-dome', 0.52)
-      addDetailedTower(g, m, 0.38, 0.18, -0.26, 0.16, 0.42, m.sandstone, 'copper-dome', 0.56)
-      return g
+      return buildQarthArchitecture(g, m, eraState)
     }
 
     case 'myr': {
@@ -130,10 +129,10 @@ export function buildEssosArchitecture(loc, m, eraState = null) {
       addPart(g, new THREE.CylinderGeometry(1.26, 1.32, 0.08, 16), m.water, 0, 0.14, 0, 0.05)
       addPart(g, new THREE.CylinderGeometry(0.92, 1.0, 0.18, 14), m.greenery, 0, 0.22, 0, 0.14)
       addHarborComplex(g, m, 0, 0.14, 0.94, 1.0, 0.32, 2)
-      // Pale-marble pleasure palaces & gilded pleasure-garden domes
-      addDetailedTower(g, m, 0, 0.28, -0.06, 0.3, 0.54, m.paleMarble, 'gold-dome', 0.38)
-      addDetailedTower(g, m, -0.46, 0.26, 0.18, 0.16, 0.48, m.paleMarble, 'gold-dome', 0.48)
-      addDetailedTower(g, m, 0.46, 0.26, -0.18, 0.16, 0.46, m.paleMarble, 'terracotta', 0.52)
+      // Pale-marble pleasure palaces, pillared garden pavilions & gilded ribbed domes
+      addDetailedTower(g, m, 0, 0.28, -0.06, 0.3, 0.56, m.paleMarble, 'gold-dome', 0.38)
+      addColonnadePavilion(g, m, -0.46, 0.26, 0.2, 0.2, 0.26, 6, m.paleMarble, m.goldStone, 0.48)
+      addDetailedTower(g, m, 0.46, 0.26, -0.18, 0.16, 0.48, m.paleMarble, 'terracotta', 0.52)
       return g
     }
 
@@ -239,26 +238,16 @@ export function buildEssosArchitecture(loc, m, eraState = null) {
       return g
     }
 
-    case 'meereen':
-    case 'astapor':
+    case 'meereen': {
+      return buildMeereenArchitecture(g, m, eraState)
+    }
+
     case 'yunkai': {
-      const s = type === 'meereen' ? 1.54 : 1.2
-      const brickA = type === 'astapor' ? m.redStone : type === 'yunkai' ? m.goldStone : m.sandstone
-      const brickB = type === 'astapor' ? m.terracotta : type === 'yunkai' ? m.sandstone : m.redStone
-      addMechanicalBase(g, m, 1.12 * s, brickA)
-      // Stepped Ghiscari Great Pyramid
-      addPart(g, new THREE.BoxGeometry(1.06 * s, 0.22, 1.06 * s), brickA, 0, 0.2, 0, 0.1)
-      addPart(g, new THREE.BoxGeometry(0.84 * s, 0.22, 0.84 * s), brickB, 0, 0.42, 0, 0.24)
-      addPart(g, new THREE.BoxGeometry(0.62 * s, 0.22, 0.62 * s), brickA, 0, 0.64, 0, 0.38)
-      addPart(g, new THREE.BoxGeometry(0.42 * s, 0.22, 0.42 * s), brickB, 0, 0.86, 0, 0.52)
-      addPart(g, new THREE.BoxGeometry(0.24 * s, 0.2, 0.24 * s), m.goldStone, 0, 1.06, 0, 0.66)
-      addPart(g, new THREE.ConeGeometry(0.12 * s, 0.28, 4), m.bronze, 0, 1.32, 0, 0.78)
-      // Flanking lesser pyramids / circular Daznak's Pit for Meereen
-      if (type === 'meereen') {
-        addPart(g, new THREE.TorusGeometry(0.32, 0.08, 6, 16), m.sandstone, -0.84, 0.22, 0.76, 0.44, { rx: Math.PI / 2, detailLevel: 'fine' })
-        addPart(g, new THREE.BoxGeometry(0.34, 0.3, 0.34), m.terracotta, 0.86, 0.28, -0.66, 0.46, { detailLevel: 'fine' })
-      }
-      return g
+      return buildYunkaiArchitecture(g, m, eraState)
+    }
+
+    case 'astapor': {
+      return buildAstaporArchitecture(g, m, eraState)
     }
 
     case 'vaes-dothrak': {

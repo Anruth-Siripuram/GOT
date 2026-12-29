@@ -125,19 +125,16 @@ function applyDeviceOverrides(features, profile, isIntegratedGpu = false) {
     return out
   }
   if (isIntegratedGpu && !profile?.isMobile) {
-    out.heatHaze = 'off'
-    out.motionBlur = 'off'
-    out.smoke = 'off'
-    out.reflections = 'off'
-    if (out.shadows === 'ultra' || out.shadows === 'high') {
-      out.shadows = 'medium'
-    }
-    if (out.ao === 'ultra' || out.ao === 'high') {
-      out.ao = 'medium'
-    }
-    if (out.fractalTrees === 'ultra' || out.fractalTrees === 'high') {
-      out.fractalTrees = 'medium'
-    }
+    // Keep ALL 22 realism & shader features genuinely active on laptops/iGPUs using balanced
+    // laptop-safe budgets (16-step volumetric smoke, 0.25x every-other-frame planar lake reflections,
+    // early-exit heat haze & motion blur, 1024px CSM+PCSS, 0.35x GTAO, depth-3/4 fractal trees)
+    if (out.heatHaze === 'ultra' || out.heatHaze === 'high') out.heatHaze = 'medium'
+    if (out.motionBlur === 'ultra' || out.motionBlur === 'high') out.motionBlur = 'medium'
+    if (out.smoke === 'ultra' || out.smoke === 'high') out.smoke = 'medium'
+    if (out.reflections === 'ultra' || out.reflections === 'high') out.reflections = 'medium'
+    if (out.shadows === 'ultra' || out.shadows === 'high') out.shadows = 'medium'
+    if (out.ao === 'ultra' || out.ao === 'high') out.ao = 'medium'
+    if (out.fractalTrees === 'ultra' || out.fractalTrees === 'high') out.fractalTrees = 'medium'
   }
   if (profile?.isMobile) {
     out.motionBlur = 'off' // RS-X11-04: off on mobile
@@ -265,9 +262,9 @@ export function getRealismParameters(features, profile) {
     },
     reflections: {
       enabled: levelVal('reflections') !== 'off',
-      resScale: levelVal('reflections') === 'medium' ? 0.25 : 0.5,
+      resScale: levelVal('reflections') === 'medium' ? 0.28 : 0.5,
       everyOtherFrame: levelVal('reflections') === 'medium',
-      maxDistance: 90,
+      maxDistance: levelVal('reflections') === 'medium' ? 76 : 90,
     },
     ripples: {
       enabled: levelVal('ripples') !== 'off',
@@ -275,26 +272,26 @@ export function getRealismParameters(features, profile) {
     },
     particles: {
       enabled: levelVal('particles') !== 'off',
-      sprayPerEmitter: lv('particles', { ultra: 200, high: 200, medium: 80, low: 20, off: 0 }),
-      mistPerFall: lv('particles', { ultra: 16, high: 14, medium: 8, low: 0, off: 0 }),
+      sprayPerEmitter: lv('particles', { ultra: 200, high: 200, medium: 110, low: 24, off: 0 }),
+      mistPerFall: lv('particles', { ultra: 16, high: 14, medium: 10, low: 0, off: 0 }),
     },
     smoke: {
       enabled: levelVal('smoke') !== 'off',
-      volumetric: levelVal('smoke') === 'high' || levelVal('smoke') === 'ultra',
-      steps: levelVal('smoke') === 'ultra' ? 64 : 32,
+      volumetric: levelVal('smoke') === 'medium' || levelVal('smoke') === 'high' || levelVal('smoke') === 'ultra',
+      steps: lv('smoke', { ultra: 48, high: 32, medium: 16, low: 0, off: 0 }),
     },
     heatHaze: {
       enabled: levelVal('heatHaze') !== 'off',
-      maxPx1080: 6,
-      maxRadius: 40,
+      maxPx1080: levelVal('heatHaze') === 'medium' ? 5 : 7,
+      maxRadius: 42,
     },
     clearcoatFlake: {
       enabled: levelVal('clearcoatFlake') !== 'off',
-      sparkle: levelVal('clearcoatFlake') === 'high' || levelVal('clearcoatFlake') === 'ultra',
+      sparkle: levelVal('clearcoatFlake') !== 'off' && levelVal('clearcoatFlake') !== 'low',
     },
     motionBlur: {
       enabled: levelVal('motionBlur') !== 'off' && !isMobile,
-      samples: levelVal('motionBlur') === 'ultra' ? 16 : 8,
+      samples: lv('motionBlur', { ultra: 16, high: 10, medium: 6, low: 0, off: 0 }),
     },
   }
 }

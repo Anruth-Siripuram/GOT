@@ -94,8 +94,7 @@ export default function SettingsModal() {
   if (!settingsOpen) return null
 
   const s = chronicle.settings
-  const bus = localBus || s.busVolumes || { music: 0.72, ambience: 0.55, sfx: 0.78, vo: 0.95 }
-  const speechAvailable = typeof window !== 'undefined' && 'speechSynthesis' in window
+  const bus = localBus || s.busVolumes || { music: 0.72, ambience: 0.55, sfx: 0.78 }
   const updateBus = (key, val) => {
     const nextBus = { ...bus, [key]: val }
     setLocalBus(nextBus)
@@ -139,25 +138,8 @@ export default function SettingsModal() {
           checked={s.ambience}
           onChange={(v) => updateSettings({ ambience: v, sound: v ? true : s.sound })}
         />
-        <ToggleRow
-          label="Narrated Voice-Over (VO)"
-          desc="Chronicler voice narration during the 3D Historical Time Machine."
-          checked={s.vo !== false}
-          onChange={(v) => updateSettings({ vo: v, sound: v ? true : s.sound })}
-        />
-        <ToggleRow
-          label="Narration Captions"
-          desc="Accessible live subtitles for every historical scene (works even with audio off)."
-          checked={s.captions !== false}
-          onChange={(v) => updateSettings({ captions: v })}
-        />
-        {!speechAvailable && (
-          <p style={{ margin: '8px 0 4px', fontSize: 12, color: '#fde68a', fontStyle: 'italic' }}>
-            Browser speech synthesis is unavailable on this device — narration will display captions only when pre-recorded VO files are absent.
-          </p>
-        )}
 
-        {/* 4-Bus Mixer Volume Controls (FR-A-050) */}
+        {/* Audio Bus Mixer Volume Controls */}
         <div
           style={{
             display: 'grid',
@@ -170,7 +152,6 @@ export default function SettingsModal() {
           <BusSliderRow label="MUSIC BUS" value={bus.music ?? 0.72} onChange={(v) => updateBus('music', v)} />
           <BusSliderRow label="AMBIENCE BUS" value={bus.ambience ?? 0.55} onChange={(v) => updateBus('ambience', v)} />
           <BusSliderRow label="SFX BUS" value={bus.sfx ?? 0.78} onChange={(v) => updateBus('sfx', v)} />
-          <BusSliderRow label="VOICE-OVER BUS" value={bus.vo ?? 0.95} onChange={(v) => updateBus('vo', v)} />
         </div>
         <ToggleRow
           label="UI & Transition Sounds"

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Map, ArrowLeft, RefreshCw, AlertTriangle } from 'lucide-react'
+import { Map, ArrowLeft, RefreshCw, AlertTriangle, Globe, Crosshair, Layers, ChevronRight, X } from 'lucide-react'
 import { useRealm } from '../systems/RealmContext'
 import { soundEngine } from '../systems/sound'
 import { soundMixer } from '../systems/soundMixer'
@@ -21,13 +21,11 @@ import HistoricalSceneList from '../knownWorld/history/components/HistoricalScen
 import HistoricalEventDossier from '../knownWorld/history/components/HistoricalEventDossier'
 import HistoricalLegend from '../knownWorld/history/components/HistoricalLegend'
 import HistoricalTitleCard from '../knownWorld/history/components/HistoricalTitleCard'
-import NarrationCaptionBar from '../knownWorld/history/components/NarrationCaptionBar'
-import { createNarrationController } from '../knownWorld/history/engine/narrationController'
 import '../knownWorld/KnownWorld.css'
 import '../knownWorld/history/components/HistoricalTimeMachine.css'
 
 export default function KnownWorld() {
-  const { chronicle, updateSettings, navigateRealm, visitLocation } = useRealm()
+  const { chronicle, navigateRealm, visitLocation } = useRealm()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialLocParam = searchParams.get('loc')
 
@@ -58,6 +56,8 @@ export default function KnownWorld() {
   const [viewMode, setViewMode] = useState('explore')
   const [displaySettings, setDisplaySettings] = useState(() => ({ ...DEFAULT_DISPLAY_SETTINGS }))
   const [overlayMode, setOverlayMode] = useState('physical')
+  const [showRegionBorders, setShowRegionBorders] = useState(false)
+  const [focusedRegionId, setFocusedRegionId] = useState(null)
   const [eraId, setEraId] = useState('five-kings')
   const [chronologyStep, setChronologyStep] = useState(5)
   const [tourState, setTourState] = useState(null)
@@ -66,10 +66,6 @@ export default function KnownWorld() {
   const [historyScenesOpen, setHistoryScenesOpen] = useState(false)
   const [historyDossierOpen, setHistoryDossierOpen] = useState(false)
   const [historyLegendOpen, setHistoryLegendOpen] = useState(false)
-  const [transcriptOpen, setTranscriptOpen] = useState(false)
-  const narrationRef = useRef(null)
-  const [narrationState, setNarrationState] = useState({ status: 'idle', lines: [], lineIndex: -1, currentText: '' })
-  const lastNarratedKeyRef = useRef(null)
   const [hudMode, setHudMode] = useState('full') // 'cinematic' | 'full' | 'clean'
   const cleanHud = hudMode === 'clean'
   const [hudDimmed, setHudDimmed] = useState(false)
@@ -93,8 +89,12 @@ export default function KnownWorld() {
     lat: 12,
     lon: 14,
     distance: 176,
-    zoomMeta: { level: 1, name: 'KNOWN WORLD', label: 'The Entire Known World' },
+    zoomMeta: { level: 1, name: 'CONTINENTAL OVERVIEW', label: 'Continents, Seas & Major Capitals' },
+    regionId: null,
     regionName: 'The Narrow Sea',
+    continentName: 'Westeros',
+    focusedRegionId: null,
+    showRegionBorders: false,
     weatherType: 'clear',
     labels: [],
   })
@@ -199,8 +199,7 @@ export default function KnownWorld() {
       if (e.metaKey || e.ctrlKey || e.altKey) return
 
       if (e.key === 'Escape') {
-        if (transcriptOpen) setTranscriptOpen(false)
-        else if (historyDossierOpen) setHistoryDossierOpen(false)
+        if (historyDossierOpen) setHistoryDossierOpen(false)
         else if (historyScenesOpen) setHistoryScenesOpen(false)
         else if (historyLegendOpen) setHistoryLegendOpen(false)
         else if (rightOpen) setRightOpen(false)
@@ -213,12 +212,6 @@ export default function KnownWorld() {
       if (e.key === ' ') {
         e.preventDefault()
         engineRef.current?.toggleHistoryPlay()
-      } else if (e.key === 'n' || e.key === 'N') {
-        e.preventDefault()
-        narrationRef.current?.skip()
-      } else if (e.key === 't' || e.key === 'T') {
-        e.preventDefault()
-        setTranscriptOpen((v) => !v)
       } else if (e.key === '[') {
         e.preventDefault()
         engineRef.current?.prevHistoryEvent()
@@ -234,7 +227,6 @@ export default function KnownWorld() {
             setHistoryScenesOpen(false)
             setHistoryDossierOpen(false)
             setHistoryLegendOpen(false)
-            setTranscriptOpen(false)
           }
           return next
         })
@@ -245,7 +237,7 @@ export default function KnownWorld() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [leftOpen, rightOpen, historyDossierOpen, historyScenesOpen, historyLegendOpen, transcriptOpen, showOpening, historyState?.active])
+  }, [leftOpen, rightOpen, historyDossierOpen, historyScenesOpen, historyLegendOpen, showOpening, historyState?.active])
 
   const handleLocationSelected = useCallback(
     (loc) => {
@@ -303,6 +295,7 @@ export default function KnownWorld() {
         reducedMotion,
         initialSelectedId: selectedLocation?.id || null,
         overlayMode,
+        showRegionBorders,
         eraId,
         chronologyStep,
         lightingMode,
@@ -446,79 +439,6 @@ export default function KnownWorld() {
     lightingMode,
   ])
 
-  // P2 Voice-Over Narration Controller Lifecycle (FR-B-020..043)
-  useEffect(() => {
-    const ctrl = createNarrationController()
-    narrationRef.current = ctrl
-    const unsub = ctrl.subscribe((next) => setNarrationState(next))
-    return () => {
-      unsub()
-      ctrl.dispose()
-      narrationRef.current = null
-    }
-  }, [])
-
-  useEffect(() => {
-    narrationRef.current?.setEnabled({
-      vo: chronicle.settings?.vo !== false && chronicle.settings?.sound !== false,
-      captions: chronicle.settings?.captions !== false,
-    })
-  }, [chronicle.settings?.vo, chronicle.settings?.captions, chronicle.settings?.sound])
-
-  useEffect(() => {
-    const ctrl = narrationRef.current
-    if (!ctrl) return
-    if (!historyState?.active || !historyState?.currentEvent || showOpening) {
-      lastNarratedKeyRef.current = null
-      ctrl.stop()
-      return
-    }
-    ctrl.setRate(historyState.settings?.speed || 1)
-
-    const ev = historyState.currentEvent
-    const nextEv = historyState.nextEvent
-    const mode = historyState.mode
-    const phase = historyState.phase
-    const playing = Boolean(historyState.playing)
-
-    // FR-B-021: Cancel VO immediately when paused
-    if (!playing && mode !== 'explore') {
-      ctrl.pause()
-      return
-    }
-
-    // FR-B-043: Explore mode NEVER auto-plays VO (user taps Narrate button)
-    if (mode === 'explore') {
-      if (lastNarratedKeyRef.current && !lastNarratedKeyRef.current.startsWith(ev.id)) {
-        ctrl.stop()
-        lastNarratedKeyRef.current = null
-      }
-      return
-    }
-
-    // FR-B-020 & FR-B-042: Auto-play at SCENE_INTRODUCTION (cinematic-tour) or immediately in manual mode
-    const shouldTrigger =
-      (mode === 'cinematic-tour' && (phase === 'SCENE_INTRODUCTION' || phase === 'ANIMATION_RUNNING')) ||
-      mode === 'manual'
-
-    const key = `${ev.id}#${historyState.eventIndex}`
-    if (shouldTrigger && lastNarratedKeyRef.current !== key) {
-      lastNarratedKeyRef.current = key
-      ctrl.play(ev.id)
-      if (nextEv?.id) ctrl.preloadNext(nextEv.id)
-    }
-  }, [
-    showOpening,
-    historyState?.active,
-    historyState?.currentEvent,
-    historyState?.nextEvent,
-    historyState?.eventIndex,
-    historyState?.mode,
-    historyState?.phase,
-    historyState?.playing,
-    historyState?.settings?.speed,
-  ])
-
   useEffect(() => {
     return () => {
       soundMixer.stopMusic(0.4)
@@ -645,14 +565,46 @@ export default function KnownWorld() {
 
   const handleSelectContinent = (c) => {
     soundEngine.playClick?.()
+    setFocusedRegionId(null)
+    engineRef.current?.clearRegionalFocus?.()
     engineRef.current?.flyToCoords({ lat: c.lat, lon: c.lon, distance: c.distance, tilt: c.tilt, yaw: 0 })
     if (window.innerWidth < 768) setLeftOpen(false)
   }
 
   const handleSelectRegion = (reg) => {
     soundEngine.playClick?.()
-    engineRef.current?.flyToCoords({ lat: reg.lat, lon: reg.lon, distance: reg.distance, tilt: 0.42, yaw: 0 })
+    setFocusedRegionId(reg.id)
+    engineRef.current?.focusRegion?.(reg.id, true)
     if (window.innerWidth < 768) setLeftOpen(false)
+  }
+
+  const handleToggleRegionalFocus = () => {
+    soundEngine.playClick?.()
+    if (focusedRegionId) {
+      setFocusedRegionId(null)
+      engineRef.current?.clearRegionalFocus?.()
+    } else if (telemetry.regionId) {
+      setFocusedRegionId(telemetry.regionId)
+      engineRef.current?.focusRegion?.(telemetry.regionId, true)
+    }
+  }
+
+  const handleToggleRegionBorders = () => {
+    soundEngine.playClick?.()
+    setShowRegionBorders((prev) => {
+      const next = !prev
+      engineRef.current?.setShowRegionBorders?.(next)
+      return next
+    })
+  }
+
+  const handleZoomToLevel = (lvl) => {
+    soundEngine.playClick?.()
+    if (lvl === 1) {
+      setFocusedRegionId(null)
+      engineRef.current?.clearRegionalFocus?.()
+    }
+    engineRef.current?.flyToZoomLevel?.(lvl)
   }
 
   const handleSelectLocationFromList = (loc) => {
@@ -697,6 +649,8 @@ export default function KnownWorld() {
 
   const handleReturnWorld = () => {
     soundEngine.playClick?.()
+    setFocusedRegionId(null)
+    engineRef.current?.clearRegionalFocus?.()
     engineRef.current?.resetCamera()
   }
 
@@ -808,7 +762,7 @@ export default function KnownWorld() {
   return (
     <div
       ref={rootRef}
-      className={`kw-root ${isMobileViewport ? 'kw-root--mobile' : ''} ${isTabletViewport ? 'kw-root--tablet' : ''}`}
+      className={`kw-root ${isMobileViewport ? 'kw-root--mobile' : ''} ${isTabletViewport ? 'kw-root--tablet' : ''} ${historyState?.active ? 'kw-root--history' : ''} ${!isMobileViewport && leftOpen ? 'kw-root--left-open' : ''} ${!isMobileViewport && rightOpen ? 'kw-root--right-open' : ''}`}
     >
       {/* Live Full-Screen Flat 3D Geographical Map Canvas (TR-10: 0.6s fade-in after compileAsync + 128px textures) */}
       <div
@@ -842,27 +796,125 @@ export default function KnownWorld() {
         </div>
       )}
 
-      {/* Projected Screen-Space Geographical Labels (decluttered, distance-faded, contextual) */}
+      {/* Projected Screen-Space Geographical Labels, Smart Clusters & Collision Leader Stems */}
       {!showOpening && !cleanHud && (
         <div className="kw-labels-layer">
-          {(telemetry.labels || []).map((lbl) =>
-            lbl.kind === 'sea' ? (
-              <span
-                key={lbl.id}
-                className="kw-label kw-label--sea"
-                style={{
-                  left: `${lbl.x}px`,
-                  top: `${lbl.y}px`,
-                  opacity: lbl.opacity ?? 0.78,
-                }}
-              >
-                {lbl.name}
-              </span>
-            ) : (
+          {/* Delicate leader stems linking offset labels back to their exact 3D geographical coordinates */}
+          <svg className="kw-label-leaders" aria-hidden="true">
+            {(telemetry.labels || []).map((lbl) =>
+              typeof lbl.anchorX === 'number' && typeof lbl.anchorY === 'number' ? (
+                <g key={`stem-${lbl.id}`} opacity={lbl.opacity ?? 0.85}>
+                  <line
+                    x1={lbl.anchorX}
+                    y1={lbl.anchorY}
+                    x2={lbl.x}
+                    y2={lbl.y - 4}
+                    stroke="rgba(218, 184, 96, 0.58)"
+                    strokeWidth="1"
+                    strokeDasharray="2 2"
+                  />
+                  <circle cx={lbl.anchorX} cy={lbl.anchorY} r="2.4" fill="rgba(232, 198, 108, 0.88)" />
+                </g>
+              ) : null
+            )}
+          </svg>
+
+          {(telemetry.labels || []).map((lbl) => {
+            if (lbl.kind === 'sea') {
+              return (
+                <span
+                  key={lbl.id}
+                  className="kw-label kw-label--sea"
+                  style={{
+                    left: `${lbl.x}px`,
+                    top: `${lbl.y}px`,
+                    opacity: lbl.opacity ?? 0.72,
+                  }}
+                >
+                  {lbl.name}
+                </span>
+              )
+            }
+            if (lbl.kind === 'continent') {
+              return (
+                <button
+                  key={lbl.id}
+                  type="button"
+                  className="kw-label kw-label--continent"
+                  style={{
+                    left: `${lbl.x}px`,
+                    top: `${lbl.y}px`,
+                    opacity: lbl.opacity ?? 0.78,
+                  }}
+                  onClick={() => {
+                    soundEngine.playClick?.()
+                    engineRef.current?.flyToCoords({
+                      lat: lbl.lat,
+                      lon: lbl.lon,
+                      distance: lbl.expandDistance || 88,
+                      tilt: 0.16,
+                      yaw: 0,
+                    })
+                  }}
+                >
+                  {lbl.name}
+                </button>
+              )
+            }
+            if (lbl.kind === 'region') {
+              return (
+                <button
+                  key={lbl.id}
+                  type="button"
+                  className={`kw-label kw-label--region ${lbl.focusedRegion ? 'focused' : ''}`}
+                  style={{
+                    left: `${lbl.x}px`,
+                    top: `${lbl.y}px`,
+                    opacity: lbl.opacity ?? 0.8,
+                  }}
+                  onClick={() => {
+                    soundEngine.playClick?.()
+                    if (lbl.regionId) {
+                      setFocusedRegionId(lbl.regionId)
+                      engineRef.current?.focusRegion?.(lbl.regionId, true)
+                    }
+                  }}
+                >
+                  {lbl.name}
+                </button>
+              )
+            }
+            if (lbl.kind === 'cluster') {
+              return (
+                <button
+                  key={lbl.id}
+                  type="button"
+                  className={`kw-label kw-label--cluster ${lbl.focusedRegion ? 'focused' : ''}`}
+                  style={{
+                    left: `${lbl.x}px`,
+                    top: `${lbl.y}px`,
+                    opacity: lbl.opacity ?? 0.94,
+                  }}
+                  title={`Expand ${lbl.count} locations in ${lbl.name}`}
+                  onClick={() => {
+                    soundEngine.playTransition?.()
+                    if (lbl.regionId) {
+                      setFocusedRegionId(lbl.regionId)
+                      engineRef.current?.focusRegion?.(lbl.regionId, false)
+                    }
+                    engineRef.current?.expandCluster?.(lbl)
+                  }}
+                >
+                  <span className="kw-cluster-count">+{lbl.count}</span>
+                  <span className="kw-cluster-name">{lbl.name}</span>
+                </button>
+              )
+            }
+            return (
               <button
                 key={lbl.id}
                 type="button"
-                className={`kw-label kw-label--landmark ${lbl.kind === 'child' ? 'kw-label--child' : ''} ${lbl.kind === 'secret' ? 'kw-label--secret' : ''} ${lbl.selected ? 'selected' : ''} ${lbl.sceneFocus ? 'kw-label--focus' : ''} ${lbl.sublabel ? 'kw-label--with-sub' : ''}`}
+                className={`kw-label kw-label--landmark ${lbl.kind === 'child' ? 'kw-label--child' : ''} ${lbl.kind === 'secret' ? 'kw-label--secret' : ''} ${lbl.selected ? 'selected' : ''} ${lbl.sceneFocus ? 'kw-label--focus' : ''} ${lbl.focusedRegion ? 'kw-label--in-region' : ''} ${lbl.sublabel ? 'kw-label--with-sub' : ''}`}
                 style={{
                   left: `${lbl.x}px`,
                   top: `${lbl.y}px`,
@@ -881,8 +933,122 @@ export default function KnownWorld() {
                 {lbl.sublabel && <span className="kw-label-sub">{lbl.sublabel}</span>}
               </button>
             )
-          )}
+          })}
         </div>
+      )}
+
+      {/* Google Earth-Style Multi-Scale Breadcrumb, Scale Stepper & Regional Focus Bar */}
+      {!showOpening && !cleanHud && !tourActive && !historyState?.active && (
+        <nav className="kw-geo-nav" aria-label="Multi-Scale Geographical Navigation">
+          <div className="kw-geo-crumbs">
+            <button
+              type="button"
+              className={`kw-crumb-btn ${(telemetry.zoomMeta?.level || 1) === 1 ? 'active' : ''}`}
+              onClick={handleReturnWorld}
+              title="Return to Level 1 Continental Overview"
+            >
+              <Globe size={11} />
+              <span>Known World</span>
+            </button>
+
+            {(telemetry.zoomMeta?.level || 1) >= 2 && telemetry.continentName && (
+              <>
+                <ChevronRight size={11} className="kw-crumb-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="kw-crumb-btn"
+                  onClick={() => handleReturnContinent(telemetry.continentName)}
+                  title={`Overview of ${telemetry.continentName}`}
+                >
+                  <span>{telemetry.continentName}</span>
+                </button>
+              </>
+            )}
+
+            {(telemetry.zoomMeta?.level || 1) >= 2 && telemetry.regionId && telemetry.regionName !== 'Open Seas' && (
+              <>
+                <ChevronRight size={11} className="kw-crumb-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  className={`kw-crumb-btn ${focusedRegionId === telemetry.regionId ? 'active' : ''}`}
+                  onClick={() => {
+                    soundEngine.playClick?.()
+                    setFocusedRegionId(telemetry.regionId)
+                    engineRef.current?.focusRegion?.(telemetry.regionId, true)
+                  }}
+                  title={`Focus on ${telemetry.regionName}`}
+                >
+                  <span>{telemetry.regionName}</span>
+                </button>
+              </>
+            )}
+
+            {(telemetry.zoomMeta?.level || 1) >= 3 && selectedLocation && (
+              <>
+                <ChevronRight size={11} className="kw-crumb-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="kw-crumb-btn active"
+                  onClick={() => handleExploreLocation(selectedLocation.id)}
+                  title={`Focus camera on ${selectedLocation.name}`}
+                >
+                  <span>{selectedLocation.name}</span>
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="kw-geo-tools">
+            {!isMobileViewport && (
+              <div className="kw-scale-steps" role="group" aria-label="Multi-scale zoom levels">
+                {[1, 2, 3, 4, 5].map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    className={`kw-scale-step ${(telemetry.zoomMeta?.level || 1) === lvl ? 'active' : ''}`}
+                    onClick={() => handleZoomToLevel(lvl)}
+                    title={
+                      lvl === 1
+                        ? 'L1 Continental Overview'
+                        : lvl === 2
+                          ? 'L2 Regional View'
+                          : lvl === 3
+                            ? 'L3 Settlement View'
+                            : lvl === 4
+                              ? 'L4 Landmark View'
+                              : 'L5 Close Inspection'
+                    }
+                  >
+                    L{lvl}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {(telemetry.regionId || focusedRegionId) && (
+              <button
+                type="button"
+                className={`kw-geo-pill ${focusedRegionId ? 'active' : ''}`}
+                onClick={handleToggleRegionalFocus}
+                title={focusedRegionId ? 'Exit Regional Focus (keep free exploration)' : `Focus on ${telemetry.regionName}`}
+              >
+                {focusedRegionId ? <X size={11} /> : <Crosshair size={11} />}
+                <span>{focusedRegionId ? 'Exit Focus' : 'Focus Region'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              className={`kw-geo-pill ${showRegionBorders ? 'active' : ''}`}
+              onClick={handleToggleRegionBorders}
+              title="Toggle optional regional boundary outlines"
+              aria-pressed={showRegionBorders}
+            >
+              <Layers size={11} />
+              <span>Borders</span>
+            </button>
+          </div>
+        </nav>
       )}
 
       {/* Prestige Cinematic Location Reveal Title (Non-Blocking) */}
@@ -1051,29 +1217,6 @@ export default function KnownWorld() {
             })
           }}
           onRestoreHud={handleRestoreHudFromClean}
-        />
-      )}
-
-      {/* Historical Time Machine: Voice-Over Accessible Caption Bar & Interactive Transcript (FR-B-025..026) */}
-      {!showOpening && !tourActive && (
-        <NarrationCaptionBar
-          narrationState={narrationState}
-          historyState={historyState}
-          captionsEnabled={chronicle.settings?.captions !== false}
-          voEnabled={chronicle.settings?.vo !== false}
-          transcriptOpen={transcriptOpen}
-          hudMode={hudMode}
-          isMobile={isMobileViewport}
-          onToggleTranscript={(next) => setTranscriptOpen(Boolean(next))}
-          onSkipLine={() => narrationRef.current?.skip()}
-          onSeekLine={(idx) => narrationRef.current?.seekLine(idx)}
-          onNarrateNow={() => {
-            if (historyState?.currentEvent?.id) {
-              soundMixer.markUserGesture()
-              narrationRef.current?.play(historyState.currentEvent.id)
-            }
-          }}
-          onToggleVo={() => updateSettings({ vo: !(chronicle.settings?.vo !== false) })}
         />
       )}
 

@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import {
   WORLD_WIDTH,
   WORLD_DEPTH,
+  WORLD_REGIONS,
   lonLatToXZ,
 } from '../data/knownWorldGeography'
 import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations'
@@ -26,6 +27,8 @@ import { createForestSystem } from './forestSystem'
 import { createRiverSystem } from './riverSystem'
 import { createRoadSystem } from './roadSystem'
 import { createSettlementSystem } from './settlementSystem'
+import { createEssosLandscapeSystem } from './essosLandscapeSystem'
+import { createContinuousWallSystem, distanceToWallXZ } from './theWallSystem'
 import { applyPcssToMaterial } from './realism/shadows/pcssChunk'
 import { createLakeReflectorSystem } from './realism/water/lakeReflector'
 import { createSmokeVolumesSystem } from './realism/particles/smokeVolumes'
@@ -62,6 +65,12 @@ const CASTLE_CLEARANCE_ZONES = KNOWN_WORLD_LOCATIONS.filter((loc) => !loc.parent
 })
 
 function isClearOfCastles(x, z, type) {
+  // Keep the entire continuous coast-to-coast Wall corridor (x: -97.6..-72.0, z: -52.5..-50.8)
+  // completely clear of clipping Frostfangs peaks, foothills, and trees!
+  if (z < -46 && z > -57 && x > -103 && x < -67) {
+    const wallClear = type === 'mountain' ? 2.9 : 1.8
+    if (distanceToWallXZ(x, z) < wallClear) return false
+  }
   for (let i = 0; i < CASTLE_CLEARANCE_ZONES.length; i++) {
     const zone = CASTLE_CLEARANCE_ZONES[i]
     const r = type === 'mountain' ? zone.mountainClearRadius : zone.treeClearRadius
@@ -127,6 +136,8 @@ export function createPlanarTerrainWorld(
   const rivers = createRiverSystem(worldGroup, realismContext, glowRegistry)
   const roads = createRoadSystem(worldGroup)
   const settlements = createSettlementSystem(worldGroup, isClearOfCastles, quality)
+  const essosLandscape = createEssosLandscapeSystem(worldGroup, isClearOfCastles, quality)
+  const continuousWall = createContinuousWallSystem(worldGroup, quality, realismContext, glowRegistry)
   const lakeReflectors = realismContext
     ? createLakeReflectorSystem({
         worldGroup,
@@ -153,6 +164,61 @@ export function createPlanarTerrainWorld(
   let activeOverlayMode = 'physical'
   let activeEraId = 'five-kings'
   let activeChronologyStep = 5
+
+  // 3b. Optional Google Earth-Style Regional Boundaries & Active Regional Focus Highlight Ring
+  const regionBorderGroup = new THREE.Group()
+  worldGroup.add(regionBorderGroup)
+  let regionBorderDisposables = []
+  let showRegionBorders = false
+  let focusedRegionId = null
+
+  function clearRegionBorders() {
+    while (regionBorderGroup.children.length > 0) {
+      regionBorderGroup.remove(regionBorderGroup.children[0])
+    }
+    for (const d of regionBorderDisposables) d.dispose?.()
+    regionBorderDisposables = []
+  }
+
+  function rebuildRegionBorders() {
+    clearRegionBorders()
+    if (!showRegionBorders && !focusedRegionId) return
+    const dispScale = terrainMat.displacementScale
+    const regionsToDraw = showRegionBorders
+      ? WORLD_REGIONS
+      : WORLD_REGIONS.filter((r) => r.id === focusedRegionId)
+
+    for (const reg of regionsToDraw) {
+      const isFocused = reg.id === focusedRegionId
+      const radiusLon = reg.distance ? Math.max(5.5, Math.min(18, reg.distance * 0.34)) : 9.0
+      const radiusLat = radiusLon * 0.68
+      const segments = 56
+      const pts = []
+      for (let i = 0; i <= segments; i++) {
+        const a = (i / segments) * Math.PI * 2
+        const wobble = 1 + Math.sin(a * 3 + reg.lat) * 0.08 + Math.cos(a * 5 + reg.lon) * 0.05
+        const pLat = reg.lat + Math.sin(a) * radiusLat * wobble
+        const pLon = reg.lon + Math.cos(a) * radiusLon * wobble
+        const xz = lonLatToXZ(pLon, pLat)
+        const y = sampleSurfaceY(pLat, pLon, dispScale) + 0.32
+        pts.push(new THREE.Vector3(xz.x, y, xz.z))
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(pts)
+      const mat = new THREE.LineBasicMaterial({
+        color: isFocused ? '#f2cf74' : '#c9a84c',
+        transparent: true,
+        opacity: isFocused ? 0.78 : 0.34,
+      })
+      regionBorderGroup.add(new THREE.Line(geo, mat))
+      regionBorderDisposables.push(geo, mat)
+    }
+  }
+
+  function setRegionBorderOptions(visible, nextFocusedId = focusedRegionId) {
+    showRegionBorders = Boolean(visible)
+    focusedRegionId = nextFocusedId || null
+    rebuildRegionBorders()
+  }
 
   function clearOverlays() {
     while (overlayGroup.children.length > 0) {
@@ -325,6 +391,13 @@ export function createPlanarTerrainWorld(
   function setHistoricalWorldMask(mask) {
     historicalEnvMask = mask || null
     roads.setHistoricalRoadMask(historicalEnvMask ? historicalEnvMask.roadStates : null)
+    essosLandscape.setHistoricalYear(
+      historicalEnvMask && typeof historicalEnvMask.year === 'number' ? historicalEnvMask.year : null
+    )
+    continuousWall.setHistoricalWallState(
+      historicalEnvMask?.structures?.['the-wall'] || null,
+      historicalEnvMask?.structures?.eastwatch || null
+    )
   }
 
   function updateEmergence(distance, dt = 0.016, timeSec = 0, reducedMotion = false, cameraCtx = null) {
@@ -351,6 +424,8 @@ export function createPlanarTerrainWorld(
     )
     roads.update(dispScale, eased, dt)
     settlements.update(dispScale, (showDecorativeFoliage ? eased : eased * 0.25) * histSettlementMul)
+    essosLandscape.update(dispScale, showDecorativeFoliage ? eased : eased * 0.35, timeSec, reducedMotion)
+    continuousWall.update(dispScale, eased)
     const anyLakeVisible = lakeReflectors ? lakeReflectors.update(cameraCtx?.camera || null, distance, dispScale) : false
     if (smokeVolumes) {
       smokeVolumes.update(dt, cameraCtx?.camera || null, distance, reducedMotion)
@@ -364,13 +439,20 @@ export function createPlanarTerrainWorld(
         overlayRebuildPending = true
         overlaySettleAccum = 0
       }
+      if (showRegionBorders || focusedRegionId) {
+        regionBorderGroup.scale.y = dispScale / Math.max(0.1, overlayBuiltDisp)
+        overlayRebuildPending = true
+        overlaySettleAccum = 0
+      }
     } else if (overlayRebuildPending) {
       overlaySettleAccum += dt
       if (overlaySettleAccum >= 0.25) {
         overlayRebuildPending = false
         overlayGroup.scale.y = 1.0
+        regionBorderGroup.scale.y = 1.0
         overlayBuiltDisp = dispScale
         rebuildOverlays()
+        rebuildRegionBorders()
       }
     }
 
@@ -381,6 +463,7 @@ export function createPlanarTerrainWorld(
 
   function dispose() {
     clearOverlays()
+    clearRegionBorders()
     lakeReflectors?.dispose?.()
     smokeVolumes?.dispose?.()
     mountains.dispose()
@@ -388,6 +471,8 @@ export function createPlanarTerrainWorld(
     rivers.dispose()
     roads.dispose()
     settlements.dispose()
+    essosLandscape.dispose()
+    continuousWall.dispose()
     for (const d of disposables) d.dispose?.()
   }
 
@@ -395,10 +480,13 @@ export function createPlanarTerrainWorld(
     worldGroup,
     terrainMesh,
     heightMap,
+    continuousWall,
+    essosLandscape,
     lakeReflectors,
     smokeVolumes,
     getDisplacementScale: () => terrainMat.displacementScale,
     setOverlayMode,
+    setRegionBorderOptions,
     setHighlightedRoad,
     setDecorativeVisibility,
     setHistoricalWorldMask,

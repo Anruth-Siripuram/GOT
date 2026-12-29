@@ -5,8 +5,9 @@ import * as THREE from 'three'
 import { lonLatToXZ } from '../../../data/knownWorldGeography.js'
 
 const PERMANENT_FIRE_SOURCES = [
-  { id: 'valyria-smoke', lon: 22.8, lat: -11.4, color: '#2b2422', density: 0.72, scale: 3.4 },
-  { id: 'dragonstone-forge', lon: -30.5, lat: 15.8, color: '#3b3938', density: 0.34, scale: 1.5 },
+  { id: 'valyria-smoke', lon: 22.8, lat: -11.4, color: '#2b2422', density: 0.78, scale: 3.6 },
+  { id: 'dragonstone-forge', lon: -30.5, lat: 15.8, color: '#3b3938', density: 0.42, scale: 1.7 },
+  { id: 'harrenhal-ash', lon: -41.4, lat: 18.8, color: '#262426', density: 0.34, scale: 1.45 },
 ]
 
 function buildVolumetricSmokeMaterial(steps) {

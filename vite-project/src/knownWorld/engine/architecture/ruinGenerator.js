@@ -4,7 +4,7 @@
 // keep their authentic silhouette rather than turning into generic stone piles.
 
 import * as THREE from 'three'
-import { addPart } from './architecturePrimitives'
+import { addPart } from './architecturePrimitives.js'
 
 export function addBrokenTower(g, m, x, y, z, radius, fullHeight, mat, stage = 0.3, opts = {}) {
   const damage = opts.damage ?? 0.55 // 0 = intact, 1 = heavily shattered

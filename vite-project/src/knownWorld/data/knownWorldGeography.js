@@ -368,6 +368,26 @@ export const WORLD_WATERFALLS = [
   { id: 'giants-lance-west', name: 'Mountains of the Moon Cascade', lon: -38.4, lat: 26.2, height: 1.6 },
 ]
 
+// Authoritative Continuous Geographical Route of The Wall (Bay of Ice / Gorge -> Bay of Seals / Eastwatch)
+// Follows northern Westeros coast-to-coast across Shadow Tower, Nightfort, Castle Black & Eastwatch-by-the-Sea.
+export const THE_WALL_ROUTE = {
+  id: 'the-wall-route',
+  name: 'The Wall',
+  westEndpoint: { name: 'Bay of Ice / The Gorge (Westwatch)', lon: -56.0, lat: 52.75 },
+  eastEndpoint: { name: 'Bay of Seals (Eastwatch-by-the-Sea)', lon: -33.2, lat: 52.52 },
+  // Natural curved control points [lon, lat] ordered strictly West -> East
+  path: [
+    [-56.0, 52.75], // Western coastal terminus (Bay of Ice / Gorge cliff)
+    [-53.2, 52.96], // Shadow Tower mountain spur
+    [-49.2, 53.04], // West-central northern arc (Greyguard / Stonedoor)
+    [-45.2, 52.84], // Central Wall / Nightfort (`the-wall` anchor)
+    [-42.0, 52.56], // Castle Black northern ice face (Castle Black sits at lat 52.1, 0.5u south)
+    [-38.2, 52.52], // East-central span (Long Barrow / Sable Hall)
+    [-34.2, 52.56], // Eastwatch-by-the-Sea northern ice face (Eastwatch sits at lat 52.2, 0.4u south)
+    [-33.2, 52.52], // Eastern coastal terminus plunging into the Bay of Seals
+  ],
+}
+
 // Additive Still-Water Lakes for Planar Reflections & Ripples (SRS v2.0 Assumption A-1, RS-07-01)
 export const WORLD_LAKES = [
   { id: 'moon-lake', name: 'Moon Lake (Giant’s Lance Basin)', lon: -37.2, lat: 25.4, radius: 1.45, depth: 0.22 },

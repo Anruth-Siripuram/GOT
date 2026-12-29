@@ -7,8 +7,14 @@
 // - Complete 9-Chapter 79-Stop World Tour, Follow-the-Rivers & Follow-the-Roads
 
 import * as THREE from 'three'
-import { WORLD_REGIONS, WORLD_SEAS, lonLatToXZ, xzToLonLat } from '../data/knownWorldGeography'
+import { WORLD_CONTINENTS, WORLD_REGIONS, WORLD_SEAS, lonLatToXZ, xzToLonLat } from '../data/knownWorldGeography'
 import { KNOWN_WORLD_LOCATIONS } from '../data/knownWorldLocations'
+import {
+  buildMultiScaleClustersAndLabels,
+  getLocationScaleTier,
+  resolveMultiScaleZoom,
+  resolveRegionForLocation,
+} from './multiScaleClusterer'
 import { sampleSurfaceY } from './heightmapGenerator'
 import {
   createPlanarAtmosphere,
@@ -79,6 +85,8 @@ export class KnownWorldEngine {
     this.lightingMode = options.lightingMode || 'day'
     this.viewMode = options.viewMode || 'explore'
     this.hudMode = options.hudMode || 'full'
+    this.focusedRegionId = null
+    this.showRegionBorders = Boolean(options.showRegionBorders)
     this.renderFeatures = options.renderFeatures || null
     this.displaySettings = { ...DEFAULT_DISPLAY_SETTINGS, ...(options.displaySettings || {}) }
     this.discoveredIds = new Set(options.discoveredIds || [])
@@ -147,7 +155,7 @@ export class KnownWorldEngine {
         markWarmupComplete: () => this.perfTelemetry?.markWarmupComplete?.(),
         resetWindow: () => this.perfTelemetry?.resetWindow?.(),
         panBy: (dx, dz) => this.cameraRig?.panBy?.(dx, dz),
-        setCameraTarget: (x, z, dist, tilt) => {
+        setCameraTarget: (x, z, dist, tilt, yaw) => {
           if (!this.cameraRig?.flyTo) return
           this.cameraRig.flyTo(
             {
@@ -155,11 +163,42 @@ export class KnownWorldEngine {
               z: typeof z === 'number' ? z : this.cameraRig.state.z,
               distance: typeof dist === 'number' ? dist : this.cameraRig.state.distance,
               tilt: typeof tilt === 'number' ? tilt : this.cameraRig.state.tilt,
+              yaw: typeof yaw === 'number' ? yaw : this.cameraRig.state.yaw,
             },
-            { duration: 0.25, recordHistory: false, reducedMotion: false }
+            { duration: 0.2, recordHistory: false, reducedMotion: false }
           )
         },
         flyToLocation: (id) => this.flyToLocation(id),
+        focusRegion: (regionId, fly = true) => this.focusRegion(regionId, fly),
+        clearRegionalFocus: () => this.clearRegionalFocus(),
+        setShowRegionBorders: (vis) => this.setShowRegionBorders(vis),
+        flyToZoomLevel: (lvl) => this.flyToZoomLevel(lvl),
+        getZoomMeta: () => getZoomLevelMeta(this.cameraRig?.state?.distance ?? 180),
+        getLabels: () => this.lastProjectedLabels || [],
+        enableHistory: (idx, opts) => this.enableHistory(idx, opts),
+        disableHistory: () => this.disableHistory(),
+        selectHistoryEventById: (id, opts) => this.selectHistoryEventById(id, opts),
+        getHistoryState: () => this.getHistoryState(),
+        setHistoryYearForQa: (year) => {
+          const snap = this.historyEngine?.worldStateEngine?.applyYear?.(year)
+          return snap ? { year: snap.year, wall: snap.structures?.['the-wall'], eastwatch: snap.structures?.eastwatch } : null
+        },
+        getWallMetrics: () => {
+          const w = this.terrain?.continuousWall
+          if (!w) return null
+          return {
+            visible: w.wallGroup.visible,
+            sampleCount: w.samples.length,
+            first: { x: w.samples[0].x, z: w.samples[0].z, lon: w.samples[0].lon, lat: w.samples[0].lat },
+            last: {
+              x: w.samples[w.samples.length - 1].x,
+              z: w.samples[w.samples.length - 1].z,
+              lon: w.samples[w.samples.length - 1].lon,
+              lat: w.samples[w.samples.length - 1].lat,
+            },
+            frustumCulled: w.iceMesh.frustumCulled,
+          }
+        },
         startTour: () => this.startFullTour(),
         exitTour: () => this.exitTour(),
         setLightingMode: (m) => this.setLightingMode(m),
@@ -940,14 +979,74 @@ export class KnownWorldEngine {
     }
   }
 
+  // Google Earth-Style Regional Focus, Optional Region Boundaries, Cluster Expansion & Zoom Steps
+  focusRegion(regionId, shouldFly = true) {
+    const reg = WORLD_REGIONS.find((r) => r.id === regionId)
+    if (!reg) {
+      this.clearRegionalFocus()
+      return null
+    }
+    this.focusedRegionId = reg.id
+    this.landmarks?.setFocusedRegion?.(reg.id)
+    this.terrain?.setRegionBorderOptions?.(this.showRegionBorders, reg.id)
+    if (shouldFly) {
+      this.tour?.handleManualInterrupt()
+      this.historyEngine?.handleManualCameraInterrupt()
+      const focusDist = Math.max(24, Math.min(44, (reg.distance || 30) * 1.05))
+      this.cameraRig.flyTo(
+        { lat: reg.lat, lon: reg.lon, distance: focusDist, tilt: 0.42, yaw: 0 },
+        { duration: 1.35, reducedMotion: this.reducedMotion }
+      )
+    }
+    return reg
+  }
+
+  clearRegionalFocus() {
+    this.focusedRegionId = null
+    this.landmarks?.setFocusedRegion?.(null)
+    this.terrain?.setRegionBorderOptions?.(this.showRegionBorders, null)
+  }
+
+  setShowRegionBorders(visible) {
+    this.showRegionBorders = Boolean(visible)
+    this.terrain?.setRegionBorderOptions?.(this.showRegionBorders, this.focusedRegionId)
+  }
+
+  expandCluster(cluster) {
+    if (!cluster || typeof cluster.lat !== 'number' || typeof cluster.lon !== 'number') return
+    this.tour?.handleManualInterrupt()
+    this.historyEngine?.handleManualCameraInterrupt()
+    const targetDist = THREE.MathUtils.clamp(cluster.expandDistance || 28, 18, 48)
+    const targetTilt = targetDist < 30 ? 0.5 : 0.36
+    this.cameraRig.flyTo(
+      { lat: cluster.lat, lon: cluster.lon, distance: targetDist, tilt: targetTilt, yaw: 0 },
+      { duration: 1.25, reducedMotion: this.reducedMotion }
+    )
+  }
+
+  flyToZoomLevel(level) {
+    const distByLevel = { 1: 168, 2: 86, 3: 42, 4: 20, 5: 9.8 }
+    const tiltByLevel = { 1: 0.04, 2: 0.22, 3: 0.48, 4: 0.72, 5: 0.86 }
+    const d = distByLevel[level] || 86
+    const t = tiltByLevel[level] ?? 0.22
+    this.tour?.handleManualInterrupt()
+    this.historyEngine?.handleManualCameraInterrupt()
+    this.cameraRig.flyTo(
+      { x: this.cameraRig.state.x, z: this.cameraRig.state.z, distance: d, tilt: t, yaw: level <= 2 ? 0 : this.cameraRig.state.yaw },
+      { duration: 0.95, reducedMotion: this.reducedMotion }
+    )
+  }
+
   // Historical Time Machine Additive Layer API (supports Cinematic Historical Tour,
   // Historical Free Exploration & Manual Scene Tour — never locks camera!)
   enableHistory(initialIndex = null, options = {}) {
+    this.clearRegionalFocus()
     this.historyEngine?.enable(initialIndex, options)
   }
 
   startCinematicHistoryTour(startIndex = null) {
     this.tour?.exitTour(false)
+    this.clearRegionalFocus()
     this.historyEngine?.startCinematicTour(startIndex)
   }
 
@@ -1106,7 +1205,10 @@ export class KnownWorldEngine {
     const hudMode = this.hudMode || 'full'
 
     // Clean Cinematic View hides floating map labels completely (minimal corner caption stays visible)
-    if (hudMode === 'clean') return []
+    if (hudMode === 'clean') {
+      this.lastProjectedLabels = []
+      return []
+    }
 
     const isCompact = w < 640
     const isCinematicHist = histActive && hudMode === 'cinematic'
@@ -1114,18 +1216,43 @@ export class KnownWorldEngine {
     const castleStateIds = new Set(
       histActive ? (histState.currentEvent?.castleStates || []).map((c) => c.locationId) : []
     )
-
-    const maxLabels = isCinematicHist
-      ? (isCompact ? 4 : 8)
-      : histActive
-        ? (isCompact ? 8 : 18)
-        : (isCompact ? 14 : 34)
+    const zoom = resolveMultiScaleZoom(camState.distance)
 
     const tempV = new THREE.Vector3()
-    const candidates = []
+    const seaItems = []
+    const continentItems = []
+    const regionItems = []
+    const locationItems = []
 
-    // Sea labels: suppressed during close-up Cinematic Historical shots so water & ships stay pristine
-    if (camState.distance > (isCinematicHist ? 74 : 42)) {
+    // 1. Continental headers at Level 1 (Continental Overview)
+    if (zoom.showContinents && !histActive) {
+      for (const c of WORLD_CONTINENTS) {
+        if (c.id === 'world' || c.id === 'islands') continue
+        const xz = lonLatToXZ(c.lon, c.lat)
+        tempV.set(xz.x, 1.4, xz.z).project(this.camera)
+        if (tempV.z > 1 || tempV.z < -1) continue
+        const x = (tempV.x * 0.5 + 0.5) * w
+        const y = (-tempV.y * 0.5 + 0.5) * h
+        if (x < 40 || x > w - 40 || y < 80 || y > h - 100) continue
+        continentItems.push({
+          id: `continent-${c.id}`,
+          kind: 'continent',
+          name: c.name,
+          lat: c.lat,
+          lon: c.lon,
+          expandDistance: c.distance,
+          x,
+          y,
+          priority: 52,
+          dist: camState.distance,
+          opacity: 0.72,
+          scale: 1,
+        })
+      }
+    }
+
+    // 2. Sea labels (Level 1-2; suppressed during close-up Cinematic Historical shots)
+    if (camState.distance > (isCinematicHist ? 74 : 46)) {
       for (const sea of WORLD_SEAS) {
         if (isCompact && sea.id !== 'narrow-sea' && sea.id !== 'sunset-sea' && sea.id !== 'jade-sea' && sea.id !== 'summer-sea') {
           continue
@@ -1135,16 +1262,43 @@ export class KnownWorldEngine {
         if (tempV.z > 1 || tempV.z < -1) continue
         const x = (tempV.x * 0.5 + 0.5) * w
         const y = (-tempV.y * 0.5 + 0.5) * h
-        if (x < 28 || x > w - 28 || y < 60 || y > h - 90) continue
-        candidates.push({
+        if (x < 28 || x > w - 28 || y < 64 || y > h - 90) continue
+        seaItems.push({
           id: `sea-${sea.id}`,
           kind: 'sea',
           name: sea.name,
           x,
           y,
-          priority: 1,
+          priority: 2,
           dist: camState.distance,
-          opacity: isCinematicHist ? 0.55 : 0.78,
+          opacity: isCinematicHist ? 0.55 : 0.72,
+          scale: 1,
+        })
+      }
+    }
+
+    // 3. Regional headers at Level 2 (clickable to activate Regional Focus & expand settlements!)
+    if (zoom.level === 2 && !isCinematicHist) {
+      for (const reg of WORLD_REGIONS) {
+        const xz = lonLatToXZ(reg.lon, reg.lat)
+        tempV.set(xz.x, 1.0, xz.z).project(this.camera)
+        if (tempV.z > 1 || tempV.z < -1) continue
+        const x = (tempV.x * 0.5 + 0.5) * w
+        const y = (-tempV.y * 0.5 + 0.5) * h
+        if (x < 44 || x > w - 44 || y < 86 || y > h - 98) continue
+        regionItems.push({
+          id: `region-${reg.id}`,
+          kind: 'region',
+          name: reg.name,
+          regionId: reg.id,
+          lat: reg.lat,
+          lon: reg.lon,
+          expandDistance: reg.distance,
+          x,
+          y,
+          priority: this.focusedRegionId === reg.id ? 64 : 20,
+          dist: camState.distance,
+          opacity: this.focusedRegionId === reg.id ? 0.96 : 0.78,
           scale: 1,
         })
       }
@@ -1153,6 +1307,7 @@ export class KnownWorldEngine {
     const selRec = this.selectedId ? this.landmarks.recordsById?.get(this.selectedId) : null
     const activeParentId = selRec ? (selRec.isChild ? selRec.parentRec.loc.id : selRec.loc.id) : null
 
+    // 4. All Visible Landmarks & City Children (fed into Smart Multi-Scale Clusterer & Collision Engine)
     for (const rec of this.landmarks.records) {
       const { loc, worldPos } = rec
       if (!this.landmarks.isLocationVisibleInCurrentMap?.(loc.id)) continue
@@ -1161,6 +1316,11 @@ export class KnownWorldEngine {
       const isEventHighlight = isSceneFocus || castleStateIds.has(loc.id)
       const isDiscovered = !loc.secret || this.discoveredIds.has(loc.id)
       const dist = this.camera.position.distanceTo(worldPos)
+      const tier = rec.scaleTier ?? getLocationScaleTier(loc)
+      const regMeta = rec.regionId ? { id: rec.regionId, name: rec.regionName } : resolveRegionForLocation(loc)
+      const regionId = regMeta?.id || null
+      const regionName = regMeta?.name || loc.region || ''
+      const inFocusedRegion = Boolean(this.focusedRegionId && regionId === this.focusedRegionId)
 
       if (rec.isChild) {
         const parentClusterActive = rec.parentRec.loc.id === activeParentId || rec.parentRec.loc.id === activeSceneLocId
@@ -1170,27 +1330,25 @@ export class KnownWorldEngine {
           (isSelected ||
             isSceneFocus ||
             isAtlasActive ||
-            (!isCinematicHist && dist < (isCompact ? 22 : 30) && isDiscovered) ||
+            (!isCinematicHist && zoom.showChildren && dist < (isCompact ? 22 : 30) && isDiscovered) ||
             (parentClusterActive && dist < (isCinematicHist ? 24 : 34)))
         if (!showChild) continue
       } else {
-        const shouldShow =
-          isSelected ||
-          isEventHighlight ||
-          (isCinematicHist
-            ? dist < (isCompact ? 46 : 68) && loc.featured && isDiscovered
-            : (this.overlayMode === 'settlements' && isDiscovered && dist < 90) ||
-              (loc.featured && isDiscovered && (!isCompact || dist < 120 || loc.detailTier === 'hero-detailed')) ||
-              (dist < (isCompact ? 42 : 62) && isDiscovered) ||
-              (loc.secret && dist < 32))
-        if (!shouldShow) continue
+        if (!isDiscovered && !isSelected && !isEventHighlight && dist >= 32) continue
+        if (isCinematicHist && !isSelected && !isEventHighlight && !(dist < (isCompact ? 46 : 68) && tier <= 2)) {
+          continue
+        }
+        // At Level 1, pass all discovered sites into the clusterer so nearby minor sites group into clean
+        // regional cluster badges while Tier-1 capitals stand out cleanly!
+        if (zoom.level === 3 && !isSelected && !isEventHighlight && !inFocusedRegion && dist > (isCompact ? 56 : 74) && tier === 3) {
+          continue
+        }
       }
 
       const pScale = rec.isChild
         ? rec.parentRec.currentScale || rec.parentRec.baseScale || 1
         : rec.currentScale || rec.baseScale || 1
       const bounds = rec.archBounds
-      // Float labels cleanly above architectural crowns so castles/dragons remain unobstructed
       let labelY
       if (bounds && rec.animState.progress > 0.35) {
         const baseY = rec.isChild ? rec.parentRec.worldPos.y : rec.worldPos.y
@@ -1203,37 +1361,44 @@ export class KnownWorldEngine {
 
       const x = (tempV.x * 0.5 + 0.5) * w
       const y = (-tempV.y * 0.5 + 0.5) * h
-      if (x < 20 || x > w - 20 || y < 58 || y > h - 84) continue
+      if (x < 20 || x > w - 20 || y < 58 || y > h - 78) continue
 
       const sublabel = isSceneFocus || isEventHighlight || dist < 44
         ? this.resolveHistoricalSublabel(loc, histState, isCompact)
         : null
 
-      // Smooth distance-based fade & scale so foreground stays crisp while distant sites recede gently
-      const normDist = THREE.MathUtils.clamp((dist - 16) / 96, 0, 1)
+      const normDist = THREE.MathUtils.clamp((dist - 14) / 100, 0, 1)
+      const focusFade = this.focusedRegionId && !inFocusedRegion && !isSelected && !isSceneFocus ? 0.68 : 1.0
       const opacity = isSceneFocus || isSelected
         ? 1
-        : Number(THREE.MathUtils.lerp(0.94, isCinematicHist ? 0.52 : 0.66, normDist).toFixed(2))
+        : Number((THREE.MathUtils.lerp(0.95, isCinematicHist ? 0.54 : 0.72, normDist) * focusFade).toFixed(2))
       const scale = isSceneFocus || isSelected
         ? 1
         : Number(THREE.MathUtils.lerp(0.98, 0.86, normDist).toFixed(2))
 
-      let priority = 10
+      let priority = tier === 1 ? 58 : tier === 2 ? 36 : 18
       if (isSceneFocus) priority = 100
-      else if (isSelected) priority = 95
-      else if (isEventHighlight) priority = 78
-      else if (sublabel) priority = 66
-      else if (loc.featured) priority = 40
-      else if (rec.isChild) priority = 34
-      priority -= normDist * 15
+      else if (isSelected) priority = 96
+      else if (isEventHighlight) priority = 82
+      else if (sublabel) priority = 70
+      else if (rec.isChild) priority = 54
+      if (inFocusedRegion) priority += 18
+      priority -= normDist * 14
 
-      candidates.push({
+      locationItems.push({
         id: loc.id,
         kind: rec.isChild ? 'child' : loc.secret ? 'secret' : 'landmark',
         name: loc.name,
         sublabel: sublabel || undefined,
+        tier,
+        continent: loc.continent || 'Westeros',
+        regionId,
+        regionName,
+        lat: loc.lat,
+        lon: loc.lon,
         selected: isSelected,
         sceneFocus: isSceneFocus,
+        isEventHighlight,
         x,
         y,
         opacity,
@@ -1243,68 +1408,23 @@ export class KnownWorldEngine {
       })
     }
 
-    // Sort highest priority first, then run 2D screen-space overlap rejection + HUD zone avoidance
-    candidates.sort((a, b) => b.priority - a.priority || a.dist - b.dist)
+    const result = buildMultiScaleClustersAndLabels({
+      items: locationItems,
+      seaItems,
+      continentItems,
+      regionItems,
+      width: w,
+      height: h,
+      camDistance: camState.distance,
+      histActive,
+      isCinematicHist,
+      hudMode,
+      focusedRegionId: this.focusedRegionId,
+      isCompact,
+    })
 
-    const placedBoxes = []
-    // Reserve upper-left corner caption zone during Historical Mode so labels never bleed behind it
-    if (histActive) {
-      if (isCompact) {
-        placedBoxes.push({ x1: 0, y1: 0, x2: w, y2: 112 })
-      } else {
-        placedBoxes.push({ x1: 0, y1: 0, x2: Math.min(395, w * 0.42), y2: 235 })
-      }
-    }
-    // Reserve bottom bar zone
-    const bottomReserve = histActive ? (hudMode === 'full' ? 225 : 88) : 76
-    placedBoxes.push({ x1: 0, y1: h - bottomReserve, x2: w, y2: h })
-
-    const labels = []
-    let landmarkCount = 0
-
-    for (const item of candidates) {
-      if (item.kind !== 'sea' && !item.sceneFocus && !item.selected && landmarkCount >= maxLabels) {
-        continue
-      }
-
-      const textLen = Math.max(item.name.length, item.sublabel ? Math.min(34, item.sublabel.length * 0.72) : 0)
-      const estW = item.kind === 'sea'
-        ? Math.min(240, 24 + item.name.length * 8.2)
-        : Math.min(265, 34 + textLen * 6.9)
-      const estH = item.sublabel ? 44 : 26
-      const pad = item.sceneFocus ? 6 : 12
-
-      const box = {
-        x1: item.x - estW * 0.5 - pad,
-        y1: item.y - estH - pad,
-        x2: item.x + estW * 0.5 + pad,
-        y2: item.y + pad * 0.5,
-      }
-
-      const collides = placedBoxes.some(
-        (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
-      )
-
-      // Never drop the primary selected or active scene focus label unless completely off-screen
-      if (collides && !item.sceneFocus && !item.selected) continue
-
-      placedBoxes.push(box)
-      if (item.kind !== 'sea') landmarkCount += 1
-      labels.push({
-        id: item.id,
-        kind: item.kind,
-        name: item.name,
-        sublabel: item.sublabel,
-        selected: item.selected,
-        sceneFocus: item.sceneFocus,
-        x: item.x,
-        y: item.y,
-        opacity: item.opacity,
-        scale: item.scale,
-      })
-    }
-
-    return labels
+    this.lastProjectedLabels = result.labels
+    return result.labels
   }
 
   loop = () => {
@@ -1416,7 +1536,9 @@ export class KnownWorldEngine {
 
     const focusGeo = this.cameraRig.update(dt, desiredFocusY, this.reducedMotion, (cx, cz) => {
       const g = xzToLonLat(cx, cz)
-      return sampleSurfaceY(g.lat, g.lon, dispScale)
+      const groundY = sampleSurfaceY(g.lat, g.lon, dispScale)
+      const structY = this.landmarks?.sampleStructureClearanceY?.(cx, cz) || 0
+      return Math.max(groundY, structY)
     })
 
     const nearestReg = findNearestRegion(focusGeo.lat, focusGeo.lon)
@@ -1436,7 +1558,8 @@ export class KnownWorldEngine {
       this.discoveredIds,
       this.overlayMode,
       timeSec,
-      this.reducedMotion
+      this.reducedMotion,
+      focusGeo.distance
     )
     this.envAnimator.update(dt, timeSec, focusGeo.x, focusGeo.z, focusGeo.distance, this.reducedMotion)
     this.creatures?.setSuppressAmbientDragons?.(Boolean(this.historyEngine?.getState?.()?.active))
@@ -1512,7 +1635,11 @@ export class KnownWorldEngine {
         lon: focusGeo.lon,
         distance: focusGeo.distance,
         zoomMeta,
+        regionId: nearestReg?.id || null,
         regionName: nearestReg?.name || 'Open Seas',
+        continentName: nearestReg?.continent || (focusGeo.lon < -18 ? 'Westeros' : 'Essos'),
+        focusedRegionId: this.focusedRegionId,
+        showRegionBorders: this.showRegionBorders,
         weatherType,
         explore360: this.cameraRig.isExplore360Mode(),
         orbitActive: this.cameraRig.isArchitecturalOrbitActive(),
